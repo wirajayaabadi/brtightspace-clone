@@ -31,7 +31,7 @@ test("both languages carry the same keys, no empty text, the same parameters", (
 });
 
 test("every message key written in the source exists in the dictionary", () => {
-  const families = "validation|error|notification|mail|status|role|verification|workspace|overview|onboarding|profile|register|activate|recovery|reset|login|field|common|nav|language|account|accounts|security|organization|transfer|stations|mandate|reviews|audit|notifications|mailbox|business_type|scale|dealer_model|detail|assets|units|tariffs|quality|issues|partners|brands|briefs|shortlist";
+  const families = "validation|error|notification|mail|status|role|verification|workspace|overview|onboarding|profile|register|activate|recovery|reset|login|field|common|nav|language|account|accounts|security|organization|transfer|stations|mandate|reviews|audit|notifications|mailbox|business_type|scale|dealer_model|detail|assets|units|tariffs|quality|issues|partners|brands|briefs|shortlist|geo|bestuse|competition|cannibal|outlets|gap|matching|analysis|portfolio|plans";
   const pattern = new RegExp(`["'\`]((?:${families})\\.[a-z0-9_.]+)["'\`]`, "g");
   const missing = new Set();
   for (const file of sourceFiles(path.join(ROOT, "src"))) {

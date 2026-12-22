@@ -1,4 +1,4 @@
-// Contract checks for the M1 and M2 operations of /api/v1, over HTTP against the test instance.
+// Contract checks for the M1, M2 and M3 operations of /api/v1, over HTTP against the test instance.
 // Started by tests/peramban/jalankan.mjs (npm run test:api). Synthetic accounts only; passwords are never printed.
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
@@ -6,7 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { CELL, FORMAT, UNIT } from "../../scripts/db/seed.mjs";
+import { BRAND, CELL, FORMAT, UNIT } from "../../scripts/db/seed.mjs";
 import { listSandboxMail } from "../../src/modules/platform/index.ts";
 import { closePool, db } from "../../src/shared/db.ts";
 
@@ -413,6 +413,243 @@ test("M2 issues: the reconciliation queue is for NFR; a dealer needs a station i
   assert.equal(own.status, 200);
 });
 
+// ------------------------------------------------------------------------------------------ M3
+const confirmedBrief = async (format) => (await db.query("SELECT id FROM brief WHERE format_id = $1 AND status = 'confirmed'", [format]))[0].id;
+const official = (brief) => ({ brief, mode: "official" });
+
+test("M3 location: catchment and Best Use say what is covered; an uncovered count is left out, never zero; other radii are refused (CT-039, CT-040; GEO-02, GEO-03, GEO-07)", async () => {
+  const tenant = await signIn("tenant01@brightspace.test");
+  assertError(await call("GET", `/stations/${S1}/catchment?radius=500`), 401, "unauthenticated");
+  assertError(await call("GET", `/stations/${S1}/catchment?radius=500`, { session: await signIn("admin.uji@brightspace.test") }), 403, "forbidden");
+  assertError(await call("GET", `/stations/${crypto.randomUUID()}/catchment?radius=500`, { session: tenant }), 404, "not_found");
+
+  // The fixture enrichment (S1: 20 places within 500 m and 45 more up to 1 km) is the worked example of Paket 2.
+  const near = await call("GET", `/stations/${S1}/catchment?radius=500`, { session: tenant });
+  assert.deepEqual([near.status, near.body.coverage, near.body.poiCount, typeof near.body.population, typeof near.body.dataVersion], [200, "covered", 20, "number", "string"]);
+  const wider = await call("GET", `/stations/${S1}/catchment?radius=1000`, { session: tenant });
+  assert.deepEqual([wider.status, wider.body.poiCount, wider.body.dataVersion], [200, 65, near.body.dataVersion]);
+  // S3 within 500 m: the place source covers the circle and records nothing (an honest zero); the population source does not cover it (no figure at all).
+  const bare = await call("GET", `/stations/${S3}/catchment?radius=500`, { session: tenant });
+  assert.deepEqual([bare.status, bare.body.coverage, bare.body.poiCount, "population" in bare.body], [200, "covered", 0, false]);
+  for (const radius of ["700", "", "abc"]) {
+    const refused = await call("GET", `/stations/${S1}/catchment?radius=${radius}`, { session: tenant });
+    assertError(refused, 422, "invalid_input");
+    assert.deepEqual(refused.body.fields, ["radius"]);
+  }
+
+  const bestUse = `/stations/${S1}/best-use`;
+  assertError(await call("GET", `${bestUse}?category=food_beverage&radius=1000`), 401, "unauthenticated");
+  const reading = await call("GET", `${bestUse}?category=food_beverage&radius=1000`, { session: tenant });
+  assert.equal(reading.status, 200);
+  assert.ok(["white_space", "competitive", "uncertain", "saturation_risk", "insufficient_data"].includes(reading.body.quadrant), reading.body.quadrant);
+  assert.ok(reading.body.evidence.some((e) => e.startsWith("parameters:market@")) && reading.body.evidence.some((e) => e.startsWith("data:")), "evidence names the parameter and data versions");
+  // Without data the quadrant says so and carries no invented figure.
+  if (reading.body.quadrant === "insufficient_data") assert.ok(reading.body.evidence.some((e) => e.startsWith("limiting:")), "an insufficient reading says what is missing");
+  const wrongRadius = await call("GET", `${bestUse}?category=food_beverage&radius=700`, { session: tenant });
+  assertError(wrongRadius, 422, "invalid_input");
+  assert.deepEqual(wrongRadius.body.fields, ["radius"]);
+  const noCategory = await call("GET", `${bestUse}?radius=1000`, { session: tenant });
+  assertError(noCategory, 422, "invalid_input");
+  assert.deepEqual(noCategory.body.fields, ["category"]);
+  assertError(await call("GET", `${bestUse}?category=bukan_kategori&radius=1000`, { session: tenant }), 422, "invalid_input");
+});
+
+test("M3 matching: only a confirmed brief is evaluated, by its own side; a failed mandatory rule is never scored; what-if leaves the brief alone (CT-041 .. CT-044; MAT-01, MAT-02, MAT-04, MAT-08)", async () => {
+  const tenant = await signIn("tenant01@brightspace.test");
+  const other = await signIn("tenant02@brightspace.test");
+  const brief = await confirmedBrief(FORMAT.booth);
+  assertError(await call("POST", "/matching/runs", { body: official(brief) }), 401, "unauthenticated");
+  assertError(await call("POST", "/matching/runs", { session: other, body: official(brief) }), 404, "not_found");
+  assertError(await call("POST", "/matching/runs", { session: await signIn("dealer01@brightspace.test"), body: official(brief) }), 403, "forbidden");
+  assertError(await call("POST", "/matching/runs", { session: tenant, body: { brief, mode: "sembarang" } }), 422, "invalid_input");
+  const override = [{ criterion: "size_m2", operator: "min", value: "900000", mandatory: true }];
+  const refused = await call("POST", "/matching/runs", { session: tenant, body: { ...official(brief), overrides: override } });
+  assertError(refused, 422, "invalid_input");
+  assert.deepEqual(refused.body.fields, ["overrides"]);
+  // A draft is not a statement of need: no ranking without confirmation (G03).
+  const draft = await call("POST", `/formats/${FORMAT.cafe}/briefs`, { session: tenant, body: { requirements: [{ criterion: "size_m2", operator: "min", value: "90", mandatory: true }] }, headers: await match("business_format", FORMAT.cafe) });
+  assert.equal(draft.status, 201);
+  assertError(await call("POST", "/matching/runs", { session: tenant, body: official(draft.body.brief) }), 409, "brief_not_confirmed");
+
+  const run = await call("POST", "/matching/runs", { session: tenant, body: official(brief) });
+  assert.equal(run.status, 202);
+  // Unchanged inputs: the evaluation that exists is the answer, nothing is computed twice.
+  const again = await call("POST", "/matching/runs", { session: tenant, body: official(brief) });
+  assert.deepEqual([again.status, again.body.run], [202, run.body.run]);
+
+  const job = await call("GET", `/jobs/${run.body.job}`, { session: tenant });
+  assert.deepEqual([job.status, job.body.state, job.body.progress, job.body.result], [200, "succeeded", 1, run.body.run]);
+  assertError(await call("GET", `/jobs/${run.body.job}`), 401, "unauthenticated");
+  assertError(await call("GET", `/jobs/${run.body.job}`, { session: other }), 404, "not_found");
+
+  const results = `/matching/runs/${run.body.run}/results`;
+  const page = await call("GET", `${results}?limit=100`, { session: tenant });
+  assert.equal(page.status, 200);
+  assert.ok(page.body.items.length > 0, "the fixture units are candidates");
+  for (const item of page.body.items) {
+    if ("score" in item) assert.equal(item.eligibility, "eligible", "only an eligible candidate is scored");
+    if (item.reasons.some((r) => r.startsWith("mandatory_failed"))) assert.deepEqual([item.eligibility, "score" in item], ["ineligible", false], "a failed mandatory rule is never outweighed");
+  }
+  const first = await call("GET", `${results}?limit=1`, { session: tenant });
+  assert.deepEqual([first.body.items.length, first.body.items[0].id, first.body.nextCursor ?? null], [1, page.body.items[0].id, page.body.items.length > 1 ? "1" : null]);
+  assertError(await call("GET", `${results}?eligibility=mungkin`, { session: tenant }), 422, "invalid_input");
+  assertError(await call("GET", results), 401, "unauthenticated");
+  // The tenant's run applies its private ceiling: neither another tenant nor NFR reads it.
+  assertError(await call("GET", results, { session: other }), 404, "not_found");
+  assertError(await call("GET", results, { session: await signIn("officer.uji@brightspace.test") }), 404, "not_found");
+
+  // What-if: the override decides this run only. No unit has 900,000 m², so nothing is scored, and the brief keeps its rule.
+  const rule = async () => JSON.stringify(await db.query("SELECT criterion, operator, kind, value FROM requirement WHERE brief_id = $1 ORDER BY criterion", [brief]));
+  const before = await rule();
+  const whatIf = await call("POST", "/matching/runs", { session: tenant, body: { brief, mode: "what_if", overrides: override } });
+  assert.equal(whatIf.status, 202);
+  assert.notEqual(whatIf.body.run, run.body.run);
+  const varied = await call("GET", `/matching/runs/${whatIf.body.run}/results?limit=100`, { session: tenant });
+  assert.ok(varied.body.items.length > 0 && varied.body.items.every((i) => !("score" in i) && i.eligibility !== "eligible"));
+  assert.equal(await rule(), before);
+
+  const target = page.body.items[0];
+  const feedback = `/matches/${target.id}/feedback`;
+  const opinion = { useful: true, reason: "Uji: ukuran dan posisi sesuai kebutuhan booth." };
+  const anyVersion = { "If-Match": '"1"' };
+  assertError(await call("POST", feedback, { body: opinion, headers: anyVersion }), 401, "unauthenticated");
+  assertError(await call("POST", feedback, { session: other, body: opinion, headers: anyVersion }), 404, "not_found");
+  assertError(await call("POST", feedback, { session: tenant, body: opinion }), 400, "invalid_input");
+  assertError(await call("POST", feedback, { session: tenant, body: { useful: true }, headers: anyVersion }), 422, "invalid_input");
+  const stored = await call("POST", feedback, { session: tenant, body: opinion, headers: anyVersion });
+  assert.equal(stored.status, 201);
+  // Feedback is kept for people to read. It changes no score (BR-051).
+  const after = await call("GET", `${results}?limit=100`, { session: tenant });
+  assert.deepEqual(after.body.items, page.body.items);
+});
+
+test("M3 weights: a Manager publishes a new version; a total other than 100 changes nothing (CT-048; MAT-03)", async () => {
+  const manager = await signIn("manager.uji@brightspace.test");
+  const category = "auto_care";
+  const state = async () => (await db.query("SELECT max(version_no) AS latest, count(*) FILTER (WHERE status = 'active')::int AS active FROM weight_set WHERE category = $1", [category]))[0];
+  const before = await state();
+  assertError(await call("POST", "/weight-sets", { body: { category, weights: [30, 25, 20, 15, 10] } }), 401, "unauthenticated");
+  assertError(await call("POST", "/weight-sets", { session: await signIn("officer.uji@brightspace.test"), body: { category, weights: [30, 25, 20, 15, 10] } }), 403, "forbidden");
+  for (const weights of [[30, 20, 20, 15, 10], [40, 30, 20, 20, -10], [50, 50]]) {
+    const refused = await call("POST", "/weight-sets", { session: manager, body: { category, weights } });
+    assertError(refused, 422, "weights_invalid");
+    assert.deepEqual(refused.body.fields, ["weights"]);
+  }
+  assertError(await call("POST", "/weight-sets", { session: manager, body: { category: "bukan_kategori", weights: [30, 25, 20, 15, 10] } }), 422, "invalid_input");
+  assert.deepEqual(await state(), before);
+
+  const published = await call("POST", "/weight-sets", { session: manager, body: { category, weights: [30, 25, 20, 15, 10] } });
+  assert.deepEqual([published.status, published.body.version], [201, before.latest + 1]);
+  // One version in force per category; the earlier one is kept, retired.
+  assert.deepEqual(await state(), { latest: before.latest + 1, active: 1 });
+  assert.deepEqual((await db.query("SELECT status, label FROM weight_set WHERE id = $1", [published.body.weightSet]))[0], { status: "active", label: "demo" });
+});
+
+test("M3 portfolio: consistency is computed, an inconsistent rubric is held; an assessment is reproducible and withheld without mandatory evidence (CT-049 .. CT-051; OPT-01, OPT-05, ADM-03)", async () => {
+  const manager = await signIn("manager.uji@brightspace.test");
+  const officer = await signIn("officer.uji@brightspace.test");
+  const tenant = await signIn("tenant01@brightspace.test");
+  const consistent = [[1, 2, 4], [1 / 2, 1, 2], [1 / 4, 1 / 2, 1]];
+  const cyclic = [[1, 9, 1 / 9], [1 / 9, 1, 9], [9, 1 / 9, 1]];
+  const rubric = (matrix, level = "partner") => ({ level, matrixX: matrix, matrixY: matrix });
+  const statusOf = async (id) => (await db.query("SELECT status FROM rubric WHERE id = $1", [id]))[0].status;
+  const inForce = async () => (await db.query("SELECT id FROM rubric WHERE level = 'partner' AND status = 'active'")).map((r) => r.id);
+
+  assertError(await call("POST", "/rubrics", { body: rubric(consistent) }), 401, "unauthenticated");
+  assertError(await call("POST", "/rubrics", { session: officer, body: rubric(consistent) }), 403, "forbidden");
+  const notReciprocal = await call("POST", "/rubrics", { session: manager, body: rubric([[1, 2], [2, 1]]) });
+  assertError(notReciprocal, 422, "matrix_invalid");
+  assert.deepEqual(notReciprocal.body.fields.sort(), ["matrixX", "matrixY"]);
+  assertError(await call("POST", "/rubrics", { session: manager, body: rubric(consistent, "offer") }), 409, "level_unavailable");
+
+  const active = await call("POST", "/rubrics", { session: manager, body: rubric(consistent) });
+  assert.equal(active.status, 201);
+  assert.ok(Math.abs(active.body.crX) < 1e-9 && Math.abs(active.body.crY) < 1e-9, "a 4:2:1 matrix is perfectly consistent");
+  assert.deepEqual([await statusOf(active.body.rubric), await inForce()], ["active", [active.body.rubric]]);
+  // An inconsistent matrix is stored for review and replaces nothing.
+  const held = await call("POST", "/rubrics", { session: manager, body: rubric(cyclic) });
+  assert.equal(held.status, 201);
+  assert.ok(held.body.crX >= 0.1 && held.body.crY >= 0.1, `CR ${held.body.crX}`);
+  assert.deepEqual([await statusOf(held.body.rubric), await inForce()], ["held", [active.body.rubric]]);
+
+  const factor = (axis, criterion, value) => ({ axis, criterion, value });
+  const factors = [factor("x", "net_contribution", 80), factor("x", "expansion_value", 60), factor("x", "separate_savings", 40), factor("y", "readiness", 75), factor("y", "operational_resilience", 70), factor("y", "strategic_fit", 65)];
+  const request = { target: BRAND.uji, level: "partner", factors, horizonMonths: 36 };
+  assertError(await call("POST", "/assessments", { body: request }), 401, "unauthenticated");
+  // Portfolio Optimization is NFR's own prioritisation: a tenant neither creates nor reads it.
+  assertError(await call("POST", "/assessments", { session: tenant, body: request }), 403, "forbidden");
+  assertError(await call("POST", "/assessments", { session: officer, body: { ...request, horizonMonths: 0 } }), 422, "invalid_input");
+  assertError(await call("POST", "/assessments", { session: officer, body: { ...request, factors: [factor("x", "bukan_kriteria", 50)] } }), 422, "invalid_input");
+  assertError(await call("POST", "/assessments", { session: officer, body: { ...request, rubric: held.body.rubric } }), 409, "rubric_held");
+
+  const created = await call("POST", "/assessments", { session: officer, body: request });
+  assert.deepEqual([created.status, created.body.state], [201, "preliminary"]);
+  const read = await call("GET", `/assessments/${created.body.assessment}`, { session: officer });
+  // Weights 4/7, 2/7, 1/7: X = (4·80 + 2·60 + 40) / 7, Y = (4·75 + 2·70 + 65) / 7. With the threshold 70, X is below and Y is above.
+  assert.equal(read.status, 200);
+  assert.ok(Math.abs(read.body.x - 480 / 7) < 1e-6 && Math.abs(read.body.y - 505 / 7) < 1e-6, `X ${read.body.x}, Y ${read.body.y}`);
+  assert.deepEqual([read.body.stage, read.body.quadrant, read.body.sensitivity.length], ["preliminary", "review_strategic_value", 12]);
+  assert.ok(read.body.sensitivity.every((s) => /^[xy]:[a-z_]+:[+-]\d+(\.\d+)?%:[a-z_]+:(shifted|stable)$/.test(s)), read.body.sensitivity.join(" "));
+  assertError(await call("GET", `/assessments/${created.body.assessment}`), 401, "unauthenticated");
+  assertError(await call("GET", `/assessments/${created.body.assessment}`, { session: tenant }), 403, "forbidden");
+  assertError(await call("GET", `/assessments/${crypto.randomUUID()}`, { session: officer }), 404, "not_found");
+
+  // A mandatory factor without a value: no X score and no quadrant, instead of a score from the rest.
+  const partial = await call("POST", "/assessments", { session: officer, body: { ...request, factors: factors.filter((f) => f.criterion !== "net_contribution") } });
+  assert.equal(partial.status, 201);
+  const withheld = await call("GET", `/assessments/${partial.body.assessment}`, { session: officer });
+  assert.deepEqual([withheld.status, withheld.body.quadrant, "x" in withheld.body, typeof withheld.body.y], [200, "withheld", false, "number"]);
+});
+
+test("M3 plans: private to the organisation, versioned, and two candidates on one unit are reported as a conflict (CT-045 .. CT-047; EXP-01, EXP-02)", async () => {
+  const tenant = await signIn("tenant01@brightspace.test");
+  const other = await signIn("tenant02@brightspace.test");
+  const run = await call("POST", "/matching/runs", { session: tenant, body: official(await confirmedBrief(FORMAT.booth)) });
+  const [candidate] = (await call("GET", `/matching/runs/${run.body.run}/results?limit=1`, { session: tenant })).body.items;
+
+  const request = { name: "Rencana uji API", region: "Jakarta Selatan", brand: BRAND.uji };
+  assertError(await call("POST", "/plans", { body: request }), 401, "unauthenticated");
+  assertError(await call("POST", "/plans", { session: other, body: request }), 403, "forbidden");
+  assertError(await call("POST", "/plans", { session: await signIn("dealer01@brightspace.test"), body: request }), 403, "forbidden");
+  // The organisation has two brands: the plan must say which one it is for.
+  const unnamed = await call("POST", "/plans", { session: tenant, body: { name: request.name, region: request.region } });
+  assertError(unnamed, 422, "invalid_input");
+  assert.deepEqual(unnamed.body.fields, ["brand"]);
+  const created = await call("POST", "/plans", { session: tenant, body: request });
+  assert.equal(created.status, 201);
+  const plan = created.body.plan;
+
+  const items = `/plans/${plan}/items`;
+  const atStart = await match("plan", plan);
+  assertError(await call("POST", items, { body: { results: [candidate.id] }, headers: atStart }), 401, "unauthenticated");
+  assertError(await call("POST", items, { session: other, body: { results: [candidate.id] }, headers: atStart }), 404, "not_found");
+  assertError(await call("POST", items, { session: tenant, body: { results: [candidate.id] } }), 400, "invalid_input");
+  const unknown = await call("POST", items, { session: tenant, body: { results: [crypto.randomUUID()] }, headers: atStart });
+  assertError(unknown, 422, "invalid_input");
+  assert.deepEqual(unknown.body.fields, ["results"]);
+  const added = await call("POST", items, { session: tenant, body: { results: [candidate.id] }, headers: atStart });
+  assert.deepEqual([added.status, added.body], [201, { plan, conflicts: [] }]);
+  // The plan changed: the version read before the change no longer applies.
+  assertError(await call("POST", items, { session: tenant, body: { results: [candidate.id] }, headers: atStart }), 412, "version_mismatch");
+  // The same unit planned for a second format: one unit cannot be counted twice.
+  const second = await call("POST", items, { session: tenant, body: { units: [{ unit: candidate.unit, format: FORMAT.cafe }] }, headers: await match("plan", plan) });
+  assert.equal(second.status, 201);
+  assert.equal(second.body.conflicts.length, 1);
+  assert.match(second.body.conflicts[0], /^same_unit:[0-9a-f-]{36}:[0-9a-f-]{36}$/);
+
+  const read = await call("GET", `/plans/${plan}`, { session: tenant });
+  assert.deepEqual([read.status, read.body.plan, read.body.items.length, read.body.conflicts], [200, plan, 2, second.body.conflicts]);
+  const fromMatching = read.body.items.find((i) => i.reasons.includes("origin:matching"));
+  const byHand = read.body.items.find((i) => !i.reasons.includes("origin:matching"));
+  assert.deepEqual([fromMatching.unit, fromMatching.eligibility, fromMatching.score], [candidate.unit, candidate.eligibility, candidate.score]);
+  assert.deepEqual([byHand.unit, byHand.eligibility, "score" in byHand], [candidate.unit, "not_evaluated", false]);
+  assert.deepEqual(second.body.conflicts[0].split(":").slice(1).sort(), [fromMatching.id, byHand.id].sort());
+  assertError(await call("GET", `/plans/${plan}`), 401, "unauthenticated");
+  // A plan may carry the tenant's own budget: another tenant and NFR are told it does not exist.
+  assertError(await call("GET", `/plans/${plan}`, { session: other }), 404, "not_found");
+  assertError(await call("GET", `/plans/${plan}`, { session: await signIn("officer.uji@brightspace.test") }), 404, "not_found");
+});
+
 test("no response carries a password, a hash or a token digest", async () => {
   const admin = await signIn("admin.uji@brightspace.test");
   for (const r of [await call("GET", "/me", { session: admin }), await call("GET", "/stations?number=99000", { session: admin })]) {
@@ -420,12 +657,13 @@ test("no response carries a password, a hash or a token digest", async () => {
   }
 });
 
-test("every implemented M1 and M2 operation returned a success response that matches its OpenAPI schema", () => {
+test("every implemented M1, M2 and M3 operation returned a success response that matches its OpenAPI schema", () => {
   assert.deepEqual([...validated].sort(), [
-    "GET /issues", "GET /me", "GET /organizations", "GET /stations", "GET /stations/{id}", "GET /units", "GET /units/{id}", "PATCH /me/profile",
-    "POST /accounts/{id}/status", "POST /auth/activate", "POST /auth/login", "POST /auth/logout", "POST /auth/recovery", "POST /auth/reset",
+    "GET /assessments/{id}", "GET /issues", "GET /jobs/{id}", "GET /matching/runs/{id}/results", "GET /me", "GET /organizations", "GET /plans/{id}", "GET /stations", "GET /stations/{id}",
+    "GET /stations/{id}/best-use", "GET /stations/{id}/catchment", "GET /units", "GET /units/{id}", "PATCH /me/profile",
+    "POST /accounts/{id}/status", "POST /assessments", "POST /auth/activate", "POST /auth/login", "POST /auth/logout", "POST /auth/recovery", "POST /auth/reset",
     "POST /brands/{id}/formats", "POST /brands/{id}/reviews", "POST /briefs/{id}/confirm", "POST /claims", "POST /claims/{id}/review",
-    "POST /formats/{id}/briefs", "POST /invitations", "POST /organizations/{id}/pic-transfers", "POST /partners", "POST /partners/{id}/brands",
-    "POST /pic-transfers/{id}/approve", "POST /registrations", "POST /stations/{id}/units", "POST /units/{id}/tariffs",
+    "POST /formats/{id}/briefs", "POST /invitations", "POST /matches/{id}/feedback", "POST /matching/runs", "POST /organizations/{id}/pic-transfers", "POST /partners", "POST /partners/{id}/brands",
+    "POST /pic-transfers/{id}/approve", "POST /plans", "POST /plans/{id}/items", "POST /registrations", "POST /rubrics", "POST /stations/{id}/units", "POST /units/{id}/tariffs", "POST /weight-sets",
   ]);
 });

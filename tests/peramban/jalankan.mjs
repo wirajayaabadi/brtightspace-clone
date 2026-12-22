@@ -1,7 +1,9 @@
 // Menjalankan uji peramban pada instans tersendiri, terpisah dari server dev:
 // database uji (brightspace_test) dikosongkan dan diisi ulang, aplikasi dibangun, lalu
 // `next start` berjalan di port 3223 dengan database uji. Server dev di port 3220 tidak disentuh.
-// Pakai: npm run uji-peramban   (lewati build: LEWATI_BUILD=1; hanya API: npm run test:api; hanya uji M2: HANYA=m2)
+// Pakai: npm run uji-peramban   (lewati build: LEWATI_BUILD=1; hanya API: npm run test:api; satu berkas saja: HANYA=peramban|m2|m3)
+// PAKAI_DB=1 memakai database uji apa adanya, tanpa mengosongkan: untuk menjalankan satu berkas di atas keadaan
+// yang ditinggalkan berkas sebelumnya (uji M2 dan M3 mengandaikan berkas sebelumnya sudah berjalan).
 import { spawn, spawnSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -16,7 +18,7 @@ if (!/\/brightspace_test$/.test(new URL(url).pathname)) throw new Error("DATABAS
 
 const client = new pg.Client({ connectionString: url });
 await client.connect();
-await rebuild(client, url, { test: true });
+if (!process.env.PAKAI_DB) await rebuild(client, url, { test: true });
 await client.end();
 
 const env = { ...process.env, DATABASE_URL: url, APP_BASE_URL: ASAL, LOG_LEVEL: "error" };
@@ -42,18 +44,24 @@ if (!siap) { console.error(`server uji tidak menjawab di ${ASAL}`); hentikan(); 
 const envUji = { ...env, ASAL, NODE_ENV: "test", LOG_LEVEL: "silent" };
 const hanya = process.env.HANYA ?? "";
 let status = 0;
-if (hanya !== "peramban" && hanya !== "m2") {
+const jalan = (nama) => hanya === "" || hanya === nama;
+if (jalan("api")) {
   const api = spawnSync(process.execPath, ["--test", "--test-concurrency=1", path.join(ROOT, "tests/api/api.test.mjs")], { cwd: ROOT, stdio: "inherit", env: envUji });
   status ||= api.status ?? 1;
 }
-if (hanya !== "api" && hanya !== "m2") {
+if (jalan("peramban")) {
   const uji = spawnSync(process.execPath, [path.join(ROOT, "tests/peramban/uji.mjs")], { cwd: ROOT, stdio: "inherit", env: envUji });
   status ||= uji.status ?? 1;
 }
 // Uji peramban M2 berjalan terakhir, pada keadaan database yang ditinggalkan uji sebelumnya.
-if (hanya !== "api" && hanya !== "peramban") {
+if (jalan("m2")) {
   const m2 = spawnSync(process.execPath, [path.join(ROOT, "tests/peramban/uji-m2.mjs")], { cwd: ROOT, stdio: "inherit", env: envUji });
   status ||= m2.status ?? 1;
+}
+// Uji peramban M3 berjalan sesudah M2: memakai brief yang dikonfirmasi di sana.
+if (jalan("m3")) {
+  const m3 = spawnSync(process.execPath, [path.join(ROOT, "tests/peramban/uji-m3.mjs")], { cwd: ROOT, stdio: "inherit", env: envUji });
+  status ||= m3.status ?? 1;
 }
 hentikan();
 process.exit(status);
