@@ -2,6 +2,8 @@
  * Indonesian dictionary: the source of truth for message keys.
  * Parameters are written {name}. Keep `en.ts` in step: the unit tests fail when the keys differ.
  */
+import { idM3 } from "./id-m3.ts";
+
 export const id = {
   // Common
   "common.close": "Tutup",
@@ -1323,6 +1325,7 @@ export const id = {
   "shortlist.compare_note": "“Belum tersedia” berarti nilainya tidak tercatat, bukan nol. Tarif “atas permintaan” tidak ikut dihitung per m².",
   "overview.work_title": "Pekerjaan Anda",
   "overview.work_text": "Halaman kerja yang tersedia untuk peran Anda.",
+  ...idM3,
 } as const;
 
 export type MessageKey = keyof typeof id;

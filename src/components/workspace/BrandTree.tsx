@@ -40,6 +40,7 @@ export function BrandTree({ brands, organizationId, editable, t, extra }: { bran
                 {b.strategic !== "none" && <> <Badge tone={b.strategic === "strategic" ? "success" : "warning"} icon="star">{t.dynamic(`brands.strategic.${b.strategic}`)}</Badge></>}
               </h3>
               <p className="text-sm text-abu">{t.dynamic(`business_type.${b.category}`)}{b.description ? ` · ${b.description}` : ""}</p>
+              {b.status === "active" && <p className="mt-1"><Link href={`/dashboard/brands/${b.id}/outlets`} className="text-sm font-semibold text-tautan hover:underline" data-open-outlets>{t("outlets.manage")}</Link></p>}
             </div>
             {extra?.(b)}
           </div>
@@ -57,7 +58,10 @@ export function BrandTree({ brands, organizationId, editable, t, extra }: { bran
                       {f.brief.hasDraft && <> · <span className="font-semibold text-peringatan">{t.dynamic(`briefs.draft_by.${f.brief.draftBy === "officer" ? "officer" : "tenant"}`)}</span></>}
                     </p>
                   </div>
-                  <Link href={`/dashboard/brands/formats/${f.id}`} className="text-sm font-semibold text-tautan hover:underline">{t("briefs.open")}</Link>
+                  <span className="flex flex-wrap items-center gap-3">
+                    <Link href={`/dashboard/brands/formats/${f.id}`} className="text-sm font-semibold text-tautan hover:underline">{t("briefs.open")}</Link>
+                    {f.status === "active" && b.status === "active" && <Link href={`/dashboard/matching/formats/${f.id}`} className="text-sm font-semibold text-tautan hover:underline" data-open-matching>{t("matching.open_matching")}</Link>}
+                  </span>
                 </div>
                 {editable && f.status === "active" && b.status === "active" && (
                   <SpecForm action={editFormat} idPrefix={`format-${f.id}`} summary={t("brands.edit_format")} submitLabel={t("common.save")} hidden={{ formatId: f.id }} fields={[
