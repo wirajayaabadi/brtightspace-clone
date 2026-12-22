@@ -23,7 +23,7 @@ export default async function AccountsPage() {
         <InviteForm action={inviteUser} roles={[...ROLES]} />
       </Card>
       <Card title={t("accounts.list_title", { count: accounts.length })}>
-        <div className="overflow-x-auto">
+        <div className="relative overflow-x-auto">
           <table className="w-full min-w-[860px] border-collapse">
             <thead><tr><th className={tableHead}>{t("field.name")}</th><th className={tableHead}>{t("field.role")}</th><th className={tableHead}>{t("account.organization")}</th><th className={tableHead}>{t("accounts.state")}</th><th className={tableHead}>{t("accounts.created")}</th><th className={tableHead}>{t("common.actions")}</th></tr></thead>
             <tbody>

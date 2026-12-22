@@ -10,7 +10,7 @@
     "typecheck": "next typegen && tsc --noEmit",
     "data": "python3 scripts/siapkan_data.py",
     "test": "node --test tests/*.test.mjs tests/unit/*.test.mjs",
-    "uji-peramban": "node tests/peramban/uji.mjs",
+    "uji-peramban": "node --env-file=.env.local tests/peramban/jalankan.mjs",
     "db:init": "sh scripts/db/cluster.sh init",
     "db:start": "sh scripts/db/cluster.sh start",
     "db:stop": "sh scripts/db/cluster.sh stop",
@@ -18,7 +18,8 @@
     "db:reset": "node --env-file=.env.local scripts/db/db.mjs reset",
     "db:seed": "node --env-file=.env.local scripts/db/db.mjs seed",
     "db:status": "node --env-file=.env.local scripts/db/db.mjs status",
-    "test:integration": "node --env-file=.env.local scripts/test-integration.mjs"
+    "test:integration": "node --env-file=.env.local scripts/test-integration.mjs",
+    "test:api": "HANYA=api node --env-file=.env.local tests/peramban/jalankan.mjs"
   },
   "dependencies": {
     "bootstrap-icons": "^1.11.3",

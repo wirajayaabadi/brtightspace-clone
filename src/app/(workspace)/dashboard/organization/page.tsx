@@ -72,7 +72,7 @@ export default async function OrganizationPage() {
         </Card>
 
         <Card title={t("organization.members_title")} description={t("organization.members_text")}>
-          <div className="overflow-x-auto">
+          <div className="relative overflow-x-auto">
             <table className="w-full min-w-[480px] border-collapse">
               <thead><tr><th className={tableHead}>{t("field.name")}</th><th className={tableHead}>{t("field.email")}</th><th className={tableHead}>{t("organization.member_since")}</th></tr></thead>
               <tbody>

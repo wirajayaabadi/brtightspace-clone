@@ -1,0 +1,57 @@
+// Menjalankan uji peramban pada instans tersendiri, terpisah dari server dev:
+// database uji (brightspace_test) dikosongkan dan diisi ulang, aplikasi dibangun, lalu
+// `next start` berjalan di port 3223 dengan database uji. Server dev di port 3220 tidak disentuh.
+// Pakai: npm run uji-peramban   (lewati build: LEWATI_BUILD=1; hanya API: npm run test:api)
+import { spawn, spawnSync } from "node:child_process";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import pg from "pg";
+import { databaseUrl, dropAll, migrate } from "../../scripts/db/db.mjs";
+import { seed } from "../../scripts/db/seed.mjs";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+const PORT = Number(process.env.PORT_UJI ?? 3223);
+const ASAL = `http://localhost:${PORT}`;
+const url = databaseUrl(true);
+if (!/\/brightspace_test$/.test(new URL(url).pathname)) throw new Error("DATABASE_URL_TEST harus menunjuk database brightspace_test.");
+
+const client = new pg.Client({ connectionString: url });
+await client.connect();
+await dropAll(client);
+await migrate(client);
+await seed(client, { test: true });
+await client.end();
+
+const env = { ...process.env, DATABASE_URL: url, APP_BASE_URL: ASAL, LOG_LEVEL: "error" };
+const next = path.join(ROOT, "node_modules/.bin/next");
+if (!process.env.LEWATI_BUILD) {
+  const build = spawnSync(next, ["build"], { cwd: ROOT, env, stdio: ["ignore", "ignore", "inherit"] });
+  if (build.status !== 0) { console.error("next build gagal"); process.exit(1); }
+}
+
+const server = spawn(next, ["start", "-p", String(PORT)], { cwd: ROOT, env, stdio: ["ignore", "ignore", "inherit"] });
+const hentikan = () => { try { server.kill(); } catch {} };
+process.once("exit", hentikan);
+for (const sinyal of ["SIGINT", "SIGTERM"]) process.once(sinyal, () => { hentikan(); process.exit(130); });
+
+let siap = false;
+for (let i = 0; i < 100 && !siap; i++) {
+  try { siap = (await fetch(ASAL + "/", { redirect: "manual" })).status === 200; } catch { /* belum siap */ }
+  if (!siap) await new Promise((r) => setTimeout(r, 300));
+}
+if (!siap) { console.error(`server uji tidak menjawab di ${ASAL}`); hentikan(); process.exit(1); }
+
+// Uji kontrak API lebih dulu (cepat, tanpa peramban), lalu uji peramban, pada instans yang sama.
+const envUji = { ...env, ASAL, NODE_ENV: "test", LOG_LEVEL: "silent" };
+const hanya = process.env.HANYA ?? "";
+let status = 0;
+if (hanya !== "peramban") {
+  const api = spawnSync(process.execPath, ["--test", "--test-concurrency=1", path.join(ROOT, "tests/api/api.test.mjs")], { cwd: ROOT, stdio: "inherit", env: envUji });
+  status ||= api.status ?? 1;
+}
+if (hanya !== "api") {
+  const uji = spawnSync(process.execPath, [path.join(ROOT, "tests/peramban/uji.mjs")], { cwd: ROOT, stdio: "inherit", env: envUji });
+  status ||= uji.status ?? 1;
+}
+hentikan();
+process.exit(status);

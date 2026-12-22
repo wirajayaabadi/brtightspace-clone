@@ -14,7 +14,7 @@ export default async function AuditPage() {
       <PageHeader title={t("workspace.nav.audit")} description={t.dynamic(`audit.intro_${actor.role}`)} />
       <Card>
         {events.length === 0 ? <EmptyState icon="journal" title={t("audit.empty")} /> : (
-          <div className="overflow-x-auto">
+          <div className="relative overflow-x-auto">
             <table className="w-full min-w-[720px] border-collapse">
               <thead><tr><th className={tableHead}>{t("audit.time")}</th><th className={tableHead}>{t("audit.actor")}</th><th className={tableHead}>{t("audit.action")}</th><th className={tableHead}>{t("audit.object")}</th><th className={tableHead}>{t("audit.outcome")}</th><th className={tableHead}>{t("field.reason")}</th></tr></thead>
               <tbody>

@@ -90,7 +90,7 @@ export default async function StationsPage({ searchParams }: { searchParams: Pro
 
         <Card title={t("stations.claims_title")}>
           {claims.length === 0 ? <EmptyState icon="clipboard" title={t("stations.no_claim")} /> : (
-            <div className="overflow-x-auto">
+            <div className="relative overflow-x-auto">
               <table className="w-full min-w-[620px] border-collapse">
                 <thead><tr><th className={tableHead}>SPBU</th><th className={tableHead}>{t("stations.submitted")}</th><th className={tableHead}>{t("accounts.state")}</th><th className={tableHead}>{t("field.reason")}</th><th className={tableHead}><span className="sr-only">{t("common.actions")}</span></th></tr></thead>
                 <tbody>

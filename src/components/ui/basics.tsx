@@ -6,7 +6,7 @@ import Ikon from "../Ikon";
 
 export function Card({ title, description, actions, children, className }: { title?: ReactNode; description?: ReactNode; actions?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <section className={cx("rounded-lg border border-garis/70 bg-white p-4 shadow-kartu sm:p-5", className)}>
+    <section className={cx("min-w-0 rounded-lg border border-garis/70 bg-white p-4 shadow-kartu sm:p-5", className)}>
       {(title || actions) && (
         <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
           <div className="min-w-0">

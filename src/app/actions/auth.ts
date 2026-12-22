@@ -23,8 +23,10 @@ export async function signIn(_previous: FormState, form: FormData): Promise<Form
   } catch (e) {
     return failure(e, { email });
   }
+  // Back to the page where the visitor opened the form (BR-001). The home page and the account pages
+  // (activation, recovery, registration) are not destinations after sign-in: those lead to the workspace.
   const back = safeReturnPath(field(form, "kembali"));
-  redirect(back && back !== "/" ? back : "/dashboard");
+  redirect(back && back !== "/" && !/^\/(auth|register)(\/|\?|$)/.test(back) ? back : "/dashboard");
 }
 
 export async function signOut(): Promise<void> {

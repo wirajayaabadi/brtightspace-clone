@@ -27,7 +27,7 @@ export default async function SecurityPage() {
         </Card>
         <Card title={t("security.sessions_title")} description={t("security.sessions_text")}
           actions={sessions.length > 1 ? <InlineAction action={endOtherSessions}>{t("security.end_others")}</InlineAction> : undefined}>
-          <div className="overflow-x-auto">
+          <div className="relative overflow-x-auto">
             <table className="w-full min-w-[560px] border-collapse">
               <thead><tr><th className={tableHead}>{t("security.device")}</th><th className={tableHead}>{t("security.signed_in")}</th><th className={tableHead}>{t("security.last_seen")}</th><th className={tableHead}>{t("security.expires")}</th><th className={tableHead}><span className="sr-only">{t("common.actions")}</span></th></tr></thead>
               <tbody>

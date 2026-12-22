@@ -6,15 +6,24 @@ import path from "node:path";
 
 const CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 
-export async function buka({ lebar = 1440, tinggi = 900, port = 9333 } = {}) {
+/**
+ * Membuka Chrome headless. Port debug dipilih Chrome sendiri (port 0) dan dibaca dari berkas
+ * DevToolsActivePort, jadi dua rangkaian uji tidak berebut port. Chrome dimatikan saat proses
+ * Node berakhir, juga ketika uji gagal di tengah jalan.
+ */
+export async function buka({ lebar = 1440, tinggi = 900 } = {}) {
   const profil = fs.mkdtempSync(path.join(os.tmpdir(), "cdp-"));
   const chrome = spawn(CHROME, [
-    "--headless=new", `--remote-debugging-port=${port}`, `--user-data-dir=${profil}`, "--no-first-run", "--disable-gpu",
+    "--headless=new", "--remote-debugging-port=0", `--user-data-dir=${profil}`, "--no-first-run", "--disable-gpu",
     "--hide-scrollbars", `--window-size=${lebar},${tinggi}`, "about:blank",
   ], { stdio: "ignore" });
+  const bersihkan = () => { try { chrome.kill(); } catch {} try { fs.rmSync(profil, { recursive: true, force: true }); } catch {} };
+  process.once("exit", bersihkan);
+  for (const sinyal of ["SIGINT", "SIGTERM"]) process.once(sinyal, () => { bersihkan(); process.exit(130); });
   let target;
-  for (let i = 0; i < 50; i++) {
+  for (let i = 0; i < 75; i++) {
     try {
+      const port = Number(fs.readFileSync(path.join(profil, "DevToolsActivePort"), "utf-8").split("\n")[0]);
       const daftar = await (await fetch(`http://127.0.0.1:${port}/json`)).json();
       target = daftar.find((t) => t.type === "page");
       if (target) break;
@@ -84,7 +93,7 @@ export async function buka({ lebar = 1440, tinggi = 900, port = 9333 } = {}) {
     try { ws.close(); } catch {}
     chrome.kill();
     await jeda(300);
-    fs.rmSync(profil, { recursive: true, force: true });
+    bersihkan();
   };
   return { kirim, ke, nilai, potret, potretPenuh, ukuran, jeda, galat, tutup };
 }
