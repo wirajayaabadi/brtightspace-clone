@@ -183,3 +183,100 @@ Hasil per acceptance criteria:
 - Yang tidak dijalankan: `npm audit` dan `npm outdated` (menghubungi registry luar), UAT U01 sampai U03, pengukuran NFR formal, lebar layar 360 dan 1366 px (uji memakai 375 dan 1440), uji browser untuk koreksi luas, keputusan klasifikasi strategis dan penggabungan mitra, CT-019, CT-023, CT-026, CT-029 dan CT-031 (tertahan layanan file).
 - Catatan lingkungan: ruang disk mesin pengembangan tersisa antara 0,35 dan 1,6 GB selama eksekusi (terisi 100%).
 - Reviewer dan tanggal penerimaan: belum ditinjau.
+
+### RUN-20261222-05 • Verifikasi akhir M3
+
+- Run ID, waktu dan zona waktu: RUN-20261222-05, 22 Desember 2026, WIB (UTC+7). Eksekusi terakhir setelah perubahan kode terakhir.
+- Environment, revisi aplikasi dan versi kontrak: salinan lokal macOS, Node 24.4.1, Next.js 16.5.3, PostgreSQL 17.5 pada cluster proyek (127.0.0.1:55432) tanpa PostGIS. Revisi git lokal: commit M3 di atas ad43790 (baris ini dicatat pada commit yang sama). Dokumentasi v0.9, OpenAPI 0.9.0.
+- ID FR, BR, story, AC, TC atau CT, UAT atau NFR: 26 baris RTM M3 (AC-034 sampai AC-041, AC-043 sampai AC-051, AC-054, AC-057 sampai AC-063, AC-093). CT-039 sampai CT-051. NFR-01 dan NFR-02 diukur secara informal.
+- Aktor, scope dan versi fixture: developer. Fixture `synthetic-fixture-v1` dari M2 ditambah enrichment fixture berlabel "Fixture simulasi • tempat dan penduduk rekaan" (S1: 20 tempat dalam 500 m dan 65 dalam 1 km. S3: tercakup tanpa tempat, penduduk tanpa cakupan). Parameter, bobot dan rubrik demo versi 1. Data nyata hanya dipakai pada `brightspace_dev` untuk pengukuran kinerja: enrichment `39d2802a-4e26-42f0-859f-4c6cc409c12d` (Overture Maps places 2026-10-21.0, WorldPop 2026 R2025A). Password akun sintetis dibaca skrip uji dari berkas lokal dan tidak dicetak.
+- Precondition, tindakan, hasil yang diharapkan: cluster database berjalan, migrasi 0001 sampai 0011 terpasang. Uji integrasi, API dan browser berjalan pada `brightspace_test` yang dibangun ulang tiap eksekusi. Uji API dan browser memakai build produksi di port 3223. Harapan: seluruh pemeriksaan lulus tanpa error console, dan angka oracle Paket 2 dan Paket 4 terhitung ulang.
+
+| Pemeriksaan | Hasil aktual | Status |
+|---|---|---|
+| `npx tsc --noEmit` | exit code 0 | Lulus |
+| `npm test` (unit) | 81 test, 81 lulus, 0 gagal. 43 di antaranya `tests/unit/m3-math.test.mjs` | Lulus |
+| `npm run test:integration` | 82 test, 82 lulus (10 autentikasi, 9 organisasi, 11 migrasi, 15 inventori, 8 mitra, 10 geo, 11 matching, 8 strategy) | Lulus |
+| Build produksi (`next build` di dalam `npm run uji-peramban`) | berhasil | Lulus |
+| `npm run test:api` (kontrak) | 19 test, 19 lulus, 41 operasi tercakup, schema divalidasi terhadap OpenAPI | Lulus |
+| Uji browser M1 dan regresi marketplace (`tests/peramban/uji.mjs`) | 158 lolos, 0 gagal, tanpa error console | Lulus |
+| Uji browser M2 (`tests/peramban/uji-m2.mjs`) | 103 lolos, 0 gagal, tanpa error console | Lulus |
+| Uji browser M3 (`tests/peramban/uji-m3.mjs`) | 152 lolos, 0 gagal, tanpa error console | Lulus |
+| Enrichment jaringan pada `brightspace_dev` | 3.161.185 baris sumber, 1.307.498 di dekat SPBU, 1.251.367 tempat tersimpan, 300.912 sel penduduk, 26.364 catchment, 6.591 profil. 36,46 detik | Tercatat |
+| Cakupan versi aktif | 6.591 SPBU `covered` untuk tempat dan penduduk di empat radius. 36 SPBU nyata tanpa koordinat layak tidak dihitung | Tercatat |
+| `npm run perf:m3` pada `brightspace_dev` | Tabel di bawah | Tercatat |
+
+Oracle matematis (dihitung ulang oleh uji unit, lalu oleh uji integrasi dan browser untuk baris bertanda *):
+
+| Butir | Nilai yang diharapkan | Hasil | Status |
+|---|---|---|---|
+| Matching Score | 80,5 | 80,5 | Lulus |
+| Pita jarak * | 20 dan 65 menjadi 45, tepat 500 m di pita pertama | sama | Lulus |
+| Category gap | −57,14%, Expected nol tidak terdefinisi | sama | Lulus |
+| Normalisasi AHP * | 4/7, 2/7, 1/7 | sama | Lulus |
+| Consistency ratio * | CR 0. Matriks tidak konsisten ditahan | sama | Lulus |
+| Economic score * | 77,14 | 77,14 | Lulus |
+| Viability score * | 71,43 | 71,43 | Lulus |
+| Sensitivitas * | 69,70 | 69,70 | Lulus |
+| Transisi kuadran * | prioritize menjadi resolve_barriers | sama | Lulus |
+| Data kosong * | Skor dan kuadran ditahan | sama | Lulus |
+| Validasi bobot * | Total 95 ditolak | sama | Lulus |
+| Penghitungan ganda * | A dan B, atau C. Fee sekali per outlet dan periode | sama | Lulus |
+
+Kinerja pada `brightspace_dev` (6.630 SPBU, 33.995 unit), pengukuran use case di dalam proses, median lima panggilan hangat dan panggilan pertama:
+
+| Operasi | Median (ms) | Pertama (ms) | Isi jawaban |
+|---|---|---|---|
+| Peta Jakarta zoom 12 | 0,9 | 1.937 | 315 SPBU |
+| Peta Jawa zoom 8 | 3,1 | 4 | 3.730 SPBU, 106 cluster |
+| Peta Indonesia zoom 5 | 3 | 5 | 6.595 SPBU, 49 cluster |
+| Lapisan peluang | 1 | 1 | |
+| Heatmap penduduk | 2,7 | 10 | 984 sel |
+| Heatmap tempat | 97,4 | 296 | 947 sel |
+| Kompetitor jendela 3 km | 8 | 11 | 1.500 titik, terpotong |
+| Pembacaan satu SPBU | 1 | 6 | |
+| Best Use | 1 | 1 | |
+| Persaingan | 9,8 | 19 | 502 langsung, 40 tidak langsung |
+| Gap ekspansi | 7,6 | 10 | 6.627 SPBU, 455 kota |
+| Matching satu brief | 554 | | 5.924 kandidat, 2.037 Eligible, 1.434 diberi skor (rata-rata 59,12, tertinggi 84,96) |
+| Halaman hasil 20 baris | 31,3 | | |
+| Hasil per kota | 4,8 | | |
+| Daftar assessment | 0,3 | | |
+
+Hasil per acceptance criteria:
+
+| AC | Fitur | Bukti | Status |
+|---|---|---|---|
+| AC-034 | GEO-01 | Integrasi "the map answers for the current view only, follows the city filter and clusters at low zoom". E2E daftar dan penanda selaras, URL menyimpan pilihan | Lulus |
+| AC-035 | GEO-02 | Unit "distance band: an object at exactly 500 m…". Integrasi kumulatif dan pita. CT-039. E2E S1 20, 65, 45 | Lulus |
+| AC-036 | GEO-03 | Unit "zero is shown only where coverage is known". Integrasi S3. CT-039. E2E S3 tidak diketahui | Lulus |
+| AC-037 | GEO-04 | Integrasi "a prospect without an explicit brief gets the location analysis and no personal ranking". E2E format tanpa brief ditahan | Lulus |
+| AC-038 | GEO-05 | Unit outlet sendiri 600 m terhadap 1 km. Integrasi outlet terpisah dari pesaing | Lulus |
+| AC-039 | GEO-06 | Integrasi outlet yang dideklarasikan privat dan arah tumpang tindih. E2E tenant lain tertutup. Impor berkas dan CT-038 tertahan | Lulus sebagian |
+| AC-040 | GEO-07 | Unit oracle gap. Integrasi. CT-040 | Lulus |
+| AC-041 | GEO-08 | Unit matriks. Integrasi kuadran ditahan lalu dihitung setelah parameter terbit. E2E | Lulus |
+| AC-043 | GEO-10 | Unit dan integrasi transit tanpa data mobilitas | Lulus |
+| AC-044 | MAT-01 | Unit sidik. Integrasi satu evaluasi dan satu notifikasi. CT-041, CT-042 | Lulus |
+| AC-045 | MAT-02 | Integrasi pencabutan menahan ranking. CT-041 draf 409 | Lulus |
+| AC-046 | MAT-03 | Unit dan integrasi bobot. CT-048. E2E total 95 ditolak | Lulus |
+| AC-047 | MAT-04 | Unit dan integrasi Café 80 m² terhadap unit 40 m². E2E | Lulus |
+| AC-048 | MAT-05 | Unit dan integrasi empat status dengan alasan dan tindakan. CT-043 | Lulus |
+| AC-049 | MAT-06 | Unit dan integrasi tarif wajib kosong menahan, listrik kosong tidak | Lulus |
+| AC-050 | MAT-07 | Unit dan integrasi what-if. E2E brief tidak berubah | Lulus |
+| AC-051 | MAT-08 | Integrasi feedback. CT-044. E2E | Lulus |
+| AC-054 | OPT-01 | Integrasi brand tanpa akun dinilai Preliminary. CT-050 | Lulus |
+| AC-057 | OPT-04 | Unit dan integrasi skenario tidak menaikkan tahap. E2E validasi oleh Manager lain | Lulus |
+| AC-058 | OPT-05 | Unit oracle AHP dan sensitivitas. Integrasi matriks ditahan. CT-049. E2E 77,14, 71,43, 69,70 | Lulus |
+| AC-059 | OPT-06 | Unit dan integrasi faktor wajib kosong. CT-051. E2E | Lulus |
+| AC-060 | OPT-07 | Unit dan integrasi proyeksi ganda masuk sekali. E2E dua baris uang | Lulus |
+| AC-061 | EXP-01 | Integrasi rencana dua brand terpisah. CT-045 sampai CT-047. E2E | Lulus |
+| AC-062 | EXP-02 | Unit dan integrasi A, B, C. CT-046. E2E shared_cell | Lulus |
+| AC-063 | EXP-03 | Unit dan integrasi selisih skenario. E2E | Lulus |
+| AC-093 | ADM-03 | Integrasi versi rubrik dan bobot. CT-049, CT-051. E2E penerbitan dengan alasan | Lulus |
+
+- Hasil aktual dan bukti tersamarkan: keluaran uji tidak memuat password, token atau hash. Laporan tidak memuat nama tenant nyata, nilai kontrak atau input finansial privat. Potret layar hasil uji berada di `tests/peramban/potret/` (awalan `m3-`) dan tidak masuk git.
+- Status, defect, severity dan pemilik: tidak ada S0 atau S1 terbuka. Sebelas cacat ditemukan dan diperbaiki selama M3 (daftar di milestones/M3.md bagian 8). Utang baru TD-50 sampai TD-61. Pemilik developer.
+- Hasil retest, regresi terkait dan bukti rollback: suite dijalankan ulang setelah tiap perbaikan. Uji browser M3 selama pengerjaan: 132 dari 149, lalu 150 dari 151, lalu 152 dari 152. Dua eksekusi penuh pertama setelah perubahan kode terakhir (`npm run uji-peramban`): API 19 dari 19, browser M1 158 dari 158, browser M2 103 dari 103, browser M3 151 dari 152. Pemeriksaan yang gagal (format tanpa brief terkonfirmasi) dibuka dengan akun `tenant02`. Pada alur penuh, uji kontrak transfer PIC (CT-015, CT-016) sudah mengakhiri keanggotaan akun itu, sehingga aplikasi dengan benar menjawab tidak ditemukan. Tiga eksekusi sebelumnya lulus karena dijalankan dari salinan database tanpa langkah uji kontrak. Pemeriksaan dipindahkan ke sesi Officer, yang berhak membuka format itu pada kedua keadaan. Aplikasi tidak diubah. Eksekusi penuh berikutnya pada database baru adalah angka pada tabel di atas. Rollback migrasi belum diuji.
+- Yang tidak dijalankan: PostGIS (terblokir, DEC-372). CT-038 (tertahan layanan file). UAT U01, U04 dan U10. Pengukuran NFR formal dari sisi browser dan uji beban. `npm audit` dan `npm outdated` (menghubungi registry luar). Lebar layar selain 375 dan 1440 px.
+- Catatan lingkungan: PostGIS tidak terpasang. Ruang disk mesin pengembangan tersisa sekitar 19 GB (91% terisi).
+- Reviewer dan tanggal penerimaan: belum ditinjau.

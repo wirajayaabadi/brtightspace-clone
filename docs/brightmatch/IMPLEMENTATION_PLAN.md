@@ -22,8 +22,8 @@ Seluruh bagian ini berasal dari Paket 3 (DEC-312 sampai DEC-318, masih usulan) k
 | Navigasi | `src/app` tetap menjadi lapisan route. Server Actions dan Route Handlers memanggil use case yang sama. | Grup `(situs)` dan `/map/lahan` dipertahankan. Workspace tumbuh di bawah `/dashboard`. |
 | Domain | `src/modules/<domain>` berisi aturan, use case dan adapter. Delapan domain: platform, inventory, partner, intelligence, strategy, pipeline, transaction, monitoring. | Folder baru. `src/lib` existing tetap dipakai halaman lama sampai dipindah bertahap. |
 | Shared | Konsep lintas modul: actor, period, money, error, policy. | Baru. |
-| Data | PostgreSQL. PostGIS untuk analisis spasial. Migrasi berversi. | PostgreSQL 17 pada cluster proyek sejak M1 (DEC-338), 5 migrasi. PostGIS belum terpasang. |
-| Worker | Proses kedua dari repository yang sama, mengambil job dengan lease. | Belum ada. Dibutuhkan mulai M2 (impor) dan M3 (matching). |
+| Data | PostgreSQL. PostGIS untuk analisis spasial. Migrasi berversi. | PostgreSQL 17 pada cluster proyek sejak M1 (DEC-338), 11 migrasi setelah M3. PostGIS belum terpasang: M3 memakai indeks GiST bawaan dan geodesi di aplikasi (DEC-372). |
+| Worker | Proses kedua dari repository yang sama, mengambil job dengan lease. | Belum ada. Impor dan matching berjalan di dalam permintaan atau dari baris perintah (DEC-381, TD-51). Direncanakan pada M5. |
 | File | Penyimpanan privat dengan pemeriksaan hak per permintaan. | Belum ada. Dibutuhkan mulai M4. |
 | API | `/api/v1` sesuai OpenAPI v0.9.0, 96 operasi. | 16 operasi tersedia sejak M1 (`API_M1.md`). Sisanya dibangun per slice bersama contract check terkait. |
 
@@ -108,7 +108,9 @@ Dijalankan sebagai "Commercial Master Data & Data Governance" sesuai instruksi p
 | M2-6 Brief berversi per format: draft, konfirmasi, pencabutan | PRT-04, PRT-05 | G03 | M2-5 |
 | M2-7 Pemeriksaan ulang akses saat berpindah layar | CORE-03 (S) | — | M2-4 |
 
-### M3 • GIS, matching, prioritas partner, expansion plan
+### M3 • GIS, matching, prioritas partner, expansion plan (selesai dengan catatan 22 Desember 2026)
+
+Dijalankan sebagai "Commercial Intelligence & Portfolio Optimization" sesuai instruksi pengguna (DEC-371). Kedelapan slice selesai. GEO-06 sebagian (DEC-387). PostGIS terblokir dan digantikan sementara (DEC-372). Portfolio Optimization hanya tingkat Strategic Partner. Hasil dan bukti di `milestones/M3.md` bagian 8.
 
 | Slice | Fitur | Gap | Bergantung pada |
 |---|---|---|---|
@@ -364,3 +366,4 @@ Story RTM pertama yang dibawa ke Definition of Ready: CORE-01 (BR-001, AC-001, k
 | 2026-12-22 | M0 selesai. Lingkup M0 disesuaikan dengan instruksi pengguna, slice M1-0 ditambahkan, bagian 10 (persiapan pengembangan) ditambahkan. |
 | 2026-12-22 | M1 selesai. Status blok M1 dan tabel arsitektur diperbarui. Rencana M2 sampai M6 tidak diubah. |
 | 2026-12-22 | M2: judul bagian M2 diberi status dan rujukan hasil. Rencana tidak diubah. |
+| 2026-12-22 | M3: judul bagian M3 diberi status dan rujukan hasil. Baris Data dan Worker pada tabel arsitektur diperbarui. Rencana M4 sampai M6 tidak diubah. |

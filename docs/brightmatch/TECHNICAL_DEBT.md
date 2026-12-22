@@ -1,6 +1,6 @@
 # Technical Debt • Brightspace / BrightMatch
 
-Terakhir diperbarui: 22 Desember 2026 (setelah M2)
+Terakhir diperbarui: 22 Desember 2026 (setelah M3)
 
 Daftar ini memuat utang teknis dan keterbatasan yang diketahui pada baseline `brightspace-v2`, sebelum pekerjaan BrightMatch dimulai. Semua butir ditemukan lewat inspeksi dan baseline 22 Desember 2026 (RUN-20261222-01 dan RUN-20261222-02). Butir baru ditambahkan di bawah dengan nomor berikutnya. Butir yang selesai tidak dihapus, statusnya diubah menjadi Selesai dengan tanggal dan bukti.
 
@@ -57,6 +57,18 @@ Dampak: Tinggi berarti menghalangi milestone atau menyangkut keamanan dan integr
 | TD-47 | Rekonsiliasi kode ganda diselesaikan satu kelompok per kali. Belum ada tindakan massal untuk 746 kelompok dari potret, dan belum ada penugasan isu ke orang tertentu. | Sedang | Tambah tindakan massal dengan pratinjau dan penugasan setelah aturan penyelesaian disepakati pemilik data. | M3 | Terbuka |
 | TD-48 | Uji browser M2 berjalan pada keadaan database yang ditinggalkan uji API dan uji browser M1, bukan pada database yang baru. Urutan berkas uji menjadi bagian dari prasyarat. | Rendah | Pisahkan fixture per suite atau bangun ulang database di antara suite bila waktu eksekusi masih wajar. | M3 | Terbuka |
 | TD-49 | Halaman workspace M2 dibangun dari formulir yang dideskripsikan data (`SpecForm`) dan dilipat dalam `<details>`. Belum ada dialog konfirmasi untuk tindakan yang sulit dibatalkan selain alasan wajib. | Rendah | Tinjau bersama pengujian pengguna pada UAT U01 sampai U03. | M3 | Terbuka |
+| TD-50 | PostGIS belum terpasang (DEC-372). Analisis spasial memakai kolom lon/lat, indeks GiST bawaan pada `point` dan `box`, serta jarak dan irisan yang dihitung di TypeScript. Belum ada poligon wilayah, isochrone atau kueri jarak langsung di SQL. | Sedang | Setelah izin pemasangan ada: tambah kolom `geography`, isi dari lon/lat, pindahkan saringan ke `ST_DWithin`, bandingkan hasil dengan `tests/unit/m3-math.test.mjs` dan `tests/integration/06-geo.test.mjs`. | Saat izin tersedia | Terblokir |
+| TD-51 | Belum ada worker. Matching berjalan di dalam permintaan (0,55 detik untuk 5.924 kandidat) dan baris job langsung selesai. Evaluasi terjadwal dijalankan lewat `npm run matching:evaluate` yang harus dijadwalkan sendiri. Perubahan material hanya menandai run lama usang. | Sedang | Bangun worker dan antrean bersama TD-45, lalu pindahkan evaluasi terjadwal dan penghitungan ulang setelah perubahan material ke sana. | M5 | Terbuka |
+| TD-52 | Belum ada aturan retensi hasil matching. Setiap run menyimpan satu baris per kandidat (sekitar 5.900 baris untuk satu brief terhadap seluruh jaringan), termasuk run what-if. `npm run perf:m3` meninggalkan satu run what-if di database pengembangan tiap kali dijalankan. | Sedang | Tetapkan masa simpan run what-if dan run usang, lalu tambah pembersihan terjadwal. | M5 | Terbuka |
+| TD-53 | Versi enrichment yang sudah dipensiunkan tetap tersimpan utuh (sekitar 1,25 juta baris tempat dan 0,3 juta sel per versi jaringan). Belum ada perintah untuk menghapus isi versi lama sambil mempertahankan metadata dan catchment-nya. | Rendah | Tambah tugas `geo:enrich prune` yang menghapus tempat dan sel versi `retired` yang tidak lagi dirujuk tampilan. | M4 | Terbuka |
+| TD-54 | `POST /plans/{id}/items` membandingkan versi `If-Match` di handler sebelum use case berjalan, sehingga pemeriksaan versi dan penulisan belum berada dalam satu transaksi. | Sedang | Teruskan versi yang diharapkan ke `addPlanItems` dan bandingkan di dalam transaksinya. | M4 | Terbuka |
+| TD-55 | `match_result` tidak punya nomor versi. `If-Match` pada `POST /matches/{id}/feedback` wajib ada tetapi nilainya tidak dibandingkan (API_M3.md penyimpangan 21). | Rendah | Putuskan bersama pemilik kontrak apakah header itu dihapus dari kontrak atau hasil diberi versi. | M4 | Terbuka |
+| TD-56 | Empat use case tulis (`declareOutlet`, `removeOutlet`, `addPlanItems`, `savePlanScenario`) menjawab `forbidden` kepada pihak di luar organisasi, bukan `not_found` seperti jalur baca. Keberadaan objek dapat disimpulkan dari ID acak yang ditebak dengan benar. | Sedang | Samakan dengan jalur baca: muat objek lewat pemeriksaan kepemilikan yang menjawab `not_found`. | M4 | Terbuka |
+| TD-57 | Beberapa galat validasi dari skema tanpa nama field muncul di bawah kunci `_`, sehingga formulir menampilkannya sebagai galat umum. | Rendah | Bungkus skema itu dalam objek bernama atau petakan kuncinya di `parse`. | M4 | Terbuka |
+| TD-58 | Katalog dimuat ke memori per proses. Panggilan peta pertama setelah server menyala memakan sekitar 1,9 detik, sesudahnya di bawah 5 milidetik. Heatmap tempat 97 milidetik pada pandangan kota. Titik kompetitor dibatasi 1.500 per jawaban. | Rendah | Panaskan katalog saat server menyala. Pertimbangkan agregasi tempat yang dihitung sebelumnya per sel bila pengukuran pilot menuntutnya. | M6 | Terbuka |
+| TD-59 | Uji browser M3 berjalan pada keadaan yang ditinggalkan uji API, M1 dan M2, dan sebagian pemeriksaan memakai jeda tetap. Satu pemeriksaan gagal pada alur penuh karena mengandaikan `tenant02` masih anggota organisasinya, padahal uji kontrak transfer PIC sudah mengakhirinya. Pemeriksaan dipindahkan ke sesi Officer. Memperluas TD-48. | Rendah | Pisahkan fixture per suite agar tiap suite tidak bergantung pada akibat suite lain, dan ganti jeda tetap dengan menunggu isi halaman. | M6 | Terbuka |
+| TD-60 | Himpunan kandidat yang dihitung pada rencana dan skenario dipilih dengan aturan serakah. Hasilnya deterministik tetapi belum tentu kombinasi bernilai terbesar. | Rendah | Ganti dengan pencarian optimum pada kelompok konflik kecil bila pemilik produk memerlukannya. | M4 | Terbuka |
+| TD-61 | Teks bahasa Inggris M3 (825 kunci di `en-m3.ts`) dan pemetaan taksonomi `poi-groups-v1` belum ditinjau manusia. | Rendah | Tinjau bersama pemilik produk sebelum pilot. | M6 | Terbuka |
 
 ## Keterbatasan data yang tidak bisa diselesaikan lewat kode
 
@@ -67,6 +79,8 @@ Butir ini berasal dari Paket 1 bagian 03 dan tetap berlaku sampai ada sumber res
 - Management fee aktual tidak tersedia.
 - Status fisik unit, periode kontrak dan pihak kontrak belum terverifikasi.
 - Data lingkungan (POI berkoordinat, populasi, mobilitas) belum tersedia di repository ini.
+- Sejak M3: tempat (Overture Maps 2026-10-21.0) dan penduduk bermukim (WorldPop 2026) diproses dari berkas lokal. Data mobilitas, lalu lintas dan footfall tetap tidak tersedia, dan kelengkapan sumber tempat per daerah tidak terukur.
+- Seluruh 22.323 tarif nyata bermode listed: angka sumber yang belum tentu harga akhir.
 
 ## Riwayat dokumen
 
@@ -76,3 +90,4 @@ Butir ini berasal dari Paket 1 bagian 03 dan tetap berlaku sampai ada sumber res
 | 2026-12-22 | M0: TD-20 sampai TD-26 ditambahkan, TD-16 dikoreksi (nilai 0 dibedakan dari kosong), target M0-x dipindah ke M1-0. |
 | 2026-12-22 | M1: TD-01, 02, 03, 10, 11, 13, 20 selesai. TD-06, 09, 12, 14, 26 sebagian. TD-27 sampai TD-39 ditambahkan. |
 | 2026-12-22 | M2: TD-40 sampai TD-49 ditambahkan. TD-16 selesai (nilai nol dan kosong dibedakan saat impor, DEC-356). |
+| 2026-12-22 | M3: TD-50 sampai TD-61 ditambahkan. TD-50 (PostGIS) terblokir menunggu izin pemasangan. Keterbatasan data diperbarui. |

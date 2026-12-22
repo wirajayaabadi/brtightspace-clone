@@ -72,11 +72,16 @@ npm run db:expiries [-- --as-of YYYY-MM-DD] [--test]
 - Versi yang sama tidak diimpor dua kali. Label versi yang sama dengan isi berbeda ditolak.
 - Rollback menghapus yang dibuat batch itu dan mempertahankan baris mentahnya. Batch yang hasilnya sudah dipakai
   objek lain ditolak.
-- Migrasi 0006 sampai 0008 sudah terpasang. Perubahan skema berikutnya memakai nomor 0009 ke atas.
+- Migrasi 0006 sampai 0008 (M2) dan 0009 sampai 0011 (M3: geospasial, matching, strategi) sudah terpasang.
+  Perubahan skema berikutnya memakai nomor 0012 ke atas.
 
 ## PostGIS
 
-PostGIS belum terpasang di komputer ini, dan M1 tidak membutuhkannya. Persiapannya:
+Sejak M3: PostGIS tetap belum terpasang (pemasangan memerlukan izin pengguna, DEC-372). Migrasi 0009 memakai
+indeks GiST bawaan pada `point(longitude, latitude)` dan `box(...)`, dan jarak dihitung di aplikasi pada ellipsoid
+WGS84. Rincian dan rencana pindah ke PostGIS ada di `docs/brightmatch/GEOSPATIAL_METHODOLOGY.md` bagian 10.
+
+Catatan awal (M1), dipertahankan sebagai riwayat. PostGIS belum terpasang di komputer ini, dan M1 tidak membutuhkannya. Persiapannya:
 
 - `station` menyimpan `latitude` dan `longitude` sebagai `numeric`, jadi kolom `geography` dapat diisi dari
   kedua kolom itu tanpa memuat ulang data.

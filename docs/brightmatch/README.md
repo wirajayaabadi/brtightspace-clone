@@ -20,5 +20,8 @@ Salin folder docs/brightmatch ke repository yang disetujui setelah membandingkan
 - Brightspace_Paket_3.md memuat desain teknis usulan dan ERD Mermaid.
 - Brightspace_Paket_3_OpenAPI.yaml adalah kontrak draft v0.9.0.
 - Brightspace_Paket_4.md memuat strategi, fixture, gate dan roadmap.
+- SCORING_METHODOLOGY.md memuat rumus, parameter dan keterbatasan Best Use, matching, Portfolio Optimization dan rencana ekspansi (sejak M3).
+- GEOSPATIAL_METHODOLOGY.md memuat sumber, radius, pita jarak, estimasi penduduk, cakupan dan mesin spasial (sejak M3).
+- DEVELOPMENT_STATUS.md adalah titik mulai untuk kondisi terkini. Laporan per milestone ada di milestones/.
 
 Jika ada konflik, catat dalam DECISIONS.md. Keputusan terbaru yang dikonfirmasi pengguna menjadi acuan sesuai lingkupnya. Persetujuan desain aplikasi tidak memberikan izin akses ke data atau sistem Pertamina.

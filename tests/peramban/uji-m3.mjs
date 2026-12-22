@@ -393,11 +393,6 @@ cek("tenant lain: rencana tenant pertama tertutup", await tanpaAkses(jalurRencan
 cek("tenant lain: hasil pencocokan tenant pertama tertutup", await tanpaAkses(`/dashboard/matching/runs/${idRun}`));
 cek("tenant lain: format tenant pertama tertutup", await tanpaAkses(`/dashboard/matching/formats/${FORMAT.booth}`));
 cek("tenant lain: outlet merek tenant pertama tertutup", await tanpaAkses(`/dashboard/brands/${merekBooth.id}/outlets`));
-const [tanpaBrief] = await db.query("SELECT f.id FROM business_format f WHERE f.id = $1 AND NOT EXISTS (SELECT 1 FROM brief r WHERE r.format_id = f.id AND r.status = 'confirmed')", [FORMAT.gerai]);
-await b.ke(ASAL + `/dashboard/matching/formats/${FORMAT.gerai}`, 2200);
-// Halaman pertama sesi ini bisa lebih lambat dari jeda tetap: tunggu sampai isinya ada sebelum dibaca.
-await tungguSampai(`!!document.querySelector("[data-format-matching]")`, 15000);
-cek("format tanpa brief terkonfirmasi: pencocokan ditahan, tombol jalankan tidak ada, tautan ke brief tersedia", !!tanpaBrief && (await data("[data-format-matching]", "hold")) !== "" && !(await b.nilai(`!!document.querySelector("[data-run-official]")`)) && (await b.nilai(`!!document.querySelector('a[href="/dashboard/brands/formats/${FORMAT.gerai}"]')`)), await data("[data-format-matching]", "hold"));
 await keluar();
 cek("login dealer", await masuk(DEALER1), await alamat());
 const menuDealer = await menuDasbor();
@@ -411,6 +406,12 @@ await keluar();
 
 // =========================================================== officer: sisi NFR, Portfolio Optimization
 cek("login officer", await masuk(OFFICER), await alamat());
+// Format Gerai (merek tenant kedua) belum punya brief terkonfirmasi. Dibuka oleh Officer karena pada alur penuh uji kontrak
+// transfer PIC (CT-015, CT-016) sudah mengakhiri keanggotaan tenant02 di organisasinya, sehingga akun itu memang tidak boleh membukanya.
+const [tanpaBrief] = await db.query("SELECT f.id FROM business_format f WHERE f.id = $1 AND NOT EXISTS (SELECT 1 FROM brief r WHERE r.format_id = f.id AND r.status = 'confirmed')", [FORMAT.gerai]);
+await b.ke(ASAL + `/dashboard/matching/formats/${FORMAT.gerai}`, 2200);
+await tungguSampai(`!!document.querySelector("[data-format-matching]")`, 15000);
+cek("format tanpa brief terkonfirmasi: pencocokan ditahan, tombol jalankan tidak ada, tautan ke brief tersedia", !!tanpaBrief && (await data("[data-format-matching]", "hold")) !== "" && !(await b.nilai(`!!document.querySelector("[data-run-official]")`)) && (await b.nilai(`!!document.querySelector('a[href="/dashboard/brands/formats/${FORMAT.gerai}"]')`)), await data("[data-format-matching]", "hold"));
 await b.ke(ASAL + "/dashboard/analysis", 2500);
 cek("pengaturan analisis: officer membaca tanpa formulir terbit", (await data("[data-analysis]", "canPublish")) === "false" && (await b.nilai(`!document.querySelector("#weights-category") && !document.querySelector("#rubric-partner-reason") && !document.querySelector("#param-market-reason")`)) && (await b.nilai(teks(kamus["analysis.publish_manager_only"]))));
 cek("officer: rencana tenant aktif tertutup untuk NFR", await tanpaAkses(jalurRencana));

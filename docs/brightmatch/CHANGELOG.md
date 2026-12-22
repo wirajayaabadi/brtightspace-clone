@@ -2,6 +2,42 @@
 
 Perubahan dicatat per tanggal, yang terbaru di atas. Setiap entri menyebut milestone, ID requirement bila ada, dan bukti di EVIDENCE.md. Perubahan yang belum diuji ditandai demikian.
 
+## 2026-12-22 • M3 • Commercial intelligence dan portfolio optimization
+
+Perubahan source, database dan dokumentasi atas instruksi pengguna (DEC-371). Halaman marketplace publik, Blue Ocean dan Red Ocean lama serta seluruh URL lama dipertahankan dan lulus regresi. Laporan lengkap di `milestones/M3.md` bagian 8, bukti di RUN-20261222-05.
+
+### Ditambahkan
+
+- Modul `intelligence`: geodesi WGS84, radius kumulatif dan pita jarak, agregasi tempat, estimasi penduduk, cakupan, enrichment berversi, profil lokasi, archetype, pembacaan pasar (GEO-01 sampai GEO-08, GEO-10).
+- Workspace peta `/dashboard/geo` dengan delapan lapisan, cluster, pemuatan menurut kotak pandang, perbandingan lokasi dan shortlist geografis.
+- Analisis lokasi dan Enhanced Best Use per SPBU: Actual vs Expected, Category Representation Gap, Demand Potential, Supply Intensity, matriks, kategori dan format yang direkomendasikan, faktor pendukung dan pembatas.
+- Matching: screening delapan tahap, empat status kelayakan, lima indikator, bobot per kategori, sidik masukan, run sisi tenant dan sisi NFR, what-if, riwayat, feedback (MAT-01 sampai MAT-08).
+- Modul `strategy`: rubrik AHP berversi, assessment tingkat Strategic Partner, kuadran, sensitivitas, Preliminary dan Validated, skenario ekonomi dengan dua baris uang terpisah (OPT-01, OPT-04 sampai OPT-07, ADM-03).
+- Rencana ekspansi per brand dengan kandidat saling eksklusif, total tanpa hitung ganda, skenario dan selisihnya (EXP-01 sampai EXP-03). Outlet brand yang dideklarasikan, kanibalisasi dan gap ekspansi (GEO-05, GEO-06 sebagian).
+- Konfigurasi analisis `/dashboard/analysis`: parameter, bobot dan rubrik berversi dengan alasan dan label demo atau approved.
+- 13 operasi `/api/v1` (CT-039 sampai CT-051) dan rute `/api/v1/geo/map`.
+- Migrasi 0009 sampai 0011 (21 tabel). Skrip `scripts/geo/*`, `scripts/db/evaluate.mjs`, `scripts/perf/m3.mjs`.
+- Uji: 43 uji matematika, 29 uji integrasi, 5 uji kontrak, uji browser M3.
+- Dokumen: SCORING_METHODOLOGY.md, GEOSPATIAL_METHODOLOGY.md, API_M3.md. DEC-371 sampai DEC-390, TD-50 sampai TD-61, G24 dan G25.
+
+### Diubah
+
+- `policy.ts` dan `navigation.ts`: hak dan menu M3. Admin tetap tanpa hak bisnis.
+- Kriteria brief baru `own_outlet_distance_m`.
+- Penjaga skema kolom skor memakai daftar izin eksplisit (DEC-374).
+- `npm run db:reset` kini juga menulis konfigurasi demo.
+
+### Diperbaiki
+
+- Sebelas cacat yang ditemukan selama M3, antara lain kandidat nyata tanpa skor karena tarif listed, subtotal rencana yang menghitung ganda, dan lama periode 36 bulan yang terhitung 3,0027 tahun. Daftar di `milestones/M3.md` bagian 8.
+
+### Belum diuji atau tertahan
+
+- PostGIS: terblokir menunggu izin pemasangan (DEC-372).
+- CT-038 `POST /brands/{id}/outlets`: tertahan layanan file.
+- UAT U01, U04, U10 dan pengukuran NFR formal: belum dijalankan.
+- Tingkat Commercial Opportunity dan Commercial Offer pada Portfolio Optimization: M4 dan M5.
+
 ## 2026-12-22 • M2 • Commercial master data dan data governance
 
 Perubahan source, database dan dokumentasi. Identitas visual marketplace dan seluruh URL lama dipertahankan dan lulus regresi. Laporan lengkap di `milestones/M2.md` bagian 8, tinjauan rilis di `RELEASE_0_REVIEW.md`, bukti di RUN-20261222-04.

@@ -133,6 +133,26 @@ npm run db:expiries                            # menutup komitmen yang masanya l
   `/dashboard/shortlist` (tenant).
 - Dokumen: `docs/brightmatch/milestones/M2.md`, `API_M2.md`, `RELEASE_0_REVIEW.md`.
 
+## Commercial intelligence (M3)
+
+```bash
+npm run db:configure                           # parameter, bobot dan rubrik demo; enrichment SPBU simulasi
+npm run geo:stations                           # var/geo/stations.csv untuk scripts/geo/prepare-places.py
+npm run geo:enrich -- build --places <csv> --population <tif> --label "<label>" --activate
+npm run matching:evaluate                      # evaluasi terjadwal semua brief terkonfirmasi
+npm run perf:m3                                # pengukuran kinerja pada database dev
+```
+
+- Sumber lingkungan dibaca dari berkas lokal di luar repository (Overture Maps places, WorldPop). Tidak ada yang
+  diunduh. Sumber yang tidak diberikan membuat indikatornya "tidak diketahui", bukan nol.
+- PostGIS belum terpasang. Analisis spasial memakai indeks GiST bawaan PostgreSQL dan geodesi WGS84 di aplikasi.
+- Semua bobot, ambang, rubrik dan fee berlabel demo sampai NFR Manager menerbitkan versi approved di
+  `/dashboard/analysis`. Penduduk adalah penduduk bermukim, bukan jumlah pengunjung.
+- Workspace: `/dashboard/geo` (peta, analisis lokasi, Best Use), `/dashboard/matching`, `/dashboard/plans`
+  (tenant dan NFR), `/dashboard/portfolio` dan `/dashboard/analysis` (NFR). Benchmark Blue Ocean dan Red Ocean
+  lama tetap di halamannya sendiri.
+- Dokumen: `docs/brightmatch/milestones/M3.md`, `SCORING_METHODOLOGY.md`, `GEOSPATIAL_METHODOLOGY.md`, `API_M3.md`.
+
 ## Susunan kode
 
 Kode baru BrightMatch memakai penamaan Inggris; kode replika yang sudah ada tetap berbahasa Indonesia.

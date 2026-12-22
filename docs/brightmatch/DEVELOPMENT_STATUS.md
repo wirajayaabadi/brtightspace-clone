@@ -1,6 +1,8 @@
 # Development Status • Brightspace / BrightMatch
 
-Terakhir diperbarui: 22 Desember 2026 • Fase: M2 selesai dengan catatan, Release 0 ditinjau, M3 menunggu instruksi dan keputusan
+Terakhir diperbarui: 22 Desember 2026 • Fase: M3 selesai dengan catatan, M4 menunggu instruksi dan keputusan
+
+Hasil M3: **selesai dengan catatan**. 24 dari 26 baris RTM selesai dan lulus, GEO-06 selesai sebagian (impor berkas outlet tertahan layanan file), MAT-02 lulus dengan rancangan G03 yang menunggu pengesahan. PostGIS **terblokir** menunggu izin pemasangan dan digantikan sementara oleh mesin spasial bawaan PostgreSQL. Seluruh parameter analisis berlabel demo. Laporan lengkap di [milestones/M3.md](milestones/M3.md) bagian 8. Rumus dan sumber di [SCORING_METHODOLOGY.md](SCORING_METHODOLOGY.md) dan [GEOSPATIAL_METHODOLOGY.md](GEOSPATIAL_METHODOLOGY.md). Operasi API di [API_M3.md](API_M3.md).
 
 Hasil M2: **selesai dengan catatan**. 13 dari 21 baris RTM lulus penuh, 2 lulus dengan uji browser belum lengkap, 6 lulus sebagian, lima rancangan menunggu keputusan pemilik produk. Laporan lengkap di [milestones/M2.md](milestones/M2.md) bagian 8. Tinjauan Release 0 di [RELEASE_0_REVIEW.md](RELEASE_0_REVIEW.md). Operasi API yang ditambahkan ada di [API_M2.md](API_M2.md).
 
@@ -12,7 +14,19 @@ Dokumen ini adalah potret kondisi proyek. Rencana kerja ada di [IMPLEMENTATION_P
 
 ## 1. Ringkasan
 
-Setelah M2 (22 Desember 2026):
+Setelah M3 (22 Desember 2026):
+
+- Dua modul baru: `intelligence` (geospasial, pembacaan lokasi, Best Use, matching) dan `strategy` (Portfolio Optimization, rencana ekspansi). 21 tabel baru dalam tiga migrasi (0009 sampai 0011). 41 dari 96 operasi `/api/v1`.
+- Enrichment berversi dari berkas lokal: Overture Maps places 2026-10-21.0 dan WorldPop 2026. 6.591 dari 6.627 SPBU nyata punya catchment di empat radius (1.251.367 tempat, 300.912 sel penduduk). 36 SPBU tanpa koordinat layak tampil sebagai tidak diketahui.
+- Workspace baru: peta berlapis dengan cluster dan pemuatan menurut kotak pandang, analisis lokasi dan Enhanced Best Use per SPBU, matching per format, konfigurasi analisis, Portfolio Optimization tingkat partner, rencana ekspansi, outlet brand. Blue Ocean dan Red Ocean lama tidak diubah.
+- Matching pada data nyata: satu brief terhadap 5.924 kandidat selesai dalam 0,55 detik. 2.037 Eligible, 1.434 diberi skor.
+- Bukti RUN-20261222-05: type check bersih, 81 dari 81 unit test (43 uji matematika M3 dengan oracle Paket 2 dan Paket 4), 82 dari 82 integration test, 19 dari 19 contract test, 158 dari 158 pemeriksaan browser M1 dan regresi, 103 dari 103 pemeriksaan browser M2, 152 dari 152 pemeriksaan browser M3.
+- RTM: 59 baris dikerjakan (49 Selesai, 10 Selesai sebagian), 35 Draft. Selesai berarti terimplementasi dan teruji, belum disahkan pemilik produk.
+- Gap: G12 terjawab sebagian (tempat dan penduduk ada, mobilitas tidak). G24 (PostGIS) dan G25 (parameter analisis) baru. G03 dan G08 diperbarui.
+- Yang tidak tersedia dan tidak dikarang: data mobilitas, lalu lintas, footfall, management fee aktual, tarif final. Penduduk adalah penduduk bermukim.
+- Peluang komersial, simulasi, proposal, negosiasi dan kontrak belum diimplementasikan. Itu lingkup M4 sampai M6.
+
+Setelah M2 (22 Desember 2026, dipertahankan sebagai riwayat):
 
 - Data komersial berada di database: potret 14 November 2026 diimpor lewat pipeline non-destruktif (6.627 SPBU, 33.986 unit, 22.323 tarif) dan dicocokkan dengan ekspor acuan 21 Desember 2026. Enam angka baseline pada instruksi M2 sesuai. Tujuh agregat sumber sama dengan kanonik.
 - Tiga modul baru: `governance`, `inventory`, `partner`. 27 tabel baru dalam tiga migrasi. 28 dari 96 operasi `/api/v1`.
@@ -53,15 +67,31 @@ Jumlah baris berasal dari `Brightspace_Paket_4_RTM.csv`. K berarti arah produk s
 | M0 | Existing system assessment dan development preparation | di luar RTM | — | — | 1 minggu | Selesai 22 Desember 2026. CONDITIONALLY READY FOR M1 |
 | M1 | Akses, bilingual, akun, organisasi, kewenangan | 12 | 12 / 0 | 10 / 2 | 2–3 minggu | Selesai dengan catatan 22 Desember 2026. 8 lulus, 4 lulus sebagian |
 | M2 | Commercial master data dan data governance (katalog, alokasi, rekonsiliasi, brief) | 21 | 19 / 2 | 14 / 7 | 2–4 minggu | Selesai dengan catatan 22 Desember 2026. 13 lulus, 2 lulus dengan uji browser belum lengkap, 6 lulus sebagian. Release 0 ditinjau |
-| M3 | GIS, matching, partner assessment, expansion plan | 26 | 22 / 4 | 16 / 10 | 3–5 minggu | Belum dimulai |
+| M3 | Commercial intelligence dan portfolio optimization (GIS, matching, partner assessment, expansion plan) | 26 | 22 / 4 | 16 / 10 | 3–5 minggu | Selesai dengan catatan 22 Desember 2026. 24 lulus, 1 lulus dengan rancangan menunggu pengesahan, 1 lulus sebagian. PostGIS terblokir |
 | M4 | Pipeline, simulasi, proposal, inbox | 17 | 14 / 3 | 8 / 9 | 2–3 minggu | Belum dimulai |
 | M5 | Negosiasi, bidding, hold, kontrak, renewal | 12 | 11 / 1 | 6 / 6 | 3–5 minggu | Belum dimulai |
 | M6 | Opening, BI, atribusi, hardening, UAT | 6 | 5 / 1 | 1 / 5 | 2–3 minggu | Belum dimulai |
 | Jumlah | | 94 | 83 / 11 | 55 / 39 | 15–24 minggu | |
 
-Register lain: 10 NFR, 96 contract check (CT), 15 langkah UAT. Setelah M2: 28 CT lulus (11 di antaranya dengan penyimpangan tercatat), 5 tertahan layanan file, 63 Belum diuji. NFR dan UAT belum diuji secara formal. Setelah M1 (riwayat): 16 CT lulus, 80 Belum diuji.
+Register lain: 10 NFR, 96 contract check (CT), 15 langkah UAT. Setelah M3: 41 CT lulus (21 di antaranya dengan penyimpangan tercatat), 6 tertahan layanan file, 49 Belum diuji. NFR-01 dan NFR-02 diukur secara informal (milestones/M3.md bagian 8), UAT belum dijalankan. Setelah M2 (riwayat): 28 CT lulus (11 di antaranya dengan penyimpangan tercatat), 5 tertahan layanan file, 63 Belum diuji. NFR dan UAT belum diuji secara formal. Setelah M1 (riwayat): 16 CT lulus, 80 Belum diuji.
 
 ## 3. Kondisi repository saat ini (Existing Behavior)
+
+### 3.00 Setelah M3
+
+Diperiksa 22 Desember 2026. Hanya aspek yang berubah terhadap 3.0.
+
+| Aspek | Kondisi aktual |
+|---|---|
+| Modul | `src/modules/intelligence` dan `src/modules/strategy` ditambahkan. Enam modul ada: platform, governance, inventory, partner, intelligence, strategy |
+| Database | Migrasi 0009 sampai 0011, 21 tabel baru. PostGIS tidak terpasang. Indeks GiST bawaan pada `point` dan `box` |
+| Data lingkungan | Enrichment jaringan aktif `39d2802a-4e26-42f0-859f-4c6cc409c12d` pada `brightspace_dev`. Database uji hanya memuat enrichment fixture berlabel simulasi |
+| Parameter | Enam parameter analisis, bobot sebelas kategori dan rubrik tingkat partner, semuanya versi 1 berlabel demo |
+| Workspace | 13 halaman baru di bawah `/dashboard/geo`, `/dashboard/matching`, `/dashboard/analysis`, `/dashboard/portfolio`, `/dashboard/plans`, `/dashboard/brands/{id}/outlets` |
+| API | 13 operasi kontrak baru dan satu rute di luar kontrak (`/api/v1/geo/map`) |
+| Perintah | `npm run db:configure`, `geo:stations`, `geo:enrich`, `matching:evaluate`, `perf:m3`. `HANYA=m3` dan `PAKAI_DB=1` pada penjalan uji browser |
+| Worker dan layanan file | Belum ada. Matching berjalan di dalam permintaan. Bukti berupa catatan teks |
+| Git | Repository lokal tanpa remote. Pekerjaan M3 di-commit lokal |
 
 ### 3.0 Setelah M2
 
@@ -203,7 +233,18 @@ Tidak ditemukan konflik antara 24 business rule dalam instruksi pengguna dan Pak
 
 Hanya hal yang material. Pilihan teknis rutin dicatat sebagai asumsi kerja di DECISIONS.md dan akan dipakai kecuali dikoreksi.
 
-Setelah M2. Nomor 1 sampai 4 dan 6 sampai 7 pada tabel M1 di bawah belum dijawab dan tetap berlaku. Nomor 5 (G19) sudah berjalan dari usulan:
+Setelah M3. Nomor 8 sampai 13 pada tabel M2 dan nomor 1 sampai 4 dan 7 pada tabel M1 belum dijawab dan tetap berlaku:
+
+| No. | Yang dibutuhkan | Dibutuhkan sebelum | Kondisi saat ini dan rekomendasi |
+|---|---|---|---|
+| 15 | Izin memasang PostGIS (DEC-372, G24). | Penutupan M3.1 | Terblokir. Homebrew mengubah 120 paket pengguna, unduhan biner alternatif ditolak pengaman lingkungan, Docker tidak berjalan. Rekomendasi: pengguna memasang sendiri atau memberi izin eksplisit. Mesin pengganti berjalan dan teruji. |
+| 16 | Pengesahan parameter analisis (G25): bobot matching per kategori, ambang matriks, aturan archetype, rubrik AHP, ambang kuadran, pita ukuran format. | Pemakaian hasil untuk keputusan | Semua berlabel demo. NFR Manager menerbitkan versi approved lewat `/dashboard/analysis`. |
+| 17 | Sumber dan rilis data lingkungan untuk pilot, serta ketersediaan data mobilitas (G12, DEC-373). | Pilot | Overture 2026-10-21.0 dan WorldPop 2026 dipakai dari berkas lokal. Mobilitas tidak tersedia. |
+| 18 | Pemetaan kategori tempat ke kategori usaha (DEC-376). | Pemakaian Best Use dan matching | Pemetaan kerja. Lima kategori usaha tanpa bukti supply. |
+| 19 | Pengesahan lifecycle brief pada matching (DEC-382, bersama DEC-361). | Pilot | Sudah berjalan dari usulan G03. |
+| 20 | Skenario management fee (DEC-384). | Portfolio Optimization tingkat opportunity pada M4 | Hanya skenario simulasi Rp6 juta dari contoh Paket 4. |
+
+Setelah M2 (riwayat). Nomor 1 sampai 4 dan 6 sampai 7 pada tabel M1 di bawah belum dijawab dan tetap berlaku. Nomor 5 (G19) sudah berjalan dari usulan. Nomor 14 (ruang disk) tetap berlaku:
 
 | No. | Yang dibutuhkan | Dibutuhkan sebelum | Kondisi saat ini dan rekomendasi |
 |---|---|---|---|
@@ -250,7 +291,15 @@ Sebelum M1 (riwayat). Nomor 1 dan 2 terjawab oleh otorisasi M1 (DEC-338, DEC-343
 
 ## 9. Langkah berikutnya
 
-M2 selesai dan Release 0 sudah ditinjau. M3 tidak dimulai sebelum ada instruksi. Urutan yang direkomendasikan:
+M3 selesai dengan catatan. M4 tidak dimulai sebelum ada instruksi. Urutan yang direkomendasikan:
+
+1. Pengguna meninjau `milestones/M3.md` bagian 8 dan dua dokumen metodologi, lalu memutuskan nomor 15 sampai 20 pada bagian 7.
+2. PostGIS dipasang (perlu izin), lalu TD-50 dikerjakan dan dibandingkan dengan uji oracle.
+3. NFR Manager menerbitkan parameter berlabel approved.
+4. UAT U01, U04 dan U10 dijalankan pada server dev.
+5. Slice pertama M4 sesuai `milestones/M4.md`, dimulai dari layanan file yang membuka enam operasi API tertahan.
+
+Riwayat (setelah M2). M2 selesai dan Release 0 sudah ditinjau. M3 tidak dimulai sebelum ada instruksi. Urutan yang direkomendasikan saat itu:
 
 1. Pengguna meninjau `milestones/M2.md` bagian 8 dan `RELEASE_0_REVIEW.md`, lalu memutuskan butir pada bagian 7.
 2. UAT U01, U02 dan U03 dijalankan pada server dev.
@@ -279,3 +328,4 @@ Rincian persiapan ada di IMPLEMENTATION_PLAN.md bagian 10.
 | 2026-12-22 | M0 selesai: status, hasil baseline RUN-20261222-02, temuan 13 sampai 16, G19 sampai G21. Koreksi: luas bernilai 0 (bukan kosong) pada 912 baris, daya kosong 6.221 dan nol 4.534. |
 | 2026-12-22 | M1 selesai: ringkasan, status milestone, kondisi repository 3.1, keputusan yang dibutuhkan dan langkah berikutnya diperbarui. Isi sebelum M1 dipertahankan sebagai riwayat. |
 | 2026-12-22 | M2 selesai dan Release 0 ditinjau: ringkasan, status milestone, kondisi repository 3.0, keputusan nomor 8 sampai 14 dan langkah berikutnya ditambahkan. Isi sebelum M2 dipertahankan sebagai riwayat. |
+| 2026-12-22 | M3 selesai dengan catatan: ringkasan, status milestone, kondisi repository 3.00, keputusan nomor 15 sampai 20 dan langkah berikutnya ditambahkan. Isi sebelum M3 dipertahankan sebagai riwayat. |
