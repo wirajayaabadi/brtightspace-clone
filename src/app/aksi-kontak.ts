@@ -1,7 +1,7 @@
 "use server";
 import { data } from "@/lib/data";
 import { KATEGORI_PERTAMINA } from "@/lib/jenis-usaha";
-import { akunSaatIni } from "@/lib/sesi";
+import { getActor } from "@/lib/auth";
 
 export type NilaiKontak = { hp: string; lahanId: string; kategori: string; pesan: string; setuju: boolean };
 /** `nilai` dikembalikan saat gagal supaya isian tidak kosong lagi setelah formulir dikirim. */
@@ -17,7 +17,7 @@ export async function kirimKontak(_sebelum: HasilKontak, form: FormData): Promis
     kategori: String(form.get("kategori") ?? ""), pesan: String(form.get("pesan") ?? "").trim(), setuju: form.get("setuju") === "on",
   };
   const gagal = (galat: string): HasilKontak => ({ galat, terkirim: false, nilai });
-  if (!(await akunSaatIni())) return gagal("Sesi sudah berakhir. Login lagi, lalu kirim ulang.");
+  if (!(await getActor())) return gagal("Sesi sudah berakhir. Login lagi, lalu kirim ulang.");
   const d = data();
   const lahan = d.lahanById.get(nilai.lahanId);
   if (!lahan || lahan.spbuId !== String(form.get("spbuId") ?? "")) return gagal("Pilih lahan yang ingin ditanyakan.");

@@ -1,6 +1,6 @@
 import { bestUse } from "@/lib/bestuse";
 import { tulisGap, type BarisBestUse } from "@/lib/jenis-usaha";
-import { akunSaatIni } from "@/lib/sesi";
+import { getActor } from "@/lib/auth";
 import { KartuBerkepala } from "./Detail";
 import TabBestUse, { type BarisTampil } from "./TabBestUse";
 
@@ -14,10 +14,11 @@ const BARIS_PRATINJAU = 10;
  * Membaca sesi, jadi pemanggil membungkusnya dengan <Suspense>.
  */
 export default async function BestUse({ spbuId, kelas }: { spbuId: string; kelas?: string }) {
-  const akun = await akunSaatIni();
+  const akun = await getActor();
   if (!akun) return null;
   const b = bestUse(spbuId);
-  const penuh = akun.peran === "tenant" || akun.peran === "admin";
+  // Existing behavior kept: the dealer sees the preview, other roles see the full list.
+  const penuh = akun.role !== "dealer";
   const tampil = (baris: BarisBestUse[]): BarisTampil[] =>
     baris.slice(0, penuh ? undefined : BARIS_PRATINJAU).map((x) => ({
       id: x.id, kategori: x.kategori, sub: x.sub, aktual: x.aktual, harapan: Math.round(x.harapan), gap: tulisGap(x.gap), kurang: x.gap < 0,

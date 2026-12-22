@@ -210,3 +210,38 @@ test("PIC transfer: cancel and reject close the invitation and leave the PIC unc
   assert.equal((await actorOf(t.email, PASSWORD)).isPic, true, "PIC unchanged after cancel and reject");
   assert.equal((await platform.listOrganizationTransfers(t.actor)).length, 2);
 });
+
+test("mandate: it ends with its membership and may be relinquished by the holder; read models stay in scope (G02)", async () => {
+  const d = await newOrganizationPic("dealer", "Dealer Mandat Sintetis");
+  const other = await newOrganizationPic("dealer", "Dealer Lain Sintetis");
+  const s3 = await station("S3");
+  const claim = await platform.submitStationClaim(d.actor, { stationId: s3.id, evidenceNote: "Kami pengelola SPBU Simulasi S3 (sintetis)." });
+  const { mandateId } = await platform.reviewClaim(await officer(), claim.claimId, { decision: "accept", reason: "Bukti kewenangan sintetis sesuai." });
+  assert.equal(await platform.hasActiveMandate(db, d.actor.membershipId, s3.id), true);
+  assert.equal((await platform.getOverview(d.actor)).activeMandates, 1);
+  assert.equal((await platform.getOverview(other.actor)).activeMandates, 0, "another organisation does not count this mandate");
+  assert.deepEqual(await platform.listMandates(other.actor), []);
+
+  // The membership ends (as a PIC transfer or an exit would do): the mandate stops at once, without being touched.
+  await db.query("UPDATE membership SET ends_at = now(), end_reason = 'integration_test' WHERE id = $1", [d.actor.membershipId]);
+  assert.equal(await platform.hasActiveMandate(db, d.actor.membershipId, s3.id), false);
+  await rejectsWith(transaction((tx) => platform.assertMandate(tx, d.actor, s3.id)), "mandate_invalid");
+  assert.equal((await db.query("SELECT ends_at, revoked_at FROM mandate WHERE id = $1", [mandateId]))[0].revoked_at, null);
+  await db.query("UPDATE membership SET ends_at = NULL, end_reason = NULL WHERE id = $1", [d.actor.membershipId]);
+  assert.equal(await platform.hasActiveMandate(db, d.actor.membershipId, s3.id), true);
+
+  // Relinquish: the holder's PIC ends the mandate with a reason; another dealer cannot.
+  await rejectsWith(platform.revokeMandate(other.actor, mandateId, { reason: "Bukan mandat saya." }), "not_found");
+  await rejectsWith(platform.revokeMandate(d.actor, mandateId, { reason: "x" }), "invalid_input");
+  await platform.revokeMandate(d.actor, mandateId, { reason: "Kerja sama pengelolaan berakhir." });
+  assert.equal((await platform.listMandates(d.actor))[0].status, "revoked");
+  assert.equal(await platform.hasActiveMandate(db, d.actor.membershipId, s3.id), false);
+  const [audit] = await db.query("SELECT action, reason FROM audit_event WHERE object_id = $1 AND action LIKE 'mandate.%' ORDER BY recorded_at DESC LIMIT 1", [mandateId]);
+  assert.deepEqual([audit.action, audit.reason], ["mandate.relinquish", "Kerja sama pengelolaan berakhir."]);
+
+  // The claim candidate projection carries no more than name, kind and verification.
+  const candidate = await platform.getOrganizationCandidate(other.actor, d.actor.organizationId);
+  assert.deepEqual(Object.keys(candidate).sort(), ["id", "kind", "name", "verification"]);
+  assert.equal(await platform.getOrganizationCandidate(other.actor, "not-a-uuid"), null);
+  await rejectsWith(platform.getOrganizationCandidate(await actorOf("admin.uji@brightspace.test"), d.actor.organizationId), "forbidden");
+});

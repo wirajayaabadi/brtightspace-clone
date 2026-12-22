@@ -12,7 +12,8 @@ import Korsel from "@/components/Korsel";
 import Peta from "@/components/Peta";
 import { BarisRincian, ikonFasilitas, Spesifikasi } from "@/components/Rincian";
 import { data } from "@/lib/data";
-import { rupiah, satu, urlSpbu } from "@/lib/format";
+import HargaLokal from "@/components/HargaLokal";
+import { satu, urlSpbu } from "@/lib/format";
 import { cx, lencana } from "@/lib/gaya";
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
@@ -67,7 +68,7 @@ async function Isi({ searchParams }: Props) {
                 <div className="flex flex-wrap items-end justify-between gap-4">
                   <div>
                     <p>Harga Sewa</p>
-                    <span className="text-xl font-semibold">{rupiah(l.harga)}</span> <span className="text-sm text-abu">/ {l.periode}</span>
+                    <span className="text-xl font-semibold" data-harga-sewa={l.harga ?? ""}><HargaLokal nilai={l.harga} /></span> <span className="text-sm text-abu">/ {l.periode}</span>
                   </div>
                   <span className={cx(lencana, "text-xl", warnaStatus)}>{l.status}</span>
                 </div>

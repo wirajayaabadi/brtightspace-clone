@@ -4,7 +4,8 @@ import { Suspense } from "react";
 import "bootstrap-icons/font/bootstrap-icons.min.css";
 import "./globals.css";
 import ModalLogin from "@/components/ModalLogin";
-import { akunSaatIni } from "@/lib/sesi";
+import WithI18n from "@/components/WithI18n";
+import { getActor } from "@/lib/auth";
 
 const exo = Exo({ subsets: ["latin"], variable: "--font-exo", display: "swap" });
 
@@ -17,8 +18,8 @@ export const metadata: Metadata = {
 
 /** Modal login perlu tahu siapa yang sedang masuk; sesi dibaca dari kuki, jadi dirender di dalam Suspense. */
 async function ModalLoginSesi() {
-  const akun = await akunSaatIni();
-  return <ModalLogin akun={akun ? { nama: akun.nama } : null} />;
+  const actor = await getActor();
+  return <WithI18n><ModalLogin akun={actor ? { nama: actor.name } : null} /></WithI18n>;
 }
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

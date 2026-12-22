@@ -30,6 +30,14 @@ export async function searchOrganizations(actor: SessionActor, search: unknown, 
   );
 }
 
+/** Safe projection of one organisation, for the review step of a membership claim. */
+export async function getOrganizationCandidate(actor: SessionActor, id: unknown, ctx: RequestContext = {}): Promise<OrganizationCandidate | null> {
+  await authorize(db, actor, "organization.search", {}, ctx);
+  if (typeof id !== "string" || !/^[0-9a-f-]{36}$/i.test(id)) return null;
+  const [row] = await db.query<OrganizationCandidate>("SELECT id, name, kind, verification FROM organization WHERE id = $1 AND kind <> 'pertamina_nfr'", [id]);
+  return row ?? null;
+}
+
 export type OnboardingState = { step: OnboardingStep; completed: boolean; draft: Record<string, unknown>; stepNumber: number; totalSteps: number };
 
 const stepsFor = (draft: Record<string, unknown>): OnboardingStep[] =>

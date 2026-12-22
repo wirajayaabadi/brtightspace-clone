@@ -1,5 +1,5 @@
 import { cx, label, tombol } from "@/lib/gaya";
-import { akunSaatIni } from "@/lib/sesi";
+import { getActor } from "@/lib/auth";
 import Bagikan from "./Bagikan";
 import { KartuBerkepala } from "./Detail";
 import FormKontak from "./FormKontak";
@@ -21,12 +21,12 @@ export function KerangkaKontak() {
  * Membaca sesi, jadi pemanggil membungkusnya dengan <Suspense>.
  */
 export default async function KontakSpbu({ judulBagikan, spbuId, lahan, lahanId }: Props) {
-  const akun = await akunSaatIni();
+  const akun = await getActor();
   if (akun) {
     return (
       <KartuBerkepala judul="Kontak SPBU">
         <div className="p-4">
-          <FormKontak akun={{ nama: akun.nama, email: akun.email }} spbuId={spbuId} lahan={lahan} lahanId={lahanId} />
+          <FormKontak akun={{ nama: akun.name, email: akun.email }} spbuId={spbuId} lahan={lahan} lahanId={lahanId} />
           <Bagikan judul={judulBagikan} lebar kelas="mt-2" />
         </div>
       </KartuBerkepala>

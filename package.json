@@ -9,7 +9,6 @@
     "start": "next start -p 3220",
     "typecheck": "next typegen && tsc --noEmit",
     "data": "python3 scripts/siapkan_data.py",
-    "akun-uji": "node scripts/buat_akun_uji.mjs",
     "test": "node --test tests/*.test.mjs tests/unit/*.test.mjs",
     "uji-peramban": "node tests/peramban/uji.mjs",
     "db:init": "sh scripts/db/cluster.sh init",
