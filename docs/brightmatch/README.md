@@ -1,0 +1,24 @@
+# Brightspace • Development Readiness
+
+Versi 0.9 • 22 Desember 2026 • Draft untuk review.
+
+Salin folder docs/brightmatch ke repository yang disetujui setelah membandingkan file bernama sama. Pertahankan instruksi AGENTS.md repository. Paket ini berisi dokumentasi, tanpa source aplikasi, kredensial atau data transaksi.
+
+## Mulai dari sini
+
+1. Baca Brightspace_Paket_4.md bagian 02 dan 10 untuk M0. Gunakan MASTER_PROMPT.md dalam mode review sampai scope perubahan disepakati.
+2. Filter Brightspace_Paket_4_RTM.csv berdasarkan milestone. Ada 94 baris fungsional dari 19 epic. M1 hingga M6 masing-masing memuat 12, 21, 26, 17, 12 dan 6 baris. M0 merupakan persiapan lintas modul di luar 94 baris.
+3. Kolom Asal K menunjukkan keputusan arah produk dan U adalah usulan. M dan S pada Prioritas berarti Must dan Should sementara. 83 Must dan 11 Should belum menyatakan jumlah jam kerja. Detail BR dan desain baru tetap perlu review.
+4. Dependensi awal berisi ID fitur atau milestone yang mendahului. Kolom API terkait menunjukkan kandidat integrasi. Beberapa acceptance criteria memerlukan UI, worker dan transisi yang belum ada pada API. Periksa GAPS.csv dan validasi respons sebelum menerima story.
+5. Gunakan NFR.csv, API_CHECKS.csv dan UAT.csv untuk pemeriksaan tambahan. CT memetakan operasi HTTP ke kontrak, berbeda dari TC yang menguji hasil bisnis. ID US-P4 memperinci enam user story inti Paket 2. Kode role API mengikuti Paket 3. Data CSV memakai UTF-8 BOM dengan pemisah koma.
+6. Gunakan EVIDENCE.md untuk hasil aktual. Jangan menyalin informasi pribadi, token, bukti transaksi nyata, nilai privat atau dokumen sumber ke repository.
+
+## Referensi
+
+- Brightspace_Paket_1.md memuat BRD, PRD dan scope.
+- Brightspace_Paket_2.md memuat SRS, aturan dan contoh perhitungan.
+- Brightspace_Paket_3.md memuat desain teknis usulan dan ERD Mermaid.
+- Brightspace_Paket_3_OpenAPI.yaml adalah kontrak draft v0.9.0.
+- Brightspace_Paket_4.md memuat strategi, fixture, gate dan roadmap.
+
+Jika ada konflik, catat dalam DECISIONS.md. Keputusan terbaru yang dikonfirmasi pengguna menjadi acuan sesuai lingkupnya. Persetujuan desain aplikasi tidak memberikan izin akses ke data atau sistem Pertamina.

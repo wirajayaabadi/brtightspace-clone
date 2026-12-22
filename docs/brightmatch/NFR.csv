@@ -1,0 +1,11 @@
+﻿ID,Target,Cara uji,Status,Bukti,Defect,Reviewer
+NFR-01,p95 pencarian dan filter ≤ 2 detik. Peta pertama dapat dipakai ≤ 5 detik.,Ukur dari tindakan hingga hasil terlihat pada 100 percobaan per jalur. Catat perangkat dan jaringan.,Belum diuji,,,
+NFR-02,Matching satu format terhadap seluruh unit selesai ≤ 60 detik pada p95. Status proses terlihat ≤ 2 detik.,Uji 30 brief. Catat waktu antre dan jumlah kandidat yang dilewati.,Belum diuji,,,
+NFR-03,Tidak ada akses berhasil pada objek organisasi lain tanpa izin.,"Uji akses langsung, hasil pencarian, ekspor, file dan akun setelah pencabutan izin.",Belum diuji,,,
+NFR-04,Dua persetujuan yang berbenturan menghasilkan maksimal satu hold aktif.,Ulangi 50 pasang aksi serentak. Kirim ulang aksi setelah koneksi putus.,Belum diuji,,,
+NFR-05,"Seluruh keputusan kritis mencatat aktor, objek, waktu, versi, hasil dan alasan tanpa input privat.",Telusuri setiap kasus demo dari proposal sampai pembatalan atau aktivasi.,Belum diuji,,,
+NFR-06,"Pilot menargetkan 99,5% akses bulanan. RPO ≤ 24 jam dan RTO ≤ 4 jam.",Pantau menit tersedia per bulan. Uji pemulihan salinan dan rekonsiliasi transaksi terakhir.,Belum diuji,,,
+NFR-07,Alur utama bisa diselesaikan lewat keyboard pada dua bahasa dan layar 360 serta 1366 px.,"Periksa fokus, label, tabel alternatif peta, tanggal, mata uang dan error.",Belum diuji,,,
+NFR-08,Gangguan sumber POI tidak mengubah nilai menjadi nol atau menghapus brief.,"Putuskan sumber, periksa penanda usia data dan jalankan ulang setelah pulih.",Belum diuji,,,
+NFR-09,Semua keputusan sensitif menolak sesi kedaluwarsa. Link aktivasi dan reset hanya berlaku sekali.,"Uji pemakaian ulang link, akun nonaktif dan sesi PIC lama.",Belum diuji,,,
+NFR-10,"Sebelum pilot, setiap kategori data memiliki tujuan, pemilik, akses dan masa simpan yang disetujui.","Periksa daftar data, pembatasan ekspor, penghapusan uji serta bukti pemulihan.",Belum diuji,,,

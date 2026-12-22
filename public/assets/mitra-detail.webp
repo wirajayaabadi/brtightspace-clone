@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <title>Pertamina Brightspace</title>
+    <meta http-equiv="Content-Type" content="text/html;charset=UTF-8">
+    <meta http-equiv="X-UA-Compatible" content="ie=edge">
+    <meta name="title" content="Pertamina Patra Niaga Brightspace">
+    <meta name="keywords" content="pertamina patra niaga, pertamina, patraniaga, niaga, brightspace, bright, space, property, sewa property, lahan, sewa lahan">
+    <meta name="viewport" content="maximum-scale=2, minimum-scale=1, initial-scale=1, width=device-width, shrink-to-fit=yes, user-scalable=yes, viewport-fit=cover">
+    
+    <base href="/">
+    
+    <link rel="icon" href="/assets/favicon.ico">
+    <link rel="mask-icon" href="/assets/favicon.svg" color="#ffffff">
+    <link rel="canonical" href="https://brightspace.pertamina.com">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Exo:ital,wght@0,100..900;1,100..900&family=Rethink+Sans:ital,wght@0,400..800;1,400..800&display=swap" rel="stylesheet">    
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
+    <link rel="stylesheet" href="/plugins/apps/css/style.css">
+    <link rel="stylesheet" href="/plugins/apps/css/responsive.css">
+    
+    <script>
+        window.BrightSpaceConfig = {
+            LOGO_URL: "https://kemitraan.patraniaga.com/images/logo_1.png",
+            APP_NAME: "Pertamina Brightspace"
+        };
+    </script>
+</head>
+<body>
+    <nav class="navbar navbar-expand-lg fixed-top">
+        <div class="container">
+            <a class="navbar-brand" href="/">
+                <img class="logo" logowhite="/assets/BrightSpaceWhite.webp" logocolor="/assets/BrightSpace.webp" src="/assets/BrightSpace.webp" alt="Pertamina Brightspace" title="Pertamina Brightspace" width="200">
+            </a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <i class="bi bi-list fs-3 icon"></i>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav ms-auto">
+                    <li class="nav-item"><a class="nav-link" href="/">Beranda</a></li>
+                    <li class="nav-item"><a class="nav-link" href="/explore">Jelajahi Lokasi</a></li>
+                    <li class="nav-item"><a class="nav-link" href="/mitra">Tenant</a></li>
+                    <li class="nav-item"><a class="nav-link" href="/about">Tentang Kami</a></li>
+                        <li class="nav-item">
+                            <button type="button" class="nav-link nav-link-registrasi" data-bs-toggle="modal" data-bs-target="#modal-login">Login</button>
+                        </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    
+
+
+<div class="hero">
+    <div class="hero-overlay">
+        <div class="container">
+            <div class="text-center">
+                <h1 class="mb-3 text-dark">Halaman Tidak Ditemukan</h1>
+                <p class="lead mb-4 text-dark">Maaf, halaman yang Anda cari tidak tersedia.</p>
+                <div class="mb-4">
+                    <a href="/" class="btn btn-primary">
+                        <i class="bi bi-house me-2"></i>Kembali ke Beranda
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+    <footer class="footer">
+        <div class="container">
+            <div class="row g-5">
+                <div class="col-lg-4">
+                    <img src="/assets/pertamina-white.svg" width="200">
+                    <h5 class="fw-semibold mt-3 fs-5">Pertamina Brightspace</h5>
+                    <p>Platform pencarian lokasi usaha di SPBU Pertamina</p>
+                    <div class="social-icons">
+                        <a href="#"><i class="bi bi-facebook fs-5"></i></a>
+                        <a href="#"><i class="bi bi-instagram fs-5"></i></a>
+                        <a href="#"><i class="bi bi-tiktok fs-5"></i></a>
+                        <a href="#"><i class="bi bi-twitter-x fs-5"></i></a>
+                        <a href="#"><i class="bi bi-youtube fs-5"></i></a>
+                    </div>
+                </div>
+                <div class="col-lg-2 col-md-4">
+                    <div class="position-relative footer-container-link">
+                        <h6 class="fw-semibold">Tautan</h6>
+                        <div class="position-absolute footer-collapse-link">
+                            <button class="btn text-white toggle-collapse" type="button" data-bs-toggle="collapse" data-bs-target="#footer-tautan-item" aria-expanded="false">
+                                <i class="bi bi-chevron-down"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="collapse" id="footer-tautan-item">
+                        <ul class="list-unstyled">
+                            <li><a href="/">Home</a></li>
+                            <li><a href="/explore">Explore</a></li>
+                            <li><a href="/about">About</a></li>
+                            <li><a href="https://kemitraan.patraniaga.com/register/tenant?Service=qboqd57QyIwZhAuOHF-ZbYXu3QfM9pmEyd-0adBmMVlXCcTkwJOKodIr-BCRx1Eo" target="_blank">Registrasi Tenant</a></li>
+                        </ul>
+                    </div>
+                </div>
+                <div class="col-lg-2 col-md-4">
+                    <div class="position-relative footer-container-link">
+                        <h6 class="fw-semibold">Situs Terkait</h6>
+                        <div class="position-absolute footer-collapse-link">
+                            <button class="btn text-white toggle-collapse" type="button" data-bs-toggle="collapse" data-bs-target="#footer-situs-item" aria-expanded="false">
+                                <i class="bi bi-chevron-down"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="collapse" id="footer-situs-item">
+                        <ul class="list-unstyled">
+                            <li><a href="https://pertamina.com/" target="_blank">Pertamina (persero)</a></li>
+                            <li><a href="https://pertaminapatraniaga.com/" target="_blank">Pertamina Patra Niaga</a></li>
+                            <li><a href="https://mypertamina.id/" target="_blank">My Pertamina</a></li>
+                            <li><a href="https://kemitraan.patraniaga.com/" target="_blank">Kemitraan Patra Niaga</a></li>
+                        </ul>
+                    </div>
+                </div>
+                <div class="col-lg-4 contact">
+                    <h6 class="fw-bold">Kontak</h6>
+                    <p>Gedung Wisma Tugu II Lt. 2Jl. HR. Rasuna Said Kav. C7-9 Setiabudi, Kuningan, Jakarta Selatan</p>
+                    <p>Email : pcc135@pertamina.com</p>
+                    <a target="_blank" title="Whistle Blowing System" class="whistle-blowing btn btn-secondary" href="https://pertaminaclean.tipoffs.info/">
+                        <svg width="30" class="mt-2" height="30" viewBox="0 0 30 30" fill="none" xmlns="http://www.w3.org/2000/svg"><rect width="30" height="30" rx="15" fill="#99AF32"></rect><path d="M16.6667 16.6667V10M16.6667 16.6667L21.7519 19.5725C22.0853 19.763 22.5 19.5223 22.5 19.1384V7.52827C22.5 7.14435 22.0853 6.90367 21.7519 7.09414L16.6667 10M16.6667 10H10.8333C8.99238 10 7.5 11.4924 7.5 13.3333C7.5 15.1743 8.99238 16.6667 10.8333 16.6667H16.6667" stroke="white" stroke-width="1.66667"></path><path d="M11.4643 21.0834L10.8333 16.6667H14.1667L14.731 20.6167C14.873 21.6107 14.1017 22.5 13.0976 22.5C12.2765 22.5 11.5804 21.8962 11.4643 21.0834Z" stroke="white" stroke-width="1.66667"></path></svg>
+                        <div class="content">
+                            <p class="title">Whistle Blowing System<br>
+                            <p class="url">https://pertaminaclean.tipoffs.info</p>
+                        </div>
+                    </a>
+                </div>
+            </div>
+        </div>
+        <div class="energizing">
+            <div class="container position-relative">
+                <p class="mb-0">&copy; 2025 Pertamina Patra Niaga. All Rights Reserved. Kebijakan Privasi</p>
+                <img src="/assets/energizing-white.webp">
+            </div>
+        </div>
+    </footer>
+</body>
+</html>
+
+<div class="toast-container position-fixed top-0 end-0 p-3" style="margin-top: 70px;">
+	<!-- Success Alert Toast -->
+	<div id="success-alert-Toast" class="toast colored-toast shadow bg-white" role="alert" aria-live="assertive"
+		 aria-atomic="true">
+		<div class="toast-header toast-success-soft text-fixed-white">
+			<i class="ri-checkbox-circle-fill me-2"></i>
+			<strong class="me-auto">Success</strong>
+			<button type="button" class="btn-close" data-bs-dismiss="toast" aria-label="Close"></button>
+		</div>
+		<div class="toast-body text-success">
+		</div>
+	</div>
+
+	<!-- Danger/Error Alert Toast -->
+	<div id="danger-alert-Toast" class="toast colored-toast shadow bg-white" role="alert" aria-live="assertive"
+		 aria-atomic="true">
+		<div class="toast-header bg-danger text-fixed-white">
+			<i class="ri-error-warning-fill me-2"></i>
+			<strong class="me-auto">Error</strong>
+			<button type="button" class="btn-close" data-bs-dismiss="toast" aria-label="Close"></button>
+		</div>
+		<div class="toast-body text-danger">
+		</div>
+	</div>
+
+	<!-- Warning Alert Toast -->
+	<div id="warning-alert-Toast" class="toast colored-toast shadow bg-white" role="alert" aria-live="assertive"
+		 aria-atomic="true">
+		<div class="toast-header bg-warning text-fixed-white">
+			<i class="ri-alert-fill me-2"></i>
+			<strong class="me-auto">Warning</strong>
+			<button type="button" class="btn-close" data-bs-dismiss="toast" aria-label="Close"></button>
+		</div>
+		<div class="toast-body text-warning">
+		</div>
+	</div>
+
+	<!-- Info Alert Toast -->
+	<div id="info-alert-Toast" class="toast colored-toast shadow bg-info" role="alert" aria-live="assertive"
+		 aria-atomic="true">
+		<div class="toast-header bg-info text-fixed-white">
+			<i class="ri-information-fill me-2"></i>
+			<strong class="me-auto">Information</strong>
+			<button type="button" class="btn-close" data-bs-dismiss="toast" aria-label="Close"></button>
+		</div>
+		<div class="toast-body text-info">
+		</div>
+	</div>
+
+	<!-- Traffic toast -->
+	<div id="traffic-info-Toast" class="toast traffic-toast border-0" role="alert" aria-live="assertive" aria-atomic="true">
+		<div class="traffic-toast-body">
+			<div class="traffic-toast-icon"><i class="bi bi-calendar-x"></i></div>
+			<div>
+				<p class="traffic-toast-title">Information</p>
+				<p class="traffic-toast-message"></p>
+			</div>
+		</div>
+		<div class="traffic-toast-progress"><span></span></div>
+	</div>
+</div>
+<div class="toast-container position-fixed bottom-0 end-0 p-3">
+	<div id="upload-Toast" class="toast fade" data-bs-autohide="false" role="alert" aria-live="assertive" aria-atomic="true">
+		<div class="toast-header">
+			<strong class="me-auto image-name">Progress Upload</strong>
+		</div>
+		<div class="toast-body show-scroll" style="max-height: 250px; overflow-y:scroll!important">
+		</div>
+	</div>
+</div>

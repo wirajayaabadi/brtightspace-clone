@@ -1,0 +1,118 @@
+{
+ "spbu": [
+  "CECYGP__7qbFi6rnXdIKkw",
+  "qZlAHSQNOwFBYWBolJY00A",
+  "deBlOn0mfPTZ8B1az6HvxQ",
+  "yqvd_9TVMNBmDaRJsl_ptg",
+  "we5DNtL9u9dYAZ3r9_lwNA",
+  "Amseaiw8KGPaRng6tDcL3A",
+  "pNk3k9o6y-q3qvCeSx_mng",
+  "DXbv1ti0TyUMK09YlH1T8w",
+  "mqvEGLQSGD4kqKcUFfg3Ew",
+  "rX4sSbZFDYTHPZZDfoCM0g",
+  "qkcMFq5F27yw-fy2amdT-g"
+ ],
+ "lahan": [
+  "8PD1zaiCQXzC7bbbowPGvg",
+  "VfAbTSyMAzsXvB7nij_JUQ",
+  "OhhQajn9SnIFjc7fCiFTQA",
+  "mEZnG5SRkr2c9aS1vehLzQ",
+  "hQpUHNihgx6hciqzJEznpA",
+  "vQLnySyvcN5LHNEE_FaCEA",
+  "qn48DJF5AxUpZyuX4374hA",
+  "3z5U5i-_lEsW9AKmNx4QWQ",
+  "QMIZU0UbGckKIlJ9k6SEJg",
+  "gSwKK_zgOIa9ri3jVqO8iw",
+  "mRzeWvWMH6bzaRg7Y7i0xQ",
+  "Q_Ie726uzU5MypNxHbKfQg",
+  "pmBRQv2z_TOoUi3j016Y6Q",
+  "Shc7X7qxzrqV6eYnbhXSzQ",
+  "TtdfnxuhEBnrwqK_bEVhiQ",
+  "sLh8Mu8aBRxCqMEDmHAlhg",
+  "Ibx37DFZddTgx5CZO62ZyQ",
+  "xTq9UUrBySIdhJM9T_c2tA",
+  "UG_KJB3U2u1raCs8VzS1kw"
+ ],
+ "kota": [
+  {
+   "nama": "KOTA PEKALONGAN",
+   "gambar": "/assets/cities/KotaPekalongan.webp",
+   "kotaId": "kod-pekalongan"
+  },
+  {
+   "nama": "Kota SALATIGA",
+   "gambar": "/assets/cities/KotaSalatiga.webp",
+   "kotaId": "kab-salatiga"
+  },
+  {
+   "nama": "KOTA BONTANG",
+   "gambar": "/assets/cities/KotaBontang.webp",
+   "kotaId": "kota-bontang"
+  },
+  {
+   "nama": "KOTA SIBOLGA",
+   "gambar": "/assets/cities/KotaSibolga.webp",
+   "kotaId": "kodya-sibolga"
+  },
+  {
+   "nama": "KOTA SUKABUMI",
+   "gambar": "/assets/cities/KotaSukabumi.webp",
+   "kotaId": "kodya-sukabumi"
+  },
+  {
+   "nama": "KOTA PALEMBANG",
+   "gambar": "/assets/cities/KotaPalembang.webp",
+   "kotaId": "kodya-palembang"
+  },
+  {
+   "nama": "KOTA BANJARBARU",
+   "gambar": "/assets/cities/KotaBanjarbaru.webp",
+   "kotaId": "kota-banjar-baru"
+  },
+  {
+   "nama": "KOTA PAGAR ALAM",
+   "gambar": "/assets/cities/KotaPagarAlam.webp",
+   "kotaId": "kodya-pagar-alam"
+  },
+  {
+   "nama": "KOTA MANADO",
+   "gambar": "/assets/cities/KotaManado.webp",
+   "kotaId": "kodya-manado"
+  },
+  {
+   "nama": "KOTA BIMA",
+   "gambar": "/assets/cities/KotaBima.webp",
+   "kotaId": "kota-bima"
+  },
+  {
+   "nama": "KOTA MAGELANG",
+   "gambar": "/assets/cities/KotaMagelang.webp",
+   "kotaId": "kod-magelang"
+  },
+  {
+   "nama": "KOTA TOMOHON",
+   "gambar": "/assets/cities/KotaTomohon.webp",
+   "kotaId": "kodya-tomohon"
+  },
+  {
+   "nama": "KOTA PEKANBARU",
+   "gambar": "/assets/cities/KotaPekanbaru.webp",
+   "kotaId": "kodya-pekan-baru"
+  },
+  {
+   "nama": "KOTA BINJAI",
+   "gambar": "/assets/cities/KotaBinjai.webp",
+   "kotaId": "kodya-binjai"
+  },
+  {
+   "nama": "Kota Administrasi Jakarta Timur",
+   "gambar": "/assets/cities/KotaJakartaTimur.webp",
+   "kotaId": "kodya-jakarta-timur"
+  },
+  {
+   "nama": "Kota Administrasi Jakarta Barat",
+   "gambar": "/assets/cities/KotaJakartaBarat.webp",
+   "kotaId": "kodya-jakarta-barat"
+  }
+ ]
+}

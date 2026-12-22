@@ -1,0 +1,356 @@
+@import "tailwindcss";
+
+/*
+ * Token tampilan Brightspace. Nilainya diambil dari CSS situs asli supaya replika terlihat sama,
+ * lalu dipakai lewat utilitas Tailwind (bg-biru, text-merah, lg:..., dan seterusnya).
+ */
+@theme inline {
+  --font-sans: var(--font-exo), ui-sans-serif, system-ui, sans-serif;
+}
+
+@theme {
+  /* Titik henti mengikuti situs asli (Bootstrap 5), supaya tata letak berganti di lebar yang sama. */
+  --breakpoint-sm: 576px;
+  --breakpoint-md: 768px;
+  --breakpoint-lg: 992px;
+  --breakpoint-xl: 1200px;
+  --breakpoint-2xl: 1400px;
+
+  --color-kertas: #f7fafc; /* latar halaman */
+  --color-tinta: #212529; /* teks utama */
+  --color-arang: #333333; /* teks di atas hero terang */
+  --color-malam: #1d2a3b; /* judul modal, pita replika */
+  --color-abu: #6c757d; /* teks sekunder */
+  --color-garis: #dee2e6; /* garis isian dan tabel */
+
+  --color-biru: #0a6cb5; /* tombol kartu, sorotan */
+  --color-biru-tua: #0a5895;
+  --color-laut: #165c8f; /* kepala kartu */
+  --color-tautan: #0d6efd; /* tautan dan tombol utama */
+  --color-tautan-tua: #0b5ed7;
+  --color-merah: #ed1c23; /* merah Pertamina: tombol hero, Login */
+  --color-merah-tua: #c41e2a;
+  --color-bahaya: #dc3545; /* status Tersewa, galat */
+  --color-bahaya-tua: #bb2d3b;
+  --color-hijau: #198754; /* status Tersedia */
+  --color-dongker: #032c48; /* footer */
+  --color-dongker-tua: #03233a;
+
+  --shadow-kartu: 0 5px 10px 0 rgb(71 85 105 / 0.1);
+  --shadow-melayang: 0 10px 30px rgb(0 0 0 / 0.1);
+  --shadow-navbar: 0 4px 20px 0 rgb(71 85 105 / 0.2);
+
+  --animate-geser-kiri: geser-kiri 140s linear infinite;
+  --animate-geser-kanan: geser-kanan 140s linear infinite;
+
+  @keyframes geser-kiri {
+    from { transform: translateX(0); }
+    to { transform: translateX(-50%); }
+  }
+  @keyframes geser-kanan {
+    from { transform: translateX(-50%); }
+    to { transform: translateX(0); }
+  }
+}
+
+@layer base {
+  html,
+  body {
+    background-color: var(--color-kertas);
+    overflow-x: hidden;
+  }
+  body {
+    color: var(--color-tinta);
+    font-family: var(--font-sans);
+    line-height: 1.5;
+  }
+  /* Ukuran huruf judul dan paragraf situs asli. Jarak antar-elemen diatur dengan utilitas di tiap tempat. */
+  h1, h2, h3, h4, h5, h6 {
+    font-weight: 500;
+    line-height: 1.2;
+  }
+  h1 { font-size: 38px; }
+  h2 { font-size: 32px; }
+  h3 { font-size: 28px; }
+  h4 { font-size: 20px; }
+  h5 { font-size: 18px; }
+  h6 { font-size: 16px; }
+  p { font-size: 14px; }
+  button:not(:disabled),
+  summary,
+  select:not(:disabled) {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-biru);
+    outline-offset: 2px;
+  }
+  code {
+    font-size: 0.875em;
+    color: #d63384;
+  }
+}
+
+/* Wadah berlebar tetap per titik henti, sama dengan .container situs asli. */
+@utility wadah {
+  width: 100%;
+  margin-inline: auto;
+  padding-inline: 12px;
+  @media (width >= 576px) { max-width: 540px; }
+  @media (width >= 768px) { max-width: 720px; }
+  @media (width >= 992px) { max-width: 960px; }
+  @media (width >= 1200px) { max-width: 1140px; }
+  @media (width >= 1400px) { max-width: 1320px; }
+}
+
+/* Tombol dasar. Warna diberikan lewat varian di src/lib/gaya.ts. */
+@utility tombol {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  padding: 0.375rem 0.75rem;
+  border: 1px solid transparent;
+  border-radius: 0.375rem;
+  font-size: 1rem;
+  font-weight: 400;
+  line-height: 1.5;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  user-select: none;
+  transition: color 0.15s ease-in-out, background-color 0.15s ease-in-out, border-color 0.15s ease-in-out,
+    box-shadow 0.15s ease-in-out, transform 0.15s ease-in-out;
+  &:disabled,
+  &[aria-disabled="true"] {
+    opacity: 0.65;
+    pointer-events: none;
+  }
+}
+
+/* Isian teks dan area teks. */
+@utility isian {
+  display: block;
+  width: 100%;
+  padding: 0.375rem 0.75rem;
+  border: 1px solid var(--color-garis);
+  border-radius: 0.375rem;
+  background-color: #fff;
+  color: var(--color-tinta);
+  font-size: 1rem;
+  line-height: 1.5;
+  transition: border-color 0.15s ease-in-out, box-shadow 0.15s ease-in-out;
+  &::placeholder { color: rgb(33 37 41 / 0.5); }
+  &:focus {
+    border-color: var(--color-biru-tua);
+    outline: 0;
+    box-shadow: inset 0 0 0.1rem rgb(10 88 149 / 0.3);
+  }
+  &:disabled {
+    background-color: #e9ecef;
+    opacity: 1;
+  }
+}
+
+/* Pilihan (select) dengan panah sendiri. Dipakai bersama `isian`. */
+@utility isian-pilih {
+  appearance: none;
+  padding-right: 2.25rem;
+  background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%23343a40' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m2 5 6 6 6-6'/%3e%3c/svg%3e");
+  background-repeat: no-repeat;
+  background-position: right 0.75rem center;
+  background-size: 16px 12px;
+}
+
+/* Deretan yang bisa digulir mendatar tanpa batang gulir (korsel kartu). */
+@utility tanpa-batang-gulir {
+  scrollbar-width: none;
+  &::-webkit-scrollbar { display: none; }
+}
+
+/* Penanda SPBU di peta Leaflet (dibuat lewat L.divIcon, jadi tidak bisa diberi kelas utilitas dari JSX). */
+.penanda-spbu {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #cb1c20;
+  border: 3px solid #fff;
+  box-shadow: 0 1px 6px rgb(0 0 0 / 0.45);
+}
+
+/*
+ * Peta jelajah (/map/lahan). Penanda dan jendelanya dipasang Leaflet sebagai HTML, di luar React,
+ * jadi gayanya ditulis sebagai kelas biasa berawalan pj-.
+ */
+.pj-penanda {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  /* Titik (18px) tepat di koordinat SPBU; label berada di atasnya. */
+  transform: translate(-50%, calc(-100% + 9px));
+  white-space: nowrap;
+  cursor: pointer;
+}
+.pj-label {
+  border-radius: 6px;
+  padding: 3px 8px;
+  color: #fff;
+  font: 700 11px/1.35 var(--font-sans);
+  text-align: center;
+  box-shadow: 0 1px 6px rgb(0 0 0 / 0.35);
+}
+.pj-label span {
+  display: block;
+  font-weight: 400;
+}
+.pj-tersedia .pj-label { background: var(--color-hijau); }
+.pj-tersewa .pj-label { background: #5c636a; }
+.pj-titik {
+  width: 18px;
+  height: 18px;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  background: #cb1c20;
+  box-shadow: 0 1px 6px rgb(0 0 0 / 0.45);
+}
+.pj-terpilih .pj-label { outline: 3px solid #ffd166; }
+.pj-terpilih .pj-titik { background: var(--color-laut); }
+.pj-gugus {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  width: 42px;
+  height: 42px;
+  align-items: center;
+  justify-content: center;
+  border: 4px solid rgb(255 255 255 / 0.85);
+  border-radius: 50%;
+  background: var(--color-laut);
+  color: #fff;
+  font: 700 14px/1 var(--font-sans);
+  box-shadow: 0 1px 8px rgb(0 0 0 / 0.4);
+  transform: translate(-50%, -50%);
+  cursor: pointer;
+}
+.pj-popup .leaflet-popup-content {
+  margin: 12px 14px;
+  font-family: var(--font-sans);
+}
+.pj-jendela { color: #0f172a; }
+.pj-jendela a {
+  color: var(--color-laut);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.pj-jendela a:hover { text-decoration: underline; }
+.pj-kepala {
+  margin-bottom: 4px;
+  border-bottom: 2px solid var(--color-laut);
+  padding: 0 18px 8px 0;
+}
+.pj-judul {
+  margin-bottom: 4px;
+  color: var(--color-laut);
+  font-size: 13px;
+  font-weight: 700;
+}
+.pj-spbu {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+}
+.pj-spbu small {
+  color: #64748b;
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.pj-spbu em {
+  margin-left: 4px;
+  border-radius: 4px;
+  padding: 2px 6px;
+  background: #e2e8f0;
+  color: #334155;
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 600;
+}
+.pj-jendela ul {
+  max-height: 220px;
+  overflow-y: auto;
+}
+.pj-jendela li {
+  border-bottom: 1px solid #e2e8f0;
+  padding: 8px 0;
+}
+.pj-jendela li:last-child { border-bottom: 0; }
+.pj-atas,
+.pj-bawah {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.pj-atas b { font-size: 13px; }
+.pj-status {
+  flex-shrink: 0;
+  border-radius: 999px;
+  padding: 2px 8px;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 600;
+}
+.pj-hijau { background: var(--color-hijau); }
+.pj-merah { background: var(--color-bahaya); }
+.pj-info {
+  display: flex;
+  gap: 12px;
+  margin: 4px 0;
+  color: #475569;
+  font-size: 11px;
+}
+.pj-info span { white-space: nowrap; }
+.pj-info .pj-potong {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pj-harga {
+  color: var(--color-laut);
+  font-size: 13px;
+  font-weight: 700;
+}
+.pj-harga small {
+  color: #64748b;
+  font-size: 10px;
+  font-weight: 400;
+}
+.pj-bawah a {
+  border: 1px solid var(--color-laut);
+  border-radius: 4px;
+  padding: 2px 8px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Saat modal login terbuka, halaman di belakangnya tidak ikut tergulir. */
+html:has(dialog[open]) {
+  overflow: hidden;
+}
