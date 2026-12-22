@@ -78,7 +78,7 @@ npm run db:expiries [-- --as-of YYYY-MM-DD] [--test]
 ## Database cloud (Supabase)
 
 Sejak 22 Desember 2026 database development dipindahkan ke Supabase cloud atas instruksi pengguna (DEC-391).
-Status (RUN-20261222-06): data sudah disalin ke proyek Supabase pengguna dan terverifikasi identik, PostGIS aktif di sana; `switch` belum dijalankan, menunggu keputusan region.
+Status (RUN-20261222-06): selesai. Aplikasi memakai database cloud (region Tokyo, skema `brightspace`, PostGIS 3.3.7 aktif). `brightspace_dev` di klaster lokal adalah salinan keadaan sebelum pindah (`DATABASE_URL_LOCAL`) dan tidak lagi diperbarui. Dampak latensi ada di TD-64.
 Database uji tetap di klaster lokal. Aplikasi tetap berjalan di komputer ini.
 
 Yang perlu disiapkan pengguna, satu kali:

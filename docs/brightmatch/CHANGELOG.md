@@ -4,7 +4,7 @@ Perubahan dicatat per tanggal, yang terbaru di atas. Setiap entri menyebut miles
 
 ## 2026-12-22 • Setelah M3 • Persiapan pindah database ke Supabase cloud
 
-Atas instruksi pengguna (DEC-391). Data sudah disalin ke proyek Supabase pengguna dan terverifikasi identik, PostGIS 3.3.7 aktif di sana. Aplikasi masih memakai database lokal: `switch` menunggu keputusan region. Bukti di RUN-20261222-06.
+Atas instruksi pengguna (DEC-391). Data sudah disalin ke proyek Supabase pengguna dan terverifikasi identik, PostGIS 3.3.7 aktif di sana. Pengguna memutuskan tetap di region Tokyo; `switch` dijalankan dan aplikasi memakai database cloud. Tabel `poi` disusun ulang menurut indeks spasial di cloud (TD-65). Dampak kinerja tercatat di TD-64. Bukti di RUN-20261222-06.
 
 ### Ditambahkan
 

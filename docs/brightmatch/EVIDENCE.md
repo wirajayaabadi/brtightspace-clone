@@ -321,3 +321,30 @@ Pengukuran latensi dari jaringan pengembang (informal, satu kali ukur):
 - Yang tidak dijalankan: `switch`. Halaman workspace setelah login pada database cloud (login menulis sesi dan akan membuat sumber dan target berbeda sebelum `switch`). `npm run perf:m3` pada database cloud (meninggalkan satu run what-if). Kueri PostGIS apa pun: ekstensi aktif tetapi belum dipakai (TD-50).
 - Catatan lingkungan: database uji tetap lokal tanpa PostGIS (TD-62).
 - Reviewer dan tanggal penerimaan: belum ditinjau.
+
+Lanjutan RUN-20261222-06 setelah keputusan pengguna "tetap di Tokyo, jalankan switch":
+
+| Pemeriksaan | Hasil aktual | Status |
+|---|---|---|
+| `npm run db:cloud verify` sesaat sebelum `switch` | identik | Lulus |
+| `npm run db:cloud switch` | `DATABASE_URL` menunjuk Supabase (skema `brightspace`, `sslmode=verify-full`), `DATABASE_URL_LOCAL` menyimpan database lokal, `DATABASE_URL_TEST` tetap lokal. Izin berkas `.env.local` tetap 600 | Lulus |
+| `npm run db:status` pada database cloud | skema `brightspace`, server jauh, 11 migrasi, dua versi enrichment aktif, PostGIS aktif 3.3.7 | Lulus |
+| Pengaman reset terhadap URL cloud (`rebuild` dipanggil tanpa koneksi) | ditolak sebelum menyentuh database | Lulus |
+| `CLUSTER poi USING poi_position_idx` pada database cloud | 265 detik. Jumlah baris dan sidik isi `poi` sebelum dan sesudah sama. Halaman heap yang dibaca kueri kepadatan Jakarta turun dari 25.698 menjadi 4.533 | Lulus |
+
+`npm run perf:m3` pada database cloud (Tokyo, median; lokal dari RUN-20261222-05 sebagai pembanding):
+
+| Operasi | Lokal | Cloud sebelum CLUSTER | Cloud sesudah CLUSTER |
+|---|---|---|---|
+| Peta SPBU Jakarta zoom 12 | 0,9 sampai 3 ms | 368 ms | 324 ms |
+| Panggilan peta pertama setelah proses menyala | 1.937 ms | 14.231 ms | 25.298 ms |
+| Kepadatan tempat Jakarta zoom 12 | 97 ms | 12.912 ms | 784 ms |
+| Panas penduduk Jakarta zoom 12 | tidak dicatat terpisah | 673 ms | 921 ms |
+| Analisis satu SPBU (empat radius) | tidak dicatat terpisah | 556 ms | 608 ms |
+| Best Use | tidak dicatat terpisah | 467 ms | 778 ms |
+| Matching satu brief terhadap 5.924 kandidat (what-if, disimpan) | 554 ms | 14.089 ms | 20.129 ms |
+| Hasil matching, halaman pertama | sekitar 30 ms | 730 ms | 800 ms |
+
+- Pembacaan: kueri tunggal di server kini cepat (kepadatan tempat 102 ms di server setelah hangat), tetapi setiap bolak-balik ke Tokyo memakan sekitar 93 ms, sehingga operasi dengan tiga sampai delapan kueri berurutan memakan 0,3 sampai 0,9 detik. Dua operasi berat (pemuatan pertama dan penyimpanan hasil matching) memakan 14 sampai 25 detik. Angka antar-eksekusi berfluktuasi; satu kali ukur per kolom.
+- Efek samping pengukuran: dua run what-if tersimpan di database cloud (satu per eksekusi `perf:m3`). Sejak `switch`, database lokal `brightspace_dev` tidak lagi diperbarui dan menjadi salinan keadaan sebelum pindah.
+- Yang tidak dijalankan: halaman workspace lewat browser pada database cloud. Rangkaian uji tidak dijalankan terhadap cloud (sengaja: tetap lokal). Kueri PostGIS (TD-50).
