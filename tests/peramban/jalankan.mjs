@@ -5,6 +5,7 @@
 // PAKAI_DB=1 memakai database uji apa adanya, tanpa mengosongkan: untuk menjalankan satu berkas di atas keadaan
 // yang ditinggalkan berkas sebelumnya (uji M2 dan M3 mengandaikan berkas sebelumnya sudah berjalan).
 import { spawn, spawnSync } from "node:child_process";
+import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
@@ -21,7 +22,10 @@ await client.connect();
 if (!process.env.PAKAI_DB) await rebuild(client, url, { test: true });
 await client.end();
 
-const env = { ...process.env, DATABASE_URL: url, APP_BASE_URL: ASAL, LOG_LEVEL: "error" };
+// Berkas privat instans uji disimpan di folder tersendiri, dikosongkan bersama database uji.
+const BERKAS = path.join(ROOT, "var/files-test");
+if (!process.env.PAKAI_DB) fs.rmSync(BERKAS, { recursive: true, force: true });
+const env = { ...process.env, DATABASE_URL: url, APP_BASE_URL: ASAL, LOG_LEVEL: "error", FILE_STORAGE_DIR: BERKAS };
 const next = path.join(ROOT, "node_modules/.bin/next");
 if (!process.env.LEWATI_BUILD) {
   const build = spawnSync(next, ["build"], { cwd: ROOT, env, stdio: ["ignore", "ignore", "inherit"] });

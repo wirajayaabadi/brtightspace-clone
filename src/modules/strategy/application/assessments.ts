@@ -10,8 +10,10 @@
  * Validated only when every factor rests on reviewed, non-simulated evidence and a Manager other
  * than its author confirms it. A scenario is always a simulation and never moves the stage.
  *
- * M3 implements the Strategic Partner level. Commercial Opportunity and Commercial Offer need the
- * pipeline (M4) and offers (M5); the model carries their columns and refuses them until then.
+ * M3 implements the Strategic Partner level. M4 adds the Commercial Opportunity level (OPT-02): the
+ * target is an opportunity, the facts it was assessed on are kept as a snapshot (`context`), and an
+ * assessment of that level is never rewritten, so every earlier version stays as it was. The
+ * Commercial Offer level needs offers (M5) and is refused until then.
  */
 import { recordAudit } from "../../../shared/audit.ts";
 import { db, type Db, transaction } from "../../../shared/db.ts";
@@ -28,7 +30,7 @@ type Raw = Record<string, unknown>;
 export const LEVELS = ["partner", "opportunity", "offer"] as const;
 export type Level = (typeof LEVELS)[number];
 /** Levels whose target objects exist in this release. */
-export const AVAILABLE_LEVELS: readonly Level[] = ["partner"];
+export const AVAILABLE_LEVELS: readonly Level[] = ["partner", "opportunity"];
 
 export type RubricCriterion = { key: string; label: string; mandatory: boolean };
 export type Rubric = {
@@ -43,7 +45,11 @@ export const DEMO_CRITERIA: Record<Level, { x: RubricCriterion[]; y: RubricCrite
     x: [{ key: "net_contribution", label: "Kontribusi bersih periode awal", mandatory: true }, { key: "expansion_value", label: "Nilai ekspansi di luar periode awal", mandatory: false }, { key: "separate_savings", label: "Penghematan terpisah", mandatory: false }],
     y: [{ key: "readiness", label: "Kesiapan", mandatory: true }, { key: "operational_resilience", label: "Ketahanan operasional", mandatory: false }, { key: "strategic_fit", label: "Kesesuaian strategi", mandatory: false }],
   },
-  opportunity: { x: [], y: [] },
+  // Commercial Opportunity (M4): value of this format, unit and period against how ready and how safe the partnership is.
+  opportunity: {
+    x: [{ key: "economic_contribution", label: "Kontribusi ekonomi Grup", mandatory: true }, { key: "strategic_value", label: "Nilai strategis", mandatory: false }, { key: "rental_condition", label: "Kondisi sewa bagi dealer", mandatory: false }],
+    y: [{ key: "partnership_viability", label: "Kelayakan kemitraan", mandatory: true }, { key: "unit_readiness", label: "Kesiapan unit dan dealer", mandatory: false }, { key: "risk_control", label: "Risiko terkendali", mandatory: false }],
+  },
   offer: { x: [], y: [] },
 };
 /** The matrix of the worked example (Paket 2 section 10), used for both axes there. */
@@ -74,12 +80,16 @@ async function insertRubric(q: Db, v: { level: Level; criteriaX: RubricCriterion
   return { id: row.id, status, versionNo };
 }
 
-/** Writes the demo rubric of the partner level when that level has no rubric yet. */
+/** Writes the demo rubric of every available level that has no rubric yet. */
 export async function ensureDemoRubric(q: Db = db): Promise<number> {
-  const [existing] = await q.query("SELECT 1 FROM rubric WHERE level = 'partner' LIMIT 1");
-  if (existing) return 0;
-  await insertRubric(q, { level: "partner", criteriaX: DEMO_CRITERIA.partner.x, criteriaY: DEMO_CRITERIA.partner.y, matrixX: DEMO_MATRIX, matrixY: DEMO_MATRIX, ...DEMO_RUBRIC_NUMBERS, reason: DEMO_REASON, label: "demo", createdBy: null });
-  return 1;
+  let written = 0;
+  for (const level of AVAILABLE_LEVELS) {
+    const [existing] = await q.query("SELECT 1 FROM rubric WHERE level = $1 LIMIT 1", [level]);
+    if (existing) continue;
+    await insertRubric(q, { level, criteriaX: DEMO_CRITERIA[level].x, criteriaY: DEMO_CRITERIA[level].y, matrixX: DEMO_MATRIX, matrixY: DEMO_MATRIX, ...DEMO_RUBRIC_NUMBERS, reason: DEMO_REASON, label: "demo", createdBy: null });
+    written += 1;
+  }
+  return written;
 }
 
 export async function listRubrics(actor: SessionActor, ctx: RequestContext = {}): Promise<{ rubrics: Rubric[]; canPublish: boolean }> {
@@ -135,7 +145,9 @@ export type FactorView = { axis: Axis; criterion: string; label: string; mandato
 export type ScenarioView = { id: string; name: string; assumptions: Record<string, unknown>; output: Record<string, unknown>; createdAt: Date };
 export type AssessmentView = {
   id: string; level: Level; stage: "preliminary" | "validated"; horizonMonths: number; note: string | null; version: number;
-  target: { brandId: string; brandName: string; category: string; organizationId: string; organizationName: string; prospect: boolean };
+  target: { brandId: string; brandName: string; category: string; organizationId: string; organizationName: string; prospect: boolean; opportunityId: string | null };
+  /** Commercial Opportunity level: the facts of the opportunity as they stood when it was assessed. Null at the partner level. */
+  context: Record<string, unknown> | null;
   rubric: { id: string; versionNo: number; label: "demo" | "approved"; status: string; threshold: number; crX: number | null; crY: number | null; sensitivityChange: number };
   x: { score: number | null; low: number; high: number }; y: { score: number | null; low: number; high: number };
   quadrant: Quadrant; reasons: string[]; sensitivity: SensitivityRow[]; shifts: number;
@@ -196,16 +208,29 @@ async function writeFactors(tx: Db, assessmentId: string, factors: Stored[]): Pr
   }
 }
 
+/** The opportunity an assessment of the Commercial Opportunity level is about, resolved by the pipeline module. */
+export type OpportunityTarget = {
+  id: string; organizationId: string;
+  /** Snapshot of what was assessed: brand, format, units, period, rent and the simulated contribution. Kept with the assessment. */
+  context: Record<string, unknown>;
+  /** Runs in the same transaction after the assessment is stored. */
+  onCreated?: (tx: Db, assessmentId: string, quadrant: Quadrant) => Promise<void>;
+};
+
 /**
- * Creates a Preliminary assessment of a brand at the Strategic Partner level (OPT-01). The brand
- * may belong to a prospect nobody has signed in for. The Matching Score is not an input.
+ * Creates a Preliminary assessment (OPT-01, OPT-02). At the Strategic Partner level the target is a
+ * brand, which may belong to a prospect nobody has signed in for. At the Commercial Opportunity
+ * level the target is an opportunity handed in by the pipeline module with its snapshot. The
+ * Matching Score is not an input at either level.
  */
-export async function createAssessment(actor: SessionActor, input: unknown, ctx: RequestContext = {}): Promise<{ id: string; stage: "preliminary"; quadrant: Quadrant }> {
+export async function createAssessment(actor: SessionActor, input: unknown, ctx: RequestContext = {}, opportunity?: OpportunityTarget): Promise<{ id: string; stage: "preliminary"; quadrant: Quadrant }> {
   await authorize(db, actor, "assessment.create", {}, ctx, { type: "assessment" });
   const v = parse(assessmentSchema, input);
   if (!AVAILABLE_LEVELS.includes(v.level)) throw new AppError("level_unavailable", { detail: v.level });
+  // An opportunity is assessed through the pipeline, which knows its units, period and parties.
+  if ((v.level === "opportunity") !== (opportunity !== undefined) || (opportunity && opportunity.id !== v.target)) throw new AppError("invalid_input", { fieldErrors: { target: "validation.target" } });
   return transaction(async (tx) => {
-    const [brand] = await tx.query<{ id: string; organization_id: string }>("SELECT id, organization_id FROM brand WHERE id = $1 AND status = 'active'", [v.target]);
+    const [brand] = opportunity ? [{ id: null, organization_id: opportunity.organizationId }] : await tx.query<{ id: string | null; organization_id: string }>("SELECT id, organization_id FROM brand WHERE id = $1 AND status = 'active'", [v.target]);
     if (!brand) throw new AppError("invalid_input", { fieldErrors: { target: "validation.target" } });
     const [r] = await tx.query<Raw>(`${RUBRIC_SELECT} WHERE ${v.rubric ? "r.id = $1" : "r.level = $1 AND r.status = 'active'"}`, [v.rubric ?? v.level]);
     if (!r) throw new AppError(v.rubric ? "invalid_input" : "not_configured", v.rubric ? { fieldErrors: { rubric: "validation.invalid" } } : { detail: "rubric" });
@@ -215,20 +240,23 @@ export async function createAssessment(actor: SessionActor, input: unknown, ctx:
     const factors = readFactors(rubric, v.factors);
     const c = compute(rubric, factors);
     const [row] = await tx.query<{ id: string }>(
-      `INSERT INTO assessment (level, rubric_id, brand_id, organization_id, horizon_months, x_score, y_score, x_low, x_high, y_low, y_high, quadrant, reasons, sensitivity, note, created_by)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16) RETURNING id`,
-      [v.level, rubric.id, brand.id, brand.organization_id, v.horizonMonths, c.x.score, c.y.score, c.x.low, c.x.high, c.y.low, c.y.high, c.quadrant, JSON.stringify(c.reasons), JSON.stringify(c.sensitivity), v.note, actor.accountId]);
+      `INSERT INTO assessment (level, rubric_id, brand_id, opportunity_ref, context, organization_id, horizon_months, x_score, y_score, x_low, x_high, y_low, y_high, quadrant, reasons, sensitivity, note, created_by)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18) RETURNING id`,
+      [v.level, rubric.id, brand.id, opportunity?.id ?? null, opportunity ? JSON.stringify({ ...opportunity.context, rubricVersion: rubric.versionNo }) : null, brand.organization_id, v.horizonMonths, c.x.score, c.y.score, c.x.low, c.x.high, c.y.low, c.y.high, c.quadrant,
+        JSON.stringify(c.reasons), JSON.stringify(c.sensitivity), v.note, actor.accountId]);
     await writeFactors(tx, row.id, factors);
     await recordAudit(tx, { action: "assessment.create", objectType: "assessment", objectId: row.id, actor: who(actor), organizationId: brand.organization_id, outcome: "success", requestId: ctx.requestId,
-      metadata: { level: v.level, brandId: brand.id, rubricVersion: rubric.versionNo, quadrant: c.quadrant } });
+      metadata: { level: v.level, brandId: brand.id, opportunityId: opportunity?.id ?? null, rubricVersion: rubric.versionNo, quadrant: c.quadrant } });
+    if (opportunity?.onCreated) await opportunity.onCreated(tx, row.id, c.quadrant);
     return { id: row.id, stage: "preliminary", quadrant: c.quadrant };
   });
 }
 
 async function load(q: Db, id: string, lock = false): Promise<{ a: Raw; rubric: Rubric; factors: Stored[] }> {
   const [a] = await q.query<Raw>(
-    `SELECT s.*, b.name AS brand_name, b.category, o.name AS organization_name, o.lifecycle, c.name AS created_by_name, v.name AS validated_by_name
-     FROM assessment s JOIN brand b ON b.id = s.brand_id JOIN organization o ON o.id = s.organization_id LEFT JOIN account c ON c.id = s.created_by LEFT JOIN account v ON v.id = s.validated_by
+    `SELECT s.*, b.id AS target_brand_id, b.name AS brand_name, b.category, o.name AS organization_name, o.lifecycle, c.name AS created_by_name, v.name AS validated_by_name
+     FROM assessment s LEFT JOIN opportunity op ON op.id = s.opportunity_ref JOIN brand b ON b.id = coalesce(s.brand_id, op.brand_id) JOIN organization o ON o.id = s.organization_id
+     LEFT JOIN account c ON c.id = s.created_by LEFT JOIN account v ON v.id = s.validated_by
      WHERE s.id = $1 ${lock ? "FOR UPDATE OF s" : ""}`, [id]);
   if (!a) throw new AppError("not_found");
   const [r] = await q.query<Raw>(`${RUBRIC_SELECT} WHERE r.id = $1`, [a.rubric_id]);
@@ -251,7 +279,9 @@ function toView(actor: SessionActor, a: Raw, rubric: Rubric, factors: Stored[], 
   const blockers = blockersOf(factors);
   return {
     id: a.id as string, level: a.level as Level, stage: a.stage as AssessmentView["stage"], horizonMonths: a.horizon_months as number, note: (a.note as string) ?? null, version: a.row_version as number,
-    target: { brandId: a.brand_id as string, brandName: a.brand_name as string, category: a.category as string, organizationId: a.organization_id as string, organizationName: a.organization_name as string, prospect: a.lifecycle === "prospect" },
+    target: { brandId: a.target_brand_id as string, brandName: a.brand_name as string, category: a.category as string, organizationId: a.organization_id as string, organizationName: a.organization_name as string, prospect: a.lifecycle === "prospect",
+      opportunityId: (a.opportunity_ref as string) ?? null },
+    context: (a.context as Record<string, unknown>) ?? null,
     rubric: { id: rubric.id, versionNo: rubric.versionNo, label: rubric.label, status: rubric.status, threshold: rubric.threshold, crX: rubric.crX, crY: rubric.crY, sensitivityChange: rubric.sensitivityChange },
     x: { score: (a.x_score as number) ?? null, low: a.x_low as number, high: a.x_high as number }, y: { score: (a.y_score as number) ?? null, low: a.y_low as number, high: a.y_high as number },
     quadrant: a.quadrant as Quadrant, reasons: (a.reasons as string[]) ?? [], sensitivity: sens, shifts: sens.filter((r) => r.shifted).length,
@@ -284,9 +314,28 @@ export async function listAssessments(actor: SessionActor, options: { brandId?: 
     shifts: ((r.sensitivity as SensitivityRow[]) ?? []).filter((s) => s.shifted).length, createdAt: r.created_at as Date }));
 }
 
+export type OpportunityAssessmentRow = AssessmentRow & { opportunityId: string; context: Record<string, unknown>; createdByName: string | null; note: string | null };
+
+/**
+ * Every assessment made of one opportunity, newest first (OPT-02). Nothing is overwritten: an
+ * earlier assessment keeps its rubric version, its scores and the facts it was made on.
+ */
+export async function listOpportunityAssessments(actor: SessionActor, opportunityId: unknown, ctx: RequestContext = {}): Promise<OpportunityAssessmentRow[]> {
+  await authorize(db, actor, "assessment.read", {}, ctx, { type: "assessment" });
+  const rows = await db.query<Raw>(
+    `SELECT s.id, s.opportunity_ref, s.context, s.note, b.id AS brand_id, b.name AS brand_name, o.name AS organization_name, b.category, s.stage, s.quadrant, s.x_score, s.y_score, s.sensitivity, s.created_at, r.version_no, r.label, a.name AS created_by_name
+     FROM assessment s JOIN opportunity op ON op.id = s.opportunity_ref JOIN brand b ON b.id = op.brand_id JOIN organization o ON o.id = s.organization_id JOIN rubric r ON r.id = s.rubric_id LEFT JOIN account a ON a.id = s.created_by
+     WHERE s.level = 'opportunity' AND s.opportunity_ref = $1 ORDER BY s.created_at DESC, s.id LIMIT 100`, [parse(uuid, opportunityId)]);
+  return rows.map((r) => ({ id: r.id as string, brandId: r.brand_id as string, brandName: r.brand_name as string, organizationName: r.organization_name as string, category: r.category as string, stage: r.stage as string,
+    quadrant: r.quadrant as Quadrant, x: (r.x_score as number) ?? null, y: (r.y_score as number) ?? null, rubricVersion: r.version_no as number, rubricLabel: r.label as string,
+    shifts: ((r.sensitivity as SensitivityRow[]) ?? []).filter((x) => x.shifted).length, createdAt: r.created_at as Date,
+    opportunityId: r.opportunity_ref as string, context: (r.context as Record<string, unknown>) ?? {}, createdByName: (r.created_by_name as string) ?? null, note: (r.note as string) ?? null }));
+}
+
 /**
  * Replaces the factor values of an assessment and recomputes it with the rubric version it was
  * created with. Changed evidence sends a Validated assessment back to Preliminary.
+ * Partner level only: an opportunity is assessed again as a new version, so its history stays.
  */
 export async function updateAssessmentFactors(actor: SessionActor, assessmentId: unknown, input: unknown, ctx: RequestContext = {}, expectedVersion?: number): Promise<{ quadrant: Quadrant; stage: "preliminary" }> {
   await authorize(db, actor, "assessment.create", {}, ctx, { type: "assessment" });
@@ -294,6 +343,7 @@ export async function updateAssessmentFactors(actor: SessionActor, assessmentId:
   const v = parse(z.object({ factors: factorInput }), input);
   return transaction(async (tx) => {
     const { a, rubric } = await load(tx, id, true);
+    if (a.level !== "partner") throw new AppError("assessment_state", { detail: "new_version_required" });
     if (expectedVersion !== undefined && expectedVersion !== a.row_version) throw new AppError("version_mismatch");
     const factors = readFactors(rubric, v.factors);
     const c = compute(rubric, factors);

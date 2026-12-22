@@ -6,3 +6,8 @@ export * from "./domain/lifecycle.ts";
 export * from "./application/opportunities.ts";
 export * from "./domain/finance.ts";
 export * from "./application/simulations.ts";
+export * from "./domain/proposal.ts";
+export * from "./application/files.ts";
+export * from "./application/proposals.ts";
+export * from "./application/threads.ts";
+export * from "./application/optimization.ts";

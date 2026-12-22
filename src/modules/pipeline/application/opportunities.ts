@@ -520,13 +520,17 @@ export async function decideUnit(actor: SessionActor, opportunityId: unknown, un
  * Takes one unit out because the tenant refused that location. The other units and their history
  * stay (BR-073). Called by the proposal response; a case with no unit left is closed as lost.
  */
-export async function rejectUnits(tx: Tx, opportunityId: string, actor: SessionActor, reason: string): Promise<OpportunityState> {
+export async function rejectUnit(tx: Tx, opportunityId: string, unitId: string, actor: SessionActor, reason: string): Promise<OpportunityState> {
   const s = await opportunityScope(tx, opportunityId, true);
   if (!isOpen(s.status)) return s.status;
-  const units = await tx.query<{ unit_id: string }>("UPDATE opportunity_unit SET state = 'rejected', closed_reason = $2, closed_by = $3, closed_at = now() WHERE opportunity_id = $1 AND state = 'active' RETURNING unit_id", [opportunityId, reason, actor.accountId]);
-  for (const u of units) await addEvent(tx, { opportunityId, kind: "unit_rejected", actor, unitId: u.unit_id, reason });
-  await closeCase(tx, s, actor, "lost", "tenant_declined", reason);
-  return "lost";
+  const [u] = await tx.query<{ unit_id: string }>("UPDATE opportunity_unit SET state = 'rejected', closed_reason = $3, closed_by = $4, closed_at = now() WHERE opportunity_id = $1 AND unit_id = $2 AND state = 'active' RETURNING unit_id", [opportunityId, unitId, reason, actor.accountId]);
+  if (!u) return s.status;
+  await addEvent(tx, { opportunityId, kind: "unit_rejected", actor, unitId, reason });
+  await tx.query("UPDATE opportunity_activity SET status = 'cancelled', outcome = coalesce(outcome, 'unit_rejected'), row_version = row_version + 1 WHERE opportunity_id = $1 AND unit_id = $2 AND status = 'open'", [opportunityId, unitId]);
+  const left = closureAfterUnits((await tx.query<{ state: string }>("SELECT state FROM opportunity_unit WHERE opportunity_id = $1", [opportunityId])).map((r) => r.state));
+  if (left !== "open") { await closeCase(tx, s, actor, "lost", left, reason); return "lost"; }
+  await tx.query("UPDATE opportunity SET updated_at = now(), row_version = row_version + 1 WHERE id = $1", [opportunityId]);
+  return s.status;
 }
 
 // ------------------------------------------------------------------ owner, next action

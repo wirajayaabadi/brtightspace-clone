@@ -17,9 +17,12 @@ await rebuild(client, url, { test: true });
 await client.end();
 
 const files = fs.readdirSync(path.join(ROOT, "tests/integration")).filter((f) => f.endsWith(".test.mjs")).sort().map((f) => path.join("tests/integration", f));
+// Private files of the test run live in their own folder, emptied with the database.
+const FILES = path.join(ROOT, "var/files-test");
+fs.rmSync(FILES, { recursive: true, force: true });
 const only = process.argv.slice(2);
 const result = spawnSync(process.execPath, ["--test", "--test-concurrency=1", ...(only.length ? only : files)], {
   cwd: ROOT, stdio: "inherit",
-  env: { ...process.env, DATABASE_URL: url, NODE_ENV: "test", LOG_LEVEL: "silent", APP_BASE_URL: "http://localhost:3223" },
+  env: { ...process.env, DATABASE_URL: url, NODE_ENV: "test", LOG_LEVEL: "silent", APP_BASE_URL: "http://localhost:3223", FILE_STORAGE_DIR: FILES },
 });
 process.exit(result.status ?? 1);
