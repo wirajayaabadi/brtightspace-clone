@@ -20,6 +20,11 @@
     "db:status": "node --env-file=.env.local scripts/db/db.mjs status",
     "db:import": "node --env-file=.env.local scripts/db/import.mjs",
     "db:expiries": "node --env-file=.env.local scripts/db/expiries.mjs",
+    "db:configure": "node --env-file=.env.local scripts/db/db.mjs configure",
+    "matching:evaluate": "node --env-file=.env.local scripts/db/evaluate.mjs",
+    "geo:stations": "node --env-file=.env.local scripts/geo/enrich.mjs stations",
+    "geo:enrich": "node --env-file=.env.local scripts/geo/enrich.mjs",
+    "perf:m3": "node --env-file=.env.local scripts/perf/m3.mjs",
     "test:integration": "node --env-file=.env.local scripts/test-integration.mjs",
     "test:api": "HANYA=api node --env-file=.env.local tests/peramban/jalankan.mjs"
   },

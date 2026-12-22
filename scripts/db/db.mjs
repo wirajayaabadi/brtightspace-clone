@@ -3,6 +3,7 @@
 //   node --env-file=.env.local scripts/db/db.mjs reset   [--test] [--no-snapshot]   (drop everything, migrate, seed, import the snapshot)
 //   node --env-file=.env.local scripts/db/db.mjs seed    [--test]
 //   node --env-file=.env.local scripts/db/db.mjs status  [--test]
+//   node --env-file=.env.local scripts/db/db.mjs configure [--test]   (demo parameters, weights, rubric and the synthetic enrichment; never overwrites)
 // Migrations are forward-only SQL files in db/migrations, each applied in one transaction.
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -76,10 +77,26 @@ export async function rebuild(client, url, { test = false, snapshot = true } = {
     const { importSnapshot } = await import("./import.mjs");
     const { report } = await importSnapshot(url);
     imported = `potret ${report.versionLabel}: ${report.canonical.after.stations} SPBU, ${report.canonical.after.units} unit, ${report.canonical.after.issuesOpen} isu terbuka`;
-    const { closePool } = await import("../../src/shared/db.ts");
+  }
+  const configured = await configure(url);
+  return { migrations, seeded, imported, configured };
+}
+
+/**
+ * Demo configuration of the analysis (M3): parameters, category weights, the partner rubric and the
+ * synthetic enrichment of the synthetic stations. Labelled 'demo' or synthetic; an existing version
+ * is never overwritten, so this is safe to run after every migration.
+ */
+export async function configure(url) {
+  process.env.DATABASE_URL = url;
+  const { ensureDemoConfiguration } = await import("../../src/modules/strategy/index.ts");
+  const { closePool } = await import("../../src/shared/db.ts");
+  try {
+    const r = await ensureDemoConfiguration();
+    return `parameter ${r.parameters}, bobot ${r.weightSets}, rubrik ${r.rubrics}, enrichment simulasi ${r.fixtureVersion ? "ada" : "tidak ada"}`;
+  } finally {
     await closePool();
   }
-  return { migrations, seeded, imported };
 }
 
 async function main() {
@@ -93,19 +110,24 @@ async function main() {
     if (task === "migrate") {
       const n = await migrate(client, console.log);
       console.log(`${name}: ${n} migrasi baru.`);
+      console.log(`${name}: konfigurasi demo: ${await configure(url)}`);
     } else if (task === "reset") {
       const r = await rebuild(client, url, { test, snapshot: !flags.includes("--no-snapshot") });
-      console.log(`${name}: dikosongkan, ${r.migrations} migrasi, seed: ${r.seeded}; ${r.imported}`);
+      console.log(`${name}: dikosongkan, ${r.migrations} migrasi, seed: ${r.seeded}; ${r.imported}; konfigurasi demo: ${r.configured}`);
     } else if (task === "seed") {
       const { seed } = await import("./seed.mjs");
       console.log(`${name}: seed: ${await seed(client, { test })}`);
+    } else if (task === "configure") {
+      console.log(`${name}: konfigurasi demo: ${await configure(url)}`);
     } else if (task === "status") {
       const rows = (await client.query("SELECT version, applied_at FROM schema_migrations ORDER BY version").catch(() => ({ rows: [] }))).rows;
       const postgis = (await client.query("SELECT default_version FROM pg_available_extensions WHERE name = 'postgis'")).rows[0];
+      const versions = (await client.query("SELECT scope, label FROM enrichment_version WHERE status = 'active' ORDER BY scope").catch(() => ({ rows: [] }))).rows;
+      console.log(versions.length ? `Enrichment aktif: ${versions.map((v) => `${v.scope} = ${v.label}`).join("; ")}.` : "Belum ada versi enrichment aktif (lihat scripts/geo/enrich.mjs).");
       console.log(`${name}: ${rows.length} migrasi diterapkan${rows.length ? " (terakhir " + rows.at(-1).version + ")" : ""}.`);
-      console.log(postgis ? `PostGIS tersedia (${postgis.default_version}).` : "PostGIS belum terpasang di server ini. Dibutuhkan mulai M3 (lihat db/README.md).");
+      console.log(postgis ? `PostGIS tersedia (${postgis.default_version}).` : "PostGIS belum terpasang di server ini. M3 berjalan dengan mesin spasial sementara (GiST point/box + geodesi di aplikasi), lihat docs/brightmatch/GEOSPATIAL_METHODOLOGY.md.");
     } else {
-      console.error("Pemakaian: db.mjs migrate|reset|seed|status [--test]");
+      console.error("Pemakaian: db.mjs migrate|reset|seed|configure|status [--test]");
       process.exitCode = 2;
     }
   } finally {
