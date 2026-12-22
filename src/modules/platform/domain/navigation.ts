@@ -26,10 +26,19 @@ export function workspaceNavigation(actor: Actor): NavItem[] {
     items.push({ key: "assets", href: "/dashboard/assets", icon: "fuel-pump", section: "workspace" });
     items.push({ key: "partners", href: "/dashboard/partners", icon: "shop-window", section: "workspace" });
   }
+  // Commercial intelligence (M3): the map and location analysis for every business role, matching and
+  // expansion plans for tenants and NFR, Portfolio Optimization for NFR only.
+  if (can(actor, "geo.read")) items.push({ key: "geo", href: "/dashboard/geo", icon: "geo-alt", section: "workspace" });
+  if (actor.role === "tenant" || nfr) {
+    items.push({ key: "matching", href: "/dashboard/matching", icon: "bullseye", section: "workspace" });
+    items.push({ key: "plans", href: "/dashboard/plans", icon: "signpost-split", section: "workspace" });
+  }
+  if (nfr) items.push({ key: "portfolio", href: "/dashboard/portfolio", icon: "bar-chart-steps", section: "workspace" });
   items.push({ key: "notifications", href: "/dashboard/notifications", icon: "bell", section: "workspace" });
 
   if (can(actor, "claim.review")) items.push({ key: "reviews", href: "/dashboard/reviews", icon: "clipboard-check", section: "governance" });
   if (nfr) items.push({ key: "data", href: "/dashboard/data", icon: "database-check", section: "governance" });
+  if (can(actor, "parameter.read")) items.push({ key: "analysis", href: "/dashboard/analysis", icon: "sliders", section: "governance" });
   if (can(actor, "account.list")) items.push({ key: "accounts", href: "/dashboard/admin", icon: "people", section: "governance" });
   if (can(actor, "audit.view")) items.push({ key: "audit", href: "/dashboard/audit", icon: "journal-text", section: "governance" });
 
@@ -53,6 +62,11 @@ export const PAGE_ROLES: Record<string, readonly Actor["role"][]> = {
   "/dashboard/partners": ["manager", "officer"],
   "/dashboard/brands": ["tenant"],
   "/dashboard/shortlist": ["tenant"],
+  "/dashboard/geo": ["tenant", "dealer", "officer", "manager"],
+  "/dashboard/matching": ["tenant", "officer", "manager"],
+  "/dashboard/plans": ["tenant", "officer", "manager"],
+  "/dashboard/portfolio": ["officer", "manager"],
+  "/dashboard/analysis": ["officer", "manager"],
   "/dashboard/admin": ["admin"],
   "/dashboard/audit": ["admin", "manager"],
 };

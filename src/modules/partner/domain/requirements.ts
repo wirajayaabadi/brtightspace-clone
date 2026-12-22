@@ -31,6 +31,8 @@ export const CRITERIA = {
   rent_period: { type: "choice", operators: ["equals"], choices: ["year", "month"] },
   city: { type: "text_list", operators: ["one_of"] },
   annual_rent: { type: "number", operators: ["max", "between"], private: true, max: 1_000_000_000_000 },
+  // Smallest distance, in metres, the tenant wants between a new location and its own declared outlets (GEO-05, M3).
+  own_outlet_distance_m: { type: "number", operators: ["min"], max: 100_000 },
 } as const satisfies Record<string, CriterionSpec>;
 export type Criterion = keyof typeof CRITERIA;
 export const CRITERION_KEYS = Object.keys(CRITERIA) as Criterion[];

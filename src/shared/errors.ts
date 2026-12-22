@@ -12,7 +12,9 @@ export type ErrorCode =
   | "successor_invalid" | "not_pic" | "csrf"
   | "batch_changed" | "batch_state" | "rollback_blocked" | "issue_closed" | "issue_not_corrected" | "unit_committed"
   | "unit_on_hold" | "allocation_conflict" | "tariff_invalid" | "unit_retired" | "brief_state" | "brief_incomplete"
-  | "merge_invalid" | "merge_state" | "review_open" | "name_taken";
+  | "merge_invalid" | "merge_state" | "review_open" | "name_taken"
+  | "not_configured" | "enrichment_state" | "brief_not_confirmed" | "run_state" | "weights_invalid" | "matrix_invalid" | "rubric_held"
+  | "assessment_state" | "level_unavailable" | "plan_state" | "not_available";
 
 const STATUS: Record<ErrorCode, number> = {
   invalid_input: 422, unauthenticated: 401, forbidden: 403, not_found: 404, conflict: 409, version_mismatch: 412,
@@ -25,6 +27,8 @@ const STATUS: Record<ErrorCode, number> = {
   batch_changed: 409, batch_state: 409, rollback_blocked: 409, issue_closed: 409, issue_not_corrected: 409, unit_committed: 409,
   unit_on_hold: 409, allocation_conflict: 409, tariff_invalid: 422, unit_retired: 409, brief_state: 409, brief_incomplete: 422,
   merge_invalid: 422, merge_state: 409, review_open: 409, name_taken: 409,
+  not_configured: 503, enrichment_state: 409, brief_not_confirmed: 409, run_state: 409, weights_invalid: 422, matrix_invalid: 422, rubric_held: 409,
+  assessment_state: 409, level_unavailable: 409, plan_state: 409, not_available: 503,
 };
 
 export class AppError extends Error {

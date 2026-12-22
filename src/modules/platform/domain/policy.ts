@@ -38,6 +38,12 @@ export const ACTIONS = [
   // partners, brands, briefs (M2)
   "partner.read", "partner.manage", "brand.manage", "brand.review.propose", "brand.review.decide",
   "brief.read", "brief.draft", "brief.confirm", "shortlist.manage",
+  // geospatial intelligence (M3)
+  "geo.read", "geo.save_station", "enrichment.manage", "outlet.manage", "outlet.read",
+  // analysis configuration, matching (M3)
+  "parameter.read", "parameter.publish", "weight_set.publish", "matching.run", "matching.read", "matching.feedback", "matching.evaluate",
+  // portfolio optimization and expansion planning (M3)
+  "rubric.publish", "assessment.create", "assessment.read", "assessment.validate", "plan.manage", "plan.read",
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 
@@ -50,6 +56,9 @@ export const BUSINESS_ACTIONS: readonly Action[] = [
   "issue.read", "issue.resolve", "import.read", "import.run", "history.read", "expiry.process",
   "partner.read", "partner.manage", "brand.manage", "brand.review.propose", "brand.review.decide",
   "brief.read", "brief.draft", "brief.confirm", "shortlist.manage",
+  "geo.read", "geo.save_station", "enrichment.manage", "outlet.manage", "outlet.read",
+  "parameter.read", "parameter.publish", "weight_set.publish", "matching.run", "matching.read", "matching.feedback", "matching.evaluate",
+  "rubric.publish", "assessment.create", "assessment.read", "assessment.validate", "plan.manage", "plan.read",
 ];
 
 export type Target = {
@@ -214,6 +223,59 @@ export function decide(actor: Actor | null, action: Action, target: Target = {})
 
     case "shortlist.manage":
       return role === "tenant" ? allow("own_shortlist") : deny("tenant_only");
+
+    // ---- Geospatial intelligence. Location analysis is built from open data and is read by every business role.
+    case "geo.read":
+    case "geo.save_station":
+      return allow("business_role");
+
+    case "enrichment.manage":
+    case "matching.evaluate":
+      return role === "officer" ? allow("nfr_data_steward") : deny("officer_only");
+
+    case "outlet.manage":
+      if (role === "tenant" && sameOrganization && actor.isPic) return allow("pic_of_organization");
+      return role === "officer" && target.prospect === true ? allow("prospect_kept_by_nfr") : deny("not_pic_of_organization");
+
+    case "outlet.read":
+      // Declared outlets are private to the brand's organisation (BR-039). NFR sees them only for a prospect it keeps.
+      if (role === "tenant" && sameOrganization) return allow("member");
+      return role === "officer" && target.prospect === true ? allow("prospect_kept_by_nfr") : deny("private_to_organization");
+
+    // ---- Analysis configuration. Weights, thresholds and rubrics are NFR's to set; a Manager publishes them.
+    case "parameter.read":
+      return nfr ? allow("nfr_governance") : deny("nfr_only");
+
+    case "parameter.publish":
+    case "weight_set.publish":
+    case "rubric.publish":
+      return role === "manager" ? allow("manager_publishes") : deny("manager_only");
+
+    // ---- Matching. A tenant works on the briefs of its own organisation; NFR explores any confirmed brief.
+    case "matching.run":
+    case "matching.read":
+    case "matching.feedback":
+      if (role === "tenant" && sameOrganization) return allow("member");
+      return nfr ? allow("nfr_governance") : deny("other_organization");
+
+    // ---- Portfolio Optimization is NFR's own prioritisation. It is not shown to tenants or dealers.
+    case "assessment.create":
+    case "assessment.read":
+      return nfr ? allow("nfr_governance") : deny("nfr_only");
+
+    case "assessment.validate":
+      if (role !== "manager") return deny("manager_only");
+      return ownObject ? deny("self_review") : allow("independent_reviewer");
+
+    // ---- Expansion plans belong to the tenant. An Officer keeps the plan of a prospect until the company takes over.
+    case "plan.manage":
+      if (role === "tenant" && sameOrganization && actor.isPic) return allow("pic_of_organization");
+      return role === "officer" && target.prospect === true ? allow("prospect_kept_by_nfr") : deny("not_pic_of_organization");
+
+    case "plan.read":
+      // A plan may carry the tenant's own budget assumptions (business rule 15): NFR reads only the plan of a prospect it keeps.
+      if (role === "tenant" && sameOrganization) return allow("member");
+      return nfr && target.prospect === true ? allow("prospect_kept_by_nfr") : deny("private_to_organization");
   }
 }
 
