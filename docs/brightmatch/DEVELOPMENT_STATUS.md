@@ -1,12 +1,26 @@
 # Development Status • Brightspace / BrightMatch
 
-Terakhir diperbarui: 22 Desember 2026 • Fase: M0 selesai, M1 menunggu instruksi dan keputusan • Belum ada perubahan source atau database
+Terakhir diperbarui: 22 Desember 2026 • Fase: M1 selesai dengan catatan, M2 menunggu instruksi dan keputusan
 
-Rekomendasi M0: **CONDITIONALLY READY FOR M1**. Laporan lengkap di [milestones/M0.md](milestones/M0.md).
+Hasil M1: **selesai dengan catatan**. 8 dari 12 baris RTM lulus penuh, 4 lulus sebagian, empat rancangan menunggu pengesahan pengguna. Laporan lengkap di [milestones/M1.md](milestones/M1.md) bagian 8. Operasi API yang tersedia ada di [API_M1.md](API_M1.md).
+
+Rekomendasi M0 (riwayat): **CONDITIONALLY READY FOR M1**. Laporan di [milestones/M0.md](milestones/M0.md).
 
 Dokumen ini adalah potret kondisi proyek. Rencana kerja ada di [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md), assessment di [EXISTING_SYSTEM_ASSESSMENT.md](EXISTING_SYSTEM_ASSESSMENT.md), [FEATURE_INVENTORY.md](FEATURE_INVENTORY.md) dan [DATA_ASSESSMENT.md](DATA_ASSESSMENT.md), keputusan di [DECISIONS.md](DECISIONS.md), bukti uji di [EVIDENCE.md](EVIDENCE.md), dan laporan per milestone di [milestones/](milestones/).
 
 ## 1. Ringkasan
+
+Setelah M1 (22 Desember 2026):
+
+- Fondasi platform berjalan: PostgreSQL dengan 5 migrasi, lima role dengan policy terpusat, registrasi dan onboarding, organisasi dengan PIC tunggal, claim dan mandat, workspace per role, dua bahasa, 16 dari 96 operasi `/api/v1`.
+- Marketplace existing dipertahankan dan lulus regresi.
+- Bukti RUN-20261222-03: type check bersih, 22 dari 22 unit test, 19 dari 19 integration test, 10 dari 10 contract test, 158 dari 158 pemeriksaan browser tanpa error console.
+- RTM: 8 baris Selesai, 4 Selesai sebagian (DEC-332), 82 Draft. Selesai berarti terimplementasi dan teruji, belum disahkan pemilik produk.
+- Gap: G10 dan G18 selesai. G01, G02 dan G09 diterapkan dari usulan dan menunggu pengesahan. G11, G14, G15, G16 dan G21 sebagian. Sisanya terbuka.
+- Enam hal perlu keputusan pengguna sebelum atau selama M2. Lihat bagian 7.
+- BrightMatch (matching, simulasi, negosiasi, kontrak) belum diimplementasikan. Itu lingkup M2 sampai M6.
+
+Potret sebelum M1 (setelah M0, dipertahankan sebagai riwayat):
 
 - Dokumentasi Paket 1 sampai 4 (versi 0.9, draft untuk review) sudah dibaca seluruhnya dan dibandingkan dengan repository.
 - BrightMatch belum diimplementasikan sama sekali. Tidak ada satu pun dari 96 operasi `/api/v1` yang tersedia (`GET /api/v1/stations` menjawab 404).
@@ -23,17 +37,40 @@ Jumlah baris berasal dari `Brightspace_Paket_4_RTM.csv`. K berarti arah produk s
 | Milestone | Lingkup | Baris RTM | Must / Should | K / U | Estimasi | Status |
 |---|---|---|---|---|---|---|
 | M0 | Existing system assessment dan development preparation | di luar RTM | — | — | 1 minggu | Selesai 22 Desember 2026. CONDITIONALLY READY FOR M1 |
-| M1 | Akses, bilingual, akun, organisasi, kewenangan | 12 | 12 / 0 | 10 / 2 | 2–3 minggu | Belum dimulai. Menunggu instruksi, DEC-330 dan izin `git init` |
-| M2 | Katalog, alokasi, rekonsiliasi, brief | 21 | 19 / 2 | 14 / 7 | 2–4 minggu | Belum dimulai |
+| M1 | Akses, bilingual, akun, organisasi, kewenangan | 12 | 12 / 0 | 10 / 2 | 2–3 minggu | Selesai dengan catatan 22 Desember 2026. 8 lulus, 4 lulus sebagian |
+| M2 | Katalog, alokasi, rekonsiliasi, brief | 21 | 19 / 2 | 14 / 7 | 2–4 minggu | Belum dimulai. Menunggu instruksi |
 | M3 | GIS, matching, partner assessment, expansion plan | 26 | 22 / 4 | 16 / 10 | 3–5 minggu | Belum dimulai |
 | M4 | Pipeline, simulasi, proposal, inbox | 17 | 14 / 3 | 8 / 9 | 2–3 minggu | Belum dimulai |
 | M5 | Negosiasi, bidding, hold, kontrak, renewal | 12 | 11 / 1 | 6 / 6 | 3–5 minggu | Belum dimulai |
 | M6 | Opening, BI, atribusi, hardening, UAT | 6 | 5 / 1 | 1 / 5 | 2–3 minggu | Belum dimulai |
 | Jumlah | | 94 | 83 / 11 | 55 / 39 | 15–24 minggu | |
 
-Register lain: 10 NFR, 96 contract check (CT), 15 langkah UAT. Semuanya Belum diuji.
+Register lain: 10 NFR, 96 contract check (CT), 15 langkah UAT. Setelah M1: 16 CT lulus (6 di antaranya dengan penyimpangan tercatat), 80 Belum diuji. NFR dan UAT belum diuji secara formal.
 
 ## 3. Kondisi repository saat ini (Existing Behavior)
+
+### 3.1 Setelah M1
+
+Diperiksa 22 Desember 2026 pada revisi git lokal `657ac1c`. Hanya aspek yang berubah. Aspek lain tetap seperti tabel baseline di 3.2.
+
+| Aspek | Kondisi aktual |
+|---|---|
+| Stack | Tetap. Ditambah `pg` dan `zod`. Node 24 ke atas dinyatakan di `engines`. |
+| Halaman baru | `/register`, `/auth/activate`, `/auth/recovery`, `/auth/reset`, `/onboarding`, `/dev/mailbox` (bukan mode produksi), `/dashboard` dengan `account`, `security`, `notifications`, `organization`, `stations`, `reviews`, `audit`, `admin`. |
+| API | 16 operasi `/api/v1` (API_M1.md). |
+| Penyimpanan | PostgreSQL 17 pada cluster proyek (`var/pg`, port 55432): `brightspace_dev` dan `brightspace_test`. 16 tabel. Data marketplace tetap dibaca dari berkas JSON di `data/`. |
+| Role | Lima: `manager`, `officer`, `dealer`, `tenant`, `admin`. Satu akun satu role. Admin tanpa hak bisnis. |
+| Akun | Registrasi mandiri untuk tenant dan dealer dengan verifikasi email. Akun internal lewat undangan admin. Password dibuat pengguna (DEC-339, menunggu konfirmasi). 7 akun sintetis dari seed. |
+| Sesi | Cookie `bs_session`, digest token di database, 12 jam, dicabut saat logout, reset, penonaktifan dan transfer PIC. Rem login di database. |
+| Organisasi | Organisasi, keanggotaan, PIC tunggal, claim identitas dan SPBU, mandat, transfer PIC dengan persetujuan Manager. Status Verified atau Unverified. |
+| Otorisasi | Policy terpusat `can(actor, action, target)` dipanggil di setiap use case. Guard halaman dan menu dari satu sumber. `proxy.ts` mengalihkan `/dashboard` dan `/onboarding` tanpa cookie. |
+| Bahasa | Indonesia dan English untuk workspace, autentikasi, onboarding, navbar, email dan pesan error. Isi halaman marketplace masih Indonesia saja. |
+| Email | Outbox sandbox di database. Tidak ada email nyata. |
+| Pengujian | Unit (22), integrasi (19), kontrak API (10), browser (158) pada instans uji tersendiri. Belum ada CI. |
+| Version control | Repository git lokal tanpa remote. |
+| Konfigurasi | `.env.local` (tidak masuk git), contoh di `.env.example`. |
+
+### 3.2 Baseline sebelum M1
 
 Diperiksa 22 Desember 2026 pada salinan lokal. Source di `Archive.zip` identik dengan checkout (204 berkas dibandingkan lewat CRC, yang berbeda hanya artefak hasil uji), sehingga assessment statis di Paket 3 bagian 02 berlaku untuk checkout ini. Uraian lengkap ada di EXISTING_SYSTEM_ASSESSMENT.md.
 
@@ -81,16 +118,18 @@ Angka repository cocok dengan hitungan clone di Paket 3 bagian 19. Selisih terha
 |---|---|---|
 | Confirmed Requirement | 24 business rule dan prinsip pengembangan dalam instruksi pengguna 22 Desember 2026. Keputusan P1-D01 sampai D06, DEC-256–267, DEC-273–280, DEC-286–293 dan DEC-300–304. Arah 55 baris RTM bertanda K. | Instruksi pengguna, Paket 1 bagian 18 dan 19, DEC-324 sampai DEC-326 |
 | Proposed Requirement | 39 baris RTM bertanda U. DEC-268–272, DEC-281–285, DEC-294–299, DEC-305–323. Semua ambang, rumus, hak operasional dan transisi rinci di Paket 2, termasuk pada baris K. Estimasi, urutan dan release gate Paket 4. | Paket 1 sampai 4 |
-| Technical Assumption | PostgreSQL dengan PostGIS, worker, outbox, `src/modules`, API v1, ledger sel fisik. Asumsi kerja tambahan DEC-327, DEC-328, DEC-331 sampai DEC-335 dan DEC-337. | Paket 3, DECISIONS.md |
+| Technical Assumption | PostgreSQL dengan PostGIS, worker, outbox, `src/modules`, API v1, ledger sel fisik. Asumsi kerja tambahan DEC-327, DEC-328, DEC-331 sampai DEC-335 dan DEC-337. Sejak M1: DEC-338, DEC-342 sampai DEC-346 dan DEC-348 sampai DEC-351. | Paket 3, DECISIONS.md |
 | Existing Behavior | Seluruh isi bagian 3 di atas. | Inspeksi repository |
 | Known Limitation | Data hanya satu potret hasil salin. Ownership hanya bisa ditebak dari nomor SPBU. Management fee aktual tidak tersedia. POI tanpa koordinat. Best Use adalah hitungan replika. Daftar lengkap di [TECHNICAL_DEBT.md](TECHNICAL_DEBT.md). | Paket 1 bagian 03, inspeksi |
-| Unresolved Decision | DEC-329 (kebijakan password) dan DEC-330 (penyediaan database). G01 sampai G21 di GAPS.csv. | DECISIONS.md, GAPS.csv |
+| Unresolved Decision | Sejak M1: DEC-339 (kebijakan password, menjawab DEC-329 sementara), DEC-340 (G01), DEC-341 (G02) dan DEC-347 (isi profil) menunggu pengesahan pengguna. DEC-330 terjawab DEC-338 sebagai asumsi kerja. Gap yang masih terbuka ada di GAPS.csv. | DECISIONS.md, GAPS.csv |
 
 Catatan penting tentang baris K: huruf K menyatakan arah produk sudah dipilih. Rincian perilaku, ambang dan rumus pada baris itu tetap draft sampai disahkan (Paket 1 bagian 08, Paket 2 bagian 01).
 
 ## 5. Fitur yang sebagian sudah ada
 
-Tidak satu pun acceptance criteria sudah diverifikasi. Tabel ini hanya menunjukkan titik awal.
+Pembaruan M1: CORE-01, AUTH-03 dan ORG-01 pada tabel ini kini selesai dan lulus AC. ADM-01 lulus sebagian (uji penolakan award menunggu M5). Baris MKT dan GEO belum disentuh. Status per fitur ada di RTM.
+
+Potret sebelum M1: tidak satu pun acceptance criteria sudah diverifikasi. Tabel ini hanya menunjukkan titik awal.
 
 | ID | Yang sudah ada | Yang belum |
 |---|---|---|
@@ -125,11 +164,27 @@ Tidak satu pun acceptance criteria sudah diverifikasi. Tabel ini hanya menunjukk
 | 15 | Foto dan sumber pembangun data berada di luar repository. Belum ada penyimpanan file privat. | Dokumen, bukti dan ekspor belum punya tempat. | G20, TD-24 |
 | 16 | Rencana M0 di Paket 4 memuat scaffolding, sedangkan instruksi M0 melarang perubahan source. | Scaffolding dikerjakan pada slice M1-0. | DEC-336 |
 
+Tindak lanjut M1 atas tabel di atas: nomor 1 selesai (lima role). Nomor 2 diterapkan dengan Pilihan A dan menunggu konfirmasi (DEC-339). Nomor 3 selesai untuk PostgreSQL, PostGIS masih terbuka (DEC-338). Nomor 4 berjalan sesuai DEC-327. Nomor 6 berlaku pada empat AC M1. Nomor 7 selesai untuk pengembangan (outbox sandbox). Nomor 8 selesai sebagian (arsip dikecualikan dari git, masih di disk). Nomor 9 selesai sebagian (TD-28). Nomor 11 selesai. Nomor 14 ditangani dengan menahan claim atas nomor ganda (DEC-351). Nomor lain belum berubah.
+
 Tidak ditemukan konflik antara 24 business rule dalam instruksi pengguna dan Paket 1 sampai 4. Pemetaan tiap rule ke requirement ada di IMPLEMENTATION_PLAN.md bagian 3.
 
 ## 7. Keputusan dan izin yang dibutuhkan
 
 Hanya hal yang material. Pilihan teknis rutin dicatat sebagai asumsi kerja di DECISIONS.md dan akan dipakai kecuali dikoreksi.
+
+Setelah M1:
+
+| No. | Yang dibutuhkan | Dibutuhkan sebelum | Kondisi saat ini dan rekomendasi |
+|---|---|---|---|
+| 1 | Kebijakan password (DEC-339). | M2 | Pilihan A sudah berjalan dengan pengaman lokal. Rekomendasi: sahkan A untuk lingkungan lokal. |
+| 2 | Rancangan transfer PIC (DEC-340, G01). | M2 | Sudah berjalan dari usulan GAPS.csv. Sahkan atau revisi. |
+| 3 | Rancangan mandat (DEC-341, G02). | DGV-03 pada M2 | Sudah berjalan dari usulan GAPS.csv. Sahkan atau revisi. |
+| 4 | Isi Basic Business Profile (DEC-347), termasuk arti "jenis usaha" untuk dealer. | PRT pada M2 | Daftar field saat ini usulan. |
+| 5 | Perlakuan nilai 0 di sumber (G19). | Impor data pada M2 | Luas, tinggi, panjang, lebar dan daya bernilai 0 diperlakukan sebagai tidak diketahui. |
+| 6 | Cara memasang PostGIS. | M3 | Pasang pada cluster proyek. Perlu izin memasang paket. |
+| 7 | Izin menghapus `Archive.zip` dan berkas akun lama (G15, TD-30). | Tidak mendesak | Hapus setelah tidak diperlukan. |
+
+Sebelum M1 (riwayat). Nomor 1 dan 2 terjawab oleh otorisasi M1 (DEC-338, DEC-343), nomor 3 dan 4 pindah ke tabel di atas:
 
 | No. | Yang dibutuhkan | Dibutuhkan sebelum | Rekomendasi |
 |---|---|---|---|
@@ -152,7 +207,13 @@ Hanya hal yang material. Pilihan teknis rutin dicatat sebagai asumsi kerja di DE
 
 ## 9. Langkah berikutnya
 
-M0 selesai. Menunggu instruksi M1 dan keputusan nomor 1 dan 2 pada bagian 7. Urutan yang direkomendasikan:
+M1 selesai. M2 tidak dimulai sebelum ada instruksi. Urutan yang direkomendasikan:
+
+1. Pengguna meninjau laporan M1 dan memutuskan nomor 1 sampai 5 pada bagian 7.
+2. Slice pertama M2 sesuai `milestones/M2.md`: adapter database untuk katalog, lalu impor potret sebagai source batch dengan karantina.
+3. Operasi API pendukung yang tertunda (`GET /versions/{id}`, `POST /organizations`, cursor) dibangun bersama slice M2 yang membutuhkannya.
+
+Riwayat (setelah M0): menunggu instruksi M1 dan keputusan nomor 1 dan 2 pada bagian 7. Urutan yang direkomendasikan saat itu:
 
 1. Slice M1-0 • fondasi teknis (version control, environment, database dan migrasi, kerangka test). Tidak mengubah perilaku aplikasi.
 2. Slice M1-1 • akun dan sesi pindah ke database, UX login tidak berubah.
@@ -166,3 +227,4 @@ Rincian persiapan ada di IMPLEMENTATION_PLAN.md bagian 10.
 |---|---|
 | 2026-12-22 | Dibuat dari pembacaan Paket 1 sampai 4 dan inspeksi repository (RUN-20261222-01). |
 | 2026-12-22 | M0 selesai: status, hasil baseline RUN-20261222-02, temuan 13 sampai 16, G19 sampai G21. Koreksi: luas bernilai 0 (bukan kosong) pada 912 baris, daya kosong 6.221 dan nol 4.534. |
+| 2026-12-22 | M1 selesai: ringkasan, status milestone, kondisi repository 3.1, keputusan yang dibutuhkan dan langkah berikutnya diperbarui. Isi sebelum M1 dipertahankan sebagai riwayat. |

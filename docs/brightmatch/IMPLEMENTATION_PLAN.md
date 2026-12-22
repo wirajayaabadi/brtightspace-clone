@@ -1,6 +1,6 @@
 # Implementation Plan • Brightspace / BrightMatch
 
-Terakhir diperbarui: 22 Desember 2026 (setelah M0) • Status: M0 selesai, M1 menunggu instruksi
+Terakhir diperbarui: 22 Desember 2026 (setelah M1) • Status: M0 dan M1 selesai, M2 menunggu instruksi
 
 Rencana ini menurunkan Paket 1 sampai 4 ke urutan kerja yang bisa diuji per bagian. Isinya mengikuti RTM (`Brightspace_Paket_4_RTM.csv`). Yang ditambahkan di sini adalah pembagian tiap milestone menjadi vertical slice, penyesuaian terhadap kondisi repository, dan pemetaan business rule.
 
@@ -22,10 +22,10 @@ Seluruh bagian ini berasal dari Paket 3 (DEC-312 sampai DEC-318, masih usulan) k
 | Navigasi | `src/app` tetap menjadi lapisan route. Server Actions dan Route Handlers memanggil use case yang sama. | Grup `(situs)` dan `/map/lahan` dipertahankan. Workspace tumbuh di bawah `/dashboard`. |
 | Domain | `src/modules/<domain>` berisi aturan, use case dan adapter. Delapan domain: platform, inventory, partner, intelligence, strategy, pipeline, transaction, monitoring. | Folder baru. `src/lib` existing tetap dipakai halaman lama sampai dipindah bertahap. |
 | Shared | Konsep lintas modul: actor, period, money, error, policy. | Baru. |
-| Data | PostgreSQL. PostGIS untuk analisis spasial. Migrasi berversi. | Belum ada. Lihat DEC-330. |
+| Data | PostgreSQL. PostGIS untuk analisis spasial. Migrasi berversi. | PostgreSQL 17 pada cluster proyek sejak M1 (DEC-338), 5 migrasi. PostGIS belum terpasang. |
 | Worker | Proses kedua dari repository yang sama, mengambil job dengan lease. | Belum ada. Dibutuhkan mulai M2 (impor) dan M3 (matching). |
 | File | Penyimpanan privat dengan pemeriksaan hak per permintaan. | Belum ada. Dibutuhkan mulai M4. |
-| API | `/api/v1` sesuai OpenAPI v0.9.0, 96 operasi. | Belum ada. Dibangun per slice bersama contract check terkait. |
+| API | `/api/v1` sesuai OpenAPI v0.9.0, 96 operasi. | 16 operasi tersedia sejak M1 (`API_M1.md`). Sisanya dibangun per slice bersama contract check terkait. |
 
 Penamaan: kode baru memakai English (DEC-327). Teks UI tersedia dalam Indonesia dan English.
 
@@ -79,7 +79,9 @@ Lingkup M0 mengikuti instruksi pengguna 22 Desember 2026 (DEC-336): assessment d
 | 5 • Gap analysis | Selesai, G19 sampai G21 ditambahkan | EXISTING_SYSTEM_ASSESSMENT.md bagian 9 sampai 11, GAPS.csv |
 | 6 • Development preparation | Selesai | Bagian 10 dokumen ini |
 
-### M1 • Akses, akun, organisasi, kewenangan
+### M1 • Akses, akun, organisasi, kewenangan (selesai dengan catatan 22 Desember 2026)
+
+Seluruh slice M1-0 sampai M1-7 selesai dan teruji (RUN-20261222-03). Empat AC lulus sebagian menunggu operasi M3 sampai M5. Rancangan G01, G02, kebijakan password dan isi profil menunggu pengesahan pengguna. Laporan di `milestones/M1.md` bagian 8.
 
 | Slice | Fitur | Gap | Bergantung pada |
 |---|---|---|---|
@@ -358,3 +360,4 @@ Story RTM pertama yang dibawa ke Definition of Ready: CORE-01 (BR-001, AC-001, k
 |---|---|
 | 2026-12-22 | Dibuat. Slice M0 sampai M6 diturunkan dari RTM dan inspeksi repository. |
 | 2026-12-22 | M0 selesai. Lingkup M0 disesuaikan dengan instruksi pengguna, slice M1-0 ditambahkan, bagian 10 (persiapan pengembangan) ditambahkan. |
+| 2026-12-22 | M1 selesai. Status blok M1 dan tabel arsitektur diperbarui. Rencana M2 sampai M6 tidak diubah. |

@@ -83,3 +83,46 @@ Blok di bawah ditambahkan per eksekusi, yang terbaru di bawah. Template di atas 
 - Hasil retest, regresi terkait dan bukti rollback: suite browser diulang satu kali dan lulus. Tidak ada perubahan source. `data/sesi.json` dipulihkan byte demi byte. Folder `.next` dan potret layar dibuat ulang sebagai artefak.
 - Catatan: waktu respons tidak diukur sebagai bukti NFR-01. Server produksi di port 3221 sudah dihentikan.
 - Reviewer dan tanggal penerimaan: belum ditinjau.
+
+### RUN-20261222-03 • Verifikasi akhir M1
+
+- Run ID, waktu dan zona waktu: RUN-20261222-03, 22 Desember 2026, WIB (UTC+7). Eksekusi terakhir setelah perbaikan terakhir.
+- Environment, revisi aplikasi dan versi kontrak: salinan lokal macOS, Node 24.4.1, Next.js 16.5.3, PostgreSQL 17.5 pada cluster proyek (127.0.0.1:55432). Revisi git lokal `657ac1c`. Dokumentasi v0.9, OpenAPI 0.9.0.
+- ID FR, BR, story, AC, TC atau CT, UAT atau NFR: 12 baris RTM M1 (AC-001, 002, 004 sampai 011, 091, 092). CT-001 sampai CT-008, CT-010, CT-011, CT-013 sampai CT-018. Mendukung NFR-03, NFR-05, NFR-07 dan NFR-09 tanpa pengukuran formal.
+- Aktor, scope dan versi fixture: developer. Fixture `synthetic-fixture-v1`: 7 akun sintetis (admin, manager, officer, 2 tenant, 2 dealer), organisasi sintetis, 3 SPBU simulasi. Referensi SPBU dari potret 14 November 2026 berstatus Unverified. Password akun sintetis dibaca skrip uji dari berkas lokal dan tidak ditampilkan. Email dibaca dari outbox sandbox di database uji. Tidak ada email nyata yang dikirim.
+- Precondition, tindakan, hasil yang diharapkan: cluster database berjalan, migrasi 0001 sampai 0005 terpasang. Uji integrasi, API dan browser berjalan pada `brightspace_test` yang dikosongkan dan diisi ulang tiap eksekusi. Uji API dan browser memakai build produksi di port 3223. Server dev (port 3220) dan `brightspace_dev` tidak disentuh uji.
+
+| Pemeriksaan | Hasil aktual | Status |
+|---|---|---|
+| `npm run typecheck` | exit code 0 | Lulus |
+| `npm test` (unit) | 22 test, 22 lulus, 0 gagal | Lulus |
+| `npm run test:integration` | 19 test, 19 lulus, 0 gagal (10 autentikasi, 9 organisasi) | Lulus |
+| Build produksi (`next build` di dalam `npm run uji-peramban`) | berhasil, server uji menyala dari hasil build | Lulus |
+| `npm run test:api` (kontrak) | 10 test, 10 lulus. Semua jawaban divalidasi terhadap schema OpenAPI, 16 operasi tercakup | Lulus |
+| `npm run uji-peramban` (browser) | 158 lolos, 0 gagal, tanpa error console | Lulus |
+| Regresi marketplace (bagian suite browser) | beranda, cari kode dan kota, saring, urut, paginasi, detail, galeri, peta jelajah, Best Use, Kontak SPBU, tampilan 375 px | Lulus |
+| Server dev setelah perubahan | `/`, `/explore`, `/list/lahan`, `/map/lahan`, `/register`, `/auth/recovery` menjawab 200. `/dashboard` dan `/onboarding` tanpa sesi 307. `/api/v1/me` tanpa sesi 401 dengan schema Error | Lulus |
+| `npm run db:status` | `brightspace_dev` memuat 5 migrasi. PostGIS belum terpasang | Tercatat |
+
+Hasil per acceptance criteria:
+
+| AC | Fitur | Bukti | Status |
+|---|---|---|---|
+| AC-001 | CORE-01 | Unit "return path after sign-in". E2E "jalur kembali (AC-001)": login dari `/list/lahan?IdKota=kodya-jakarta-selatan` kembali ke alamat itu, 24 tautan lahan sebelum dan sesudah, saringan tetap terpilih. E2E jalur kembali dari detail lahan | Lulus |
+| AC-002 | CORE-02 | Unit "language changes presentation only". E2E: harga sewa "IDR 27,777,778" pada English dan "Rp. 27,777,778" pada Indonesia dengan nilai 27777778 dan alamat yang sama, role tetap | Lulus |
+| AC-004 | AUTH-01 | Integrasi registrasi role internal ditolak dan diaudit, undangan terikat akun. CT-001, CT-002, CT-003. E2E formulir registrasi | Lulus |
+| AC-005 | AUTH-02 | Integrasi "onboarding: progress is saved and resumed". E2E "setelah login lagi dilanjutkan dari langkah terakhir" | Lulus |
+| AC-006 | AUTH-03 | Integrasi recovery dan deactivation. CT-006, CT-007, CT-017. E2E reset dan nonaktivasi | Lulus |
+| AC-007 | ORG-01 | Unit dan integrasi isolasi organisasi. Email unik tanpa beda huruf besar | Lulus |
+| AC-008 | ORG-02 | Integrasi "PIC transfer: one-time invitation, acceptance, atomic switch". CT-015, CT-016. E2E transfer PIC sampai audit | Lulus |
+| AC-009 | ORG-03 | Integrasi "two claims on one station, one mandate, re-checked at commit". CT-013, CT-014, CT-018. E2E claim SPBU | Lulus |
+| AC-010 | ORG-04 | Integrasi "a similar name opens nothing until the claim is accepted". CT-011. Bagian "buka kontrak" belum bisa diuji | Lulus sebagian |
+| AC-011 | ORG-05 | Unit dan integrasi profil Level 1, 2 dan penolakan Level 3. Matching dan simulator belum ada | Lulus sebagian |
+| AC-091 | ADM-01 | Unit "administrator: technical administration only". Integrasi dan E2E admin. Bagian "memilih pemenang" belum bisa diuji | Lulus sebagian |
+| AC-092 | ADM-02 | Integrasi tampilan reviewer transfer. E2E Manager meninjau transfer. Bagian "input simulasi" belum bisa diuji | Lulus sebagian |
+
+- Hasil aktual dan bukti tersamarkan: keluaran uji tidak memuat password, token atau hash. Uji kontrak memeriksa bahwa tidak ada jawaban API yang memuat password, hash atau digest token. Potret layar hasil uji berada di `tests/peramban/potret/` dan tidak masuk git.
+- Status, defect, severity dan pemilik: tidak ada S0 atau S1 terbuka. Tujuh defect ditemukan dan diperbaiki selama M1 (daftar di milestones/M1.md bagian 8). Utang baru TD-27 sampai TD-39. Pemilik developer.
+- Hasil retest, regresi terkait dan bukti rollback: suite browser dijalankan ulang setelah tiap perbaikan sampai seluruhnya lulus. Dua eksekusi terakhir lulus berturut-turut (158 dari 158). Rollback database lewat `npm run db:reset`, rollback kode lewat revisi git `c5dd7a3`. Rollback tidak dieksekusi sebagai uji tersendiri.
+- Yang tidak dijalankan: `npm audit` dan `npm outdated` (menghubungi registry luar), UAT U02 dan U10, pengukuran NFR formal, lebar layar 360 dan 1366 px (uji memakai 375 dan 1440), halaman `/dev/mailbox` pada mode dev lewat browser, CT-009 dan CT-012 (operasi belum ada).
+- Reviewer dan tanggal penerimaan: belum ditinjau.
