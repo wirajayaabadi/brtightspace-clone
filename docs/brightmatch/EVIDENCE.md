@@ -280,3 +280,44 @@ Hasil per acceptance criteria:
 - Yang tidak dijalankan: PostGIS (terblokir, DEC-372). CT-038 (tertahan layanan file). UAT U01, U04 dan U10. Pengukuran NFR formal dari sisi browser dan uji beban. `npm audit` dan `npm outdated` (menghubungi registry luar). Lebar layar selain 375 dan 1440 px.
 - Catatan lingkungan: PostGIS tidak terpasang. Ruang disk mesin pengembangan tersisa sekitar 19 GB (91% terisi).
 - Reviewer dan tanggal penerimaan: belum ditinjau.
+
+### RUN-20261222-06 • Pemindahan database development ke Supabase cloud (DEC-391)
+
+- Run ID, waktu dan zona waktu: RUN-20261222-06, 22 Desember 2026, WIB (UTC+7).
+- Environment: sumber klaster lokal PostgreSQL 17.5 (`brightspace_dev`, skema `public`). Target proyek Supabase milik pengguna, PostgreSQL 17.12, region ap-northeast-1 (Tokyo), lewat session pooler port 5432 dengan TLS `verify-full` terhadap sertifikat "Supabase Root 2021 CA" (diunduh dari alamat resmi Supabase, sidik SHA-256 berawalan AD:62:1A:B5, berlaku sampai 26 April 2031). Proyek itu sudah berisi 38 tabel di `public` dan 1 di `private`; keduanya tidak disentuh.
+- ID terkait: DEC-391, DEC-372, G24, TD-50, TD-62 sampai TD-64, NFR-01.
+- Precondition, tindakan, hasil yang diharapkan: server dev mati, tidak ada penulisan ke `brightspace_dev` selama penyalinan. Harapan: target identik dengan sumber, dan tidak ada yang berubah di luar skema `brightspace` dan tiga ekstensi.
+
+| Pemeriksaan | Hasil aktual | Status |
+|---|---|---|
+| `npx tsc --noEmit` | exit code 0 | Lulus |
+| `npm test` (unit) | 90 test, 90 lulus. 9 baru di `tests/unit/db-connection.test.mjs` | Lulus |
+| `npm run test:integration` (database uji lokal) | 82 test, 82 lulus | Lulus |
+| `npm run uji-peramban` (API, M1, M2, M3 pada database uji lokal) | API 19 dari 19. Browser 413 lolos (158 + 103 + 152), 0 gagal, tanpa galat konsol, exit code 0 | Lulus |
+| Gladi lokal: salin `brightspace_dev` ke skema `brightspace` di `brightspace_test` | 64 tabel, 387,9 MB teks, satu transaksi, 29,4 detik. Verifikasi 64 dari 64 tabel identik. Skema gladi dihapus setelahnya | Lulus |
+| Gladi lokal: uji negatif | satu baris `poi` diubah: `verify` melaporkan 1 perbedaan dan keluar dengan kode 1. Setelah dipulihkan: identik | Lulus |
+| Gladi lokal: salin kedua ke skema yang sudah terisi | ditolak, tidak ada yang ditimpa | Lulus |
+| Gladi lokal: aplikasi di atas skema terpisah | `db:status`, `perf:m3`, halaman `/`, `/map/lahan` dan `GET /api/v1/units` berjalan | Lulus |
+| `npm run db:cloud check` (target Supabase) | TLS terverifikasi, `session_replication_role = replica` diizinkan, PostGIS 3.3.7 tersedia | Lulus |
+| `npm run db:cloud prepare` | skema `brightspace` dibuat. `citext` 1.6, `btree_gist` 1.7 dan `postgis` 3.3.7 aktif di skema `extensions`. Skema tertutup bagi `anon`, `authenticated` dan PUBLIC | Lulus |
+| `npm run db:cloud copy` | 11 migrasi diterapkan, 64 tabel, 387,9 MB teks, satu transaksi, 148,3 detik (seluruh perintah 3 menit 48 detik) | Lulus |
+| `npm run db:cloud verify` | tabel 65, kolom 715, indeks 167, constraint 420, trigger 8 (semua aktif), fungsi 1, daftar migrasi dan sidiknya, 1 sequence: sama. 64 dari 64 tabel identik menurut jumlah baris dan sidik isi, 1.910.395 baris. Diulang setelah pengukuran baca: tetap identik | Lulus |
+| `npm run db:cloud switch` | belum dijalankan: menunggu keputusan region dari pengguna | Belum dijalankan |
+
+Pengukuran latensi dari jaringan pengembang (informal, satu kali ukur):
+
+| Yang diukur | Hasil |
+|---|---|
+| Satu kueri `SELECT 1`, session pooler 5432 (25 kali) | median 93,8 ms, terendah 92,1 ms |
+| Satu kueri, transaction pooler 6543 | median 93,0 ms |
+| Direct connection dan pooler khusus | tidak terjangkau: host hanya memiliki alamat IPv6, jaringan pengembang tanpa IPv6 |
+| Jabat tangan TCP ke pooler per region | Singapura 33 ms, Seoul 89 ms, Tokyo 100 ms, Mumbai 172 ms |
+| Permintaan pertama `/` setelah server menyala (memuat katalog ke memori) | lokal 4,2 detik, Supabase Tokyo 40,6 detik |
+| `/` setelah hangat | lokal 0,22 sampai 0,62 detik, Supabase 0,21 sampai 1,13 detik |
+| `GET /api/v1/units?limit=20` setelah hangat | lokal 8 ms, Supabase 8 sampai 12 ms (dilayani dari katalog di memori) |
+
+- Hasil aktual dan bukti tersamarkan: keluaran alat hanya memuat nama host, database dan skema. Connection string, password, kunci dan referensi proyek tidak dicatat.
+- Status, defect, severity dan pemilik: tidak ada cacat. Temuan: latensi 93 ms per kueri dan pemuatan katalog pertama 40,6 detik pada region Tokyo (TD-64). Pemilik developer; keputusan region pada pengguna.
+- Yang tidak dijalankan: `switch`. Halaman workspace setelah login pada database cloud (login menulis sesi dan akan membuat sumber dan target berbeda sebelum `switch`). `npm run perf:m3` pada database cloud (meninggalkan satu run what-if). Kueri PostGIS apa pun: ekstensi aktif tetapi belum dipakai (TD-50).
+- Catatan lingkungan: database uji tetap lokal tanpa PostGIS (TD-62).
+- Reviewer dan tanggal penerimaan: belum ditinjau.

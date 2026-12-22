@@ -9,7 +9,6 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import pg from "pg";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const MIGRATIONS = path.join(ROOT, "db/migrations");
@@ -103,8 +102,8 @@ async function main() {
   const [task, ...flags] = process.argv.slice(2);
   const test = flags.includes("--test");
   const url = databaseUrl(test);
-  const client = new pg.Client({ connectionString: url });
-  await client.connect();
+  const { openClient } = await import("../../src/shared/db-connection.ts");
+  const client = await openClient(url);
   const name = new URL(url).pathname.slice(1);
   try {
     if (task === "migrate") {
@@ -121,11 +120,15 @@ async function main() {
       console.log(`${name}: konfigurasi demo: ${await configure(url)}`);
     } else if (task === "status") {
       const rows = (await client.query("SELECT version, applied_at FROM schema_migrations ORDER BY version").catch(() => ({ rows: [] }))).rows;
-      const postgis = (await client.query("SELECT default_version FROM pg_available_extensions WHERE name = 'postgis'")).rows[0];
+      const postgis = (await client.query("SELECT default_version, installed_version FROM pg_available_extensions WHERE name = 'postgis'")).rows[0];
+      const where = (await client.query("SELECT current_schema() AS schema, inet_server_addr() IS NULL OR host(inet_server_addr()) IN ('127.0.0.1', '::1') AS local")).rows[0];
+      console.log(`${name}: skema ${where.schema}, server ${where.local ? "lokal" : "jauh (" + new URL(url).hostname + ")"}.`);
       const versions = (await client.query("SELECT scope, label FROM enrichment_version WHERE status = 'active' ORDER BY scope").catch(() => ({ rows: [] }))).rows;
       console.log(versions.length ? `Enrichment aktif: ${versions.map((v) => `${v.scope} = ${v.label}`).join("; ")}.` : "Belum ada versi enrichment aktif (lihat scripts/geo/enrich.mjs).");
       console.log(`${name}: ${rows.length} migrasi diterapkan${rows.length ? " (terakhir " + rows.at(-1).version + ")" : ""}.`);
-      console.log(postgis ? `PostGIS tersedia (${postgis.default_version}).` : "PostGIS belum terpasang di server ini. M3 berjalan dengan mesin spasial sementara (GiST point/box + geodesi di aplikasi), lihat docs/brightmatch/GEOSPATIAL_METHODOLOGY.md.");
+      console.log(postgis?.installed_version ? `PostGIS aktif di database ini (${postgis.installed_version}).`
+        : postgis ? `PostGIS tersedia di server (${postgis.default_version}) tetapi belum diaktifkan di database ini.`
+        : "PostGIS belum terpasang di server ini. M3 berjalan dengan mesin spasial sementara (GiST point/box + geodesi di aplikasi), lihat docs/brightmatch/GEOSPATIAL_METHODOLOGY.md.");
     } else {
       console.error("Pemakaian: db.mjs migrate|reset|seed|configure|status [--test]");
       process.exitCode = 2;

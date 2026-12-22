@@ -4,6 +4,7 @@
  */
 import pg from "pg";
 import { config } from "./config.ts";
+import { applySearchPathOnConnect, connectionPlan, poolConfig } from "./db-connection.ts";
 
 export type Row = Record<string, unknown>;
 export type Db = { query: <T extends Row = Row>(text: string, params?: unknown[]) => Promise<T[]> };
@@ -15,7 +16,9 @@ const holder: Holder = ((globalThis as unknown as { __brightspaceDb?: Holder }).
 
 export function getPool(): pg.Pool {
   if (!holder.pool) {
-    holder.pool = new pg.Pool({ connectionString: config().databaseUrl, max: 10, idleTimeoutMillis: 30_000 });
+    const plan = connectionPlan(config().databaseUrl);
+    holder.pool = new pg.Pool(poolConfig(plan));
+    applySearchPathOnConnect(holder.pool, plan);
     holder.pool.on("error", () => { /* idle client errors are reported on next use */ });
   }
   return holder.pool;

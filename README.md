@@ -146,6 +146,9 @@ npm run perf:m3                                # pengukuran kinerja pada databas
 - Sumber lingkungan dibaca dari berkas lokal di luar repository (Overture Maps places, WorldPop). Tidak ada yang
   diunduh. Sumber yang tidak diberikan membuat indikatornya "tidak diketahui", bukan nol.
 - PostGIS belum terpasang. Analisis spasial memakai indeks GiST bawaan PostgreSQL dan geodesi WGS84 di aplikasi.
+- Database development sedang dipindahkan ke Supabase cloud (DEC-391), tempat PostGIS diaktifkan. Langkah dan aturan
+  pengamannya ada di `db/README.md` bagian Database cloud (`npm run db:cloud check|prepare|copy|verify|switch`).
+  Database uji tetap lokal.
 - Semua bobot, ambang, rubrik dan fee berlabel demo sampai NFR Manager menerbitkan versi approved di
   `/dashboard/analysis`. Penduduk adalah penduduk bermukim, bukan jumlah pengunjung.
 - Workspace: `/dashboard/geo` (peta, analisis lokasi, Best Use), `/dashboard/matching`, `/dashboard/plans`

@@ -220,6 +220,8 @@ Kinerja pada database development (median lima panggilan hangat): pandangan Jaka
 
 Instruksi M3 meminta PostGIS. **Status: Blocked.** PostGIS tidak terpasang pada cluster PostgreSQL lokal dan pemasangannya tidak dapat dilakukan pada sesi ini: pemasangan lewat Homebrew akan mengubah 120 paket milik pengguna sehingga perlu persetujuan eksplisit, unduhan biner alternatif ditolak oleh pengaman lingkungan, dan Docker tidak berjalan.
 
+Perkembangan 22 Desember 2026: pengguna memutuskan memindahkan database development ke Supabase cloud, tempat PostGIS cukup diaktifkan (DEC-391). Sampai pemindahan selesai dan TD-50 dikerjakan, status di atas dan mesin pengganti di bawah tetap berlaku.
+
 Sementara itu dipakai mesin pengganti (DEC-372):
 
 | Kebutuhan | PostGIS | Yang dipakai sekarang |

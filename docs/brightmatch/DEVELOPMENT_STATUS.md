@@ -1,6 +1,8 @@
 # Development Status • Brightspace / BrightMatch
 
-Terakhir diperbarui: 22 Desember 2026 • Fase: M3 selesai dengan catatan, M4 menunggu instruksi dan keputusan
+Terakhir diperbarui: 22 Desember 2026 • Fase: M3 selesai dengan catatan, M4 menunggu instruksi dan keputusan • Pemindahan database ke Supabase cloud disiapkan, menunggu koneksi
+
+Setelah M3: pengguna memutuskan memindahkan database development ke Supabase cloud (DEC-391). Pembantu koneksi (TLS wajib, skema khusus `brightspace`), pengaman reset dan alat `npm run db:cloud` sudah ada dan lulus gladi lokal (RUN-20261222-06). Keadaan terakhir (RUN-20261222-06): data sudah disalin ke proyek Supabase pengguna di region Tokyo dan **terverifikasi identik** (64 dari 64 tabel, 1.910.395 baris), PostGIS 3.3.7 aktif di sana. **Aplikasi masih memakai database lokal**: `switch` belum dijalankan karena latensi terukur 93 ms per kueri dan region Singapura sekitar tiga kali lebih dekat; keputusan region ada pada pengguna. Kalimat semula ("belum ada data yang dikirim") berlaku sampai penyalinan itu.
 
 Hasil M3: **selesai dengan catatan**. 24 dari 26 baris RTM selesai dan lulus, GEO-06 selesai sebagian (impor berkas outlet tertahan layanan file), MAT-02 lulus dengan rancangan G03 yang menunggu pengesahan. PostGIS **terblokir** menunggu izin pemasangan dan digantikan sementara oleh mesin spasial bawaan PostgreSQL. Seluruh parameter analisis berlabel demo. Laporan lengkap di [milestones/M3.md](milestones/M3.md) bagian 8. Rumus dan sumber di [SCORING_METHODOLOGY.md](SCORING_METHODOLOGY.md) dan [GEOSPATIAL_METHODOLOGY.md](GEOSPATIAL_METHODOLOGY.md). Operasi API di [API_M3.md](API_M3.md).
 
@@ -238,6 +240,8 @@ Setelah M3. Nomor 8 sampai 13 pada tabel M2 dan nomor 1 sampai 4 dan 7 pada tabe
 | No. | Yang dibutuhkan | Dibutuhkan sebelum | Kondisi saat ini dan rekomendasi |
 |---|---|---|---|
 | 15 | Izin memasang PostGIS (DEC-372, G24). | Penutupan M3.1 | Terblokir. Homebrew mengubah 120 paket pengguna, unduhan biner alternatif ditolak pengaman lingkungan, Docker tidak berjalan. Rekomendasi: pengguna memasang sendiri atau memberi izin eksplisit. Mesin pengganti berjalan dan teruji. |
+| 21 | Region database cloud (DEC-391, TD-64): tetap di proyek Tokyo yang sudah terisi dan terverifikasi, atau proyek baru di Singapura. | `switch`, dan sebaiknya sebelum M4 | Menunggu pengguna. Koneksi sudah diberikan lewat `SUPABASE_DB_URL`; data sudah disalin dan terverifikasi di Tokyo. |
+| 22 | Cara database uji memperoleh PostGIS (TD-62). | TD-50 | Rekomendasi: pengguna menjalankan sendiri `sh scripts/db/postgis.sh build` lalu `install`. |
 | 16 | Pengesahan parameter analisis (G25): bobot matching per kategori, ambang matriks, aturan archetype, rubrik AHP, ambang kuadran, pita ukuran format. | Pemakaian hasil untuk keputusan | Semua berlabel demo. NFR Manager menerbitkan versi approved lewat `/dashboard/analysis`. |
 | 17 | Sumber dan rilis data lingkungan untuk pilot, serta ketersediaan data mobilitas (G12, DEC-373). | Pilot | Overture 2026-10-21.0 dan WorldPop 2026 dipakai dari berkas lokal. Mobilitas tidak tersedia. |
 | 18 | Pemetaan kategori tempat ke kategori usaha (DEC-376). | Pemakaian Best Use dan matching | Pemetaan kerja. Lima kategori usaha tanpa bukti supply. |
@@ -294,7 +298,7 @@ Sebelum M1 (riwayat). Nomor 1 dan 2 terjawab oleh otorisasi M1 (DEC-338, DEC-343
 M3 selesai dengan catatan. M4 tidak dimulai sebelum ada instruksi. Urutan yang direkomendasikan:
 
 1. Pengguna meninjau `milestones/M3.md` bagian 8 dan dua dokumen metodologi, lalu memutuskan nomor 15 sampai 20 pada bagian 7.
-2. PostGIS dipasang (perlu izin), lalu TD-50 dikerjakan dan dibandingkan dengan uji oracle.
+2. Database development dipindah ke Supabase cloud (DEC-391): `db:cloud check`, `prepare`, `copy`, `verify`, `switch`, lalu ukur ulang kinerja. Setelah itu TD-62 diputuskan dan TD-50 dikerjakan serta dibandingkan dengan uji oracle. Butir semula ("PostGIS dipasang, perlu izin") digantikan oleh jalur ini.
 3. NFR Manager menerbitkan parameter berlabel approved.
 4. UAT U01, U04 dan U10 dijalankan pada server dev.
 5. Slice pertama M4 sesuai `milestones/M4.md`, dimulai dari layanan file yang membuka enam operasi API tertahan.
@@ -329,3 +333,4 @@ Rincian persiapan ada di IMPLEMENTATION_PLAN.md bagian 10.
 | 2026-12-22 | M1 selesai: ringkasan, status milestone, kondisi repository 3.1, keputusan yang dibutuhkan dan langkah berikutnya diperbarui. Isi sebelum M1 dipertahankan sebagai riwayat. |
 | 2026-12-22 | M2 selesai dan Release 0 ditinjau: ringkasan, status milestone, kondisi repository 3.0, keputusan nomor 8 sampai 14 dan langkah berikutnya ditambahkan. Isi sebelum M2 dipertahankan sebagai riwayat. |
 | 2026-12-22 | M3 selesai dengan catatan: ringkasan, status milestone, kondisi repository 3.00, keputusan nomor 15 sampai 20 dan langkah berikutnya ditambahkan. Isi sebelum M3 dipertahankan sebagai riwayat. |
+| 2026-12-22 | Setelah M3: keputusan pindah ke Supabase cloud (DEC-391), keputusan nomor 21 dan 22, langkah berikutnya nomor 2 diperbarui. Nomor 15 dipertahankan sebagai riwayat. |

@@ -75,7 +75,52 @@ npm run db:expiries [-- --as-of YYYY-MM-DD] [--test]
 - Migrasi 0006 sampai 0008 (M2) dan 0009 sampai 0011 (M3: geospasial, matching, strategi) sudah terpasang.
   Perubahan skema berikutnya memakai nomor 0012 ke atas.
 
+## Database cloud (Supabase)
+
+Sejak 22 Desember 2026 database development dipindahkan ke Supabase cloud atas instruksi pengguna (DEC-391).
+Status (RUN-20261222-06): data sudah disalin ke proyek Supabase pengguna dan terverifikasi identik, PostGIS aktif di sana; `switch` belum dijalankan, menunggu keputusan region.
+Database uji tetap di klaster lokal. Aplikasi tetap berjalan di komputer ini.
+
+Yang perlu disiapkan pengguna, satu kali:
+
+1. Pilih proyek Supabase. Tabel Brightspace menempati skema `brightspace`, jadi proyek yang sudah berisi
+   tabel lain di `public` tidak terganggu, tetapi proyek tersendiri lebih bersih.
+2. Tambahkan satu baris ke `.env.local` (jangan ke berkas lain, jangan ke percakapan):
+   `DATABASE_URL_CLOUD=<connection string>` (nama `SUPABASE_DB_URL` juga dibaca). Pakai Session pooler atau Direct connection, port 5432.
+   Transaction pooler (port 6543) ditolak. Karakter khusus pada password harus di-percent-encode.
+3. Unduh sertifikat CA dari dashboard (Project Settings, Database, SSL Configuration) dan simpan sebagai
+   `var/supabase-ca.crt`.
+
+Lalu:
+
+| Perintah | Guna |
+|---|---|
+| `npm run db:cloud check` | hanya membaca: versi server, TLS, latensi, ekstensi, isi skema, hak akses |
+| `npm run db:cloud prepare` | membuat skema `brightspace`, mengaktifkan `citext`, `btree_gist` dan `postgis`, menutup skema bagi `anon`, `authenticated` dan PUBLIC |
+| `npm run db:cloud copy` | menerapkan migrasi di target, lalu memuat semua tabel dari database lokal dalam satu transaksi |
+| `npm run db:cloud verify` | membandingkan struktur, jumlah baris dan sidik isi setiap tabel; keluar dengan kode 1 bila ada beda |
+| `npm run db:cloud switch` | menjadikan target sebagai `DATABASE_URL`; yang lokal disimpan sebagai `DATABASE_URL_LOCAL` |
+| `npm run db:cloud switch -- --back` | kembali memakai database lokal |
+
+Aturan yang dijaga kode (`src/shared/db-connection.ts`, teruji di `tests/unit/db-connection.test.mjs`):
+
+- host jauh hanya dijangkau lewat TLS dengan verifikasi server. `sslmode=disable`, `allow` dan `prefer`
+  ditolak. `sslmode=no-verify` hanya berlaku bila ditulis sendiri pada URL dan dilaporkan sebagai tidak terverifikasi;
+- parameter `search_path=brightspace,extensions` pada URL adalah milik aplikasi: dicabut dari URL sebelum
+  sampai ke driver dan dipasang pada setiap koneksi. URL lokal tanpa parameter tidak berubah;
+- `copy` hanya mengisi skema yang dibuatnya sendiri. Skema yang sudah berisi tabel lain ditolak, tidak ada
+  yang ditimpa. Kegagalan di tengah membatalkan seluruh muatan;
+- `db:reset` dan rangkaian uji hanya berjalan pada `brightspace_dev` atau `brightspace_test` di host lokal.
+  Setelah berpindah, `npm run db:reset` tanpa `--test` akan menolak, dan itu disengaja;
+- `db:migrate`, `db:configure`, `geo:enrich` dan `matching:evaluate` mengikuti `DATABASE_URL`, jadi setelah
+  berpindah mereka bekerja pada database cloud.
+
+Alat ini tidak menampilkan connection string, password maupun kunci. Yang dicetak hanya nama host,
+database dan skema.
+
 ## PostGIS
+
+Sejak DEC-391: PostGIS akan diaktifkan pada database cloud oleh `npm run db:cloud prepare`. Klaster lokal (dan database uji) tetap tanpa PostGIS, lihat TD-62. `scripts/db/postgis.sh` menyiapkan build dari sumber untuk klaster lokal: `fetch` sudah teruji, `build` dan `install` belum pernah dijalankan.
 
 Sejak M3: PostGIS tetap belum terpasang (pemasangan memerlukan izin pengguna, DEC-372). Migrasi 0009 memakai
 indeks GiST bawaan pada `point(longitude, latitude)` dan `box(...)`, dan jarak dihitung di aplikasi pada ellipsoid

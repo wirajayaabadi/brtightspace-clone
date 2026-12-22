@@ -2,6 +2,25 @@
 
 Perubahan dicatat per tanggal, yang terbaru di atas. Setiap entri menyebut milestone, ID requirement bila ada, dan bukti di EVIDENCE.md. Perubahan yang belum diuji ditandai demikian.
 
+## 2026-12-22 • Setelah M3 • Persiapan pindah database ke Supabase cloud
+
+Atas instruksi pengguna (DEC-391). Data sudah disalin ke proyek Supabase pengguna dan terverifikasi identik, PostGIS 3.3.7 aktif di sana. Aplikasi masih memakai database lokal: `switch` menunggu keputusan region. Bukti di RUN-20261222-06.
+
+### Ditambahkan
+
+- `src/shared/db-connection.ts`: aturan koneksi. Host jauh wajib TLS terverifikasi, transaction pooler ditolak, parameter `search_path` pada URL dipasang pada setiap koneksi. URL lokal tidak berubah.
+- `scripts/db/cloud.mjs` dan `npm run db:cloud`: `check`, `prepare`, `copy` (satu transaksi), `verify` (sidik isi per tabel), `switch`.
+- `tests/unit/db-connection.test.mjs`: 9 uji aturan koneksi.
+- `scripts/db/postgis.sh`: build PostGIS 3.6.4 dari sumber untuk klaster lokal. Hanya `fetch` yang teruji; `build` dan `install` belum pernah dijalankan.
+
+### Diubah
+
+- `src/shared/db.ts` dan `scripts/db/db.mjs` membuka koneksi lewat pembantu baru. `db:status` menyebut skema, lokal atau jauh, dan membedakan PostGIS tersedia dari PostGIS aktif.
+
+### Tidak berubah
+
+- Database uji, `db:reset` dan seluruh rangkaian uji tetap hanya berjalan pada klaster lokal.
+
 ## 2026-12-22 • M3 • Commercial intelligence dan portfolio optimization
 
 Perubahan source, database dan dokumentasi atas instruksi pengguna (DEC-371). Halaman marketplace publik, Blue Ocean dan Red Ocean lama serta seluruh URL lama dipertahankan dan lulus regresi. Laporan lengkap di `milestones/M3.md` bagian 8, bukti di RUN-20261222-05.
