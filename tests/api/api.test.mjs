@@ -20,6 +20,51 @@ const PASSWORD = "Uji-Kontrak-2026x";
 const key = () => crypto.randomUUID();
 const ERROR_KEYS = ["code", "message", "requestId"];
 
+// Response schemas taken from the OpenAPI file (tests/api/extract-contract.py). Every response of every call below is
+// validated against them: a success against the schema of its operation and status, an error against the Error schema.
+const CONTRACT = JSON.parse(fs.readFileSync(path.join(ROOT, "tests/api/contract.json"), "utf-8"));
+const OPERATIONS = Object.entries(CONTRACT.operations).map(([name, op]) => {
+  const [method, template] = name.split(" ");
+  return { name, method, pattern: new RegExp(`^${template.replace(/\{[^}]+\}/g, "[^/]+")}$`), success: op.success };
+});
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const validated = new Set();
+function violations(schema, value, at = "$") {
+  const out = [];
+  const kind = Array.isArray(value) ? "array" : value === null ? "null" : Number.isInteger(value) ? "integer" : typeof value;
+  if (schema.type && !(schema.type === kind || (schema.type === "number" && kind === "integer"))) return [`${at}: expected ${schema.type}, got ${kind}`];
+  if (schema.enum && !schema.enum.includes(value)) out.push(`${at}: not one of ${schema.enum.join(", ")}`);
+  if (typeof value === "string") {
+    if (schema.minLength !== undefined && value.length < schema.minLength) out.push(`${at}: shorter than ${schema.minLength}`);
+    if (schema.format === "uuid" && !UUID.test(value)) out.push(`${at}: not a uuid`);
+    if (schema.format === "date-time" && Number.isNaN(Date.parse(value))) out.push(`${at}: not a date-time`);
+    if (schema.format === "email" && !/^[^@\s]+@[^@\s]+$/.test(value)) out.push(`${at}: not an email`);
+  }
+  if (typeof value === "number") {
+    if (schema.minimum !== undefined && value < schema.minimum) out.push(`${at}: below ${schema.minimum}`);
+    if (schema.maximum !== undefined && value > schema.maximum) out.push(`${at}: above ${schema.maximum}`);
+  }
+  if (kind === "array" && schema.items) value.forEach((v, i) => out.push(...violations(schema.items, v, `${at}[${i}]`)));
+  if (kind === "object") {
+    for (const name of schema.required ?? []) if (!(name in value)) out.push(`${at}.${name}: required`);
+    for (const [name, v] of Object.entries(value)) {
+      const sub = schema.properties?.[name];
+      if (sub) out.push(...violations(sub, v, `${at}.${name}`));
+      else if (schema.additionalProperties === false) out.push(`${at}.${name}: not in the contract`);
+    }
+  }
+  return out;
+}
+function assertContract(method, route, status, body) {
+  const pathOnly = route.split("?")[0];
+  const op = OPERATIONS.find((o) => o.method === method && o.pattern.test(pathOnly));
+  assert.ok(op, `${method} ${pathOnly} is not an operation of the contract`);
+  if (status >= 400) return assert.deepEqual(violations(CONTRACT.error, body), [], `${op.name} ${status}: Error schema`);
+  assert.ok(String(status) in op.success, `${op.name}: status ${status} is not a documented success`);
+  assert.deepEqual(violations(op.success[String(status)], body), [], `${op.name} ${status}: response schema`);
+  validated.add(op.name);
+}
+
 /** One HTTP call. `session` is what `signIn` returned. Mutations with a session get the CSRF token and a fresh Idempotency-Key unless overridden. */
 async function call(method, route, { session, body, headers = {}, csrf = true, idempotencyKey } = {}) {
   const h = { ...headers };
@@ -33,7 +78,9 @@ async function call(method, route, { session, body, headers = {}, csrf = true, i
   }
   const response = await fetch(`${ASAL}/api/v1${route}`, { method, headers: h, body: body === undefined ? undefined : JSON.stringify(body), redirect: "manual" });
   const text = await response.text();
-  return { status: response.status, headers: response.headers, body: text ? JSON.parse(text) : null };
+  const parsed = text ? JSON.parse(text) : null;
+  assertContract(method, route, response.status, parsed);
+  return { status: response.status, headers: response.headers, body: parsed };
 }
 async function signIn(email, password = seeded(email)) {
   const r = await call("POST", "/auth/login", { body: { email, password } });
@@ -61,7 +108,7 @@ test("CT-001 POST /registrations: 201 with account and state only; internal role
   assertError(await call("POST", "/registrations", { body: { email: fresh("api.manager"), password: PASSWORD, role: "manager" } }), 403, "role_not_allowed");
   const weak = await call("POST", "/registrations", { body: { email: fresh("api.weak"), password: "pendek1", role: "dealer" } });
   assertError(weak, 422, "weak_password");
-  assert.equal(typeof weak.body.fields.password, "string");
+  assert.deepEqual(weak.body.fields, ["password"]);
   assertError(await call("POST", "/registrations", { body: { email: "bukan-email", password: PASSWORD, role: "tenant" } }), 422, "invalid_input");
   const broken = await fetch(`${ASAL}/api/v1/registrations`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{" });
   assert.equal(broken.status, 400);
@@ -69,7 +116,7 @@ test("CT-001 POST /registrations: 201 with account and state only; internal role
   assertError(crossSite, 403, "csrf");
 });
 
-test("CT-003, CT-004, CT-008 activate, login, /me: session cookie is HttpOnly; errors follow the Error schema", async () => {
+test("CT-003, CT-004, CT-005, CT-008, CT-010 activate, login, /me, profile, logout: session cookie is HttpOnly; errors follow the Error schema", async () => {
   const email = fresh("api.login");
   await call("POST", "/registrations", { body: { email, password: PASSWORD, role: "dealer" } });
   assertError(await call("POST", "/auth/login", { body: { email, password: PASSWORD } }), 403, "account_inactive");
@@ -96,7 +143,13 @@ test("CT-003, CT-004, CT-008 activate, login, /me: session cookie is HttpOnly; e
   const patched = await call("PATCH", "/me/profile", { session, body: { name: "Dealer Kontrak", locale: "en" } });
   assert.equal(patched.status, 200);
   assert.equal((await call("GET", "/me", { session })).body.locale, "en");
-  assert.equal((await call("POST", "/auth/logout", { session })).status, 204);
+  // CT-005 POST /auth/logout: session and CSRF token required; 200 with the state; a replay finds no session.
+  assertError(await call("POST", "/auth/logout", {}), 401, "unauthenticated");
+  assertError(await call("POST", "/auth/logout", { session, csrf: false }), 403, "csrf");
+  const out = await call("POST", "/auth/logout", { session });
+  assert.equal(out.status, 200);
+  assert.deepEqual(out.body, { state: "signed_out" });
+  assertError(await call("POST", "/auth/logout", { session }), 401, "unauthenticated");
   assertError(await call("GET", "/me", { session }), 401, "unauthenticated");
 });
 
@@ -224,4 +277,12 @@ test("no response carries a password, a hash or a token digest", async () => {
   for (const r of [await call("GET", "/me", { session: admin }), await call("GET", "/stations?number=99000", { session: admin })]) {
     assert.doesNotMatch(JSON.stringify(r.body), /scrypt\$|password|token_digest|passwordHash/i);
   }
+});
+
+test("every implemented M1 operation returned a success response that matches its OpenAPI schema", () => {
+  assert.deepEqual([...validated].sort(), [
+    "GET /me", "GET /organizations", "GET /stations", "PATCH /me/profile", "POST /accounts/{id}/status", "POST /auth/activate", "POST /auth/login",
+    "POST /auth/logout", "POST /auth/recovery", "POST /auth/reset", "POST /claims", "POST /claims/{id}/review", "POST /invitations",
+    "POST /organizations/{id}/pic-transfers", "POST /pic-transfers/{id}/approve", "POST /registrations",
+  ]);
 });

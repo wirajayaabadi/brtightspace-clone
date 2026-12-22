@@ -261,6 +261,14 @@ await b.ke(ASAL + jalurLahanUji, 2000);
 await masuk("tenant01@brightspace.test", sandiUji("tenant01@brightspace.test"));
 cek("jalur kembali: login dari detail lahan kembali ke halaman itu", await tungguSampai(`location.pathname + location.search === ${JSON.stringify(jalurLahanUji)} && document.querySelector("nav[aria-label='Menu utama']").innerText.includes("Tenant Uji 01")`), await alamat());
 cek("keluar: tombol Login tampil lagi", await keluar(), await alamat());
+// AC-001: saringan kota aktif sebelum login, masuk dari daftar, kembali ke hasil pencarian yang sama.
+const jalurDaftarKota = "/list/lahan?IdKota=kodya-jakarta-selatan";
+await b.ke(ASAL + jalurDaftarKota, 2000);
+const hasilSebelumMasuk = await b.nilai(`document.querySelectorAll("a[href^='/detail/lahan']").length`);
+await masuk("tenant01@brightspace.test", sandiUji("tenant01@brightspace.test"));
+cek("jalur kembali (AC-001): login dari daftar bersaringan kota kembali ke hasil pencarian yang sama", (await tungguSampai(`location.pathname + location.search === ${JSON.stringify(jalurDaftarKota)} && document.querySelector("nav[aria-label='Menu utama']").innerText.includes("Tenant Uji 01")`)) && hasilSebelumMasuk > 0 && (await b.nilai(`document.querySelectorAll("a[href^='/detail/lahan']").length`)) === hasilSebelumMasuk, `${await alamat()} | ${hasilSebelumMasuk} tautan lahan`);
+cek("jalur kembali (AC-001): saringan kota tetap terpilih setelah login", await b.nilai(`document.querySelector("select[name=IdKota], input[name=IdKota]")?.value === "kodya-jakarta-selatan"`));
+cek("keluar setelah uji jalur kembali", await keluar(), await alamat());
 
 // ---------- registrasi, verifikasi email, onboarding (AUTH-01, AUTH-02)
 const acak = Math.random().toString(36).slice(2, 8);

@@ -1,0 +1,2690 @@
+{
+ "error": {
+  "additionalProperties": false,
+  "properties": {
+   "code": {
+    "minLength": 1,
+    "type": "string"
+   },
+   "fields": {
+    "items": {
+     "minLength": 1,
+     "type": "string"
+    },
+    "type": "array"
+   },
+   "message": {
+    "minLength": 1,
+    "type": "string"
+   },
+   "requestId": {
+    "format": "uuid",
+    "type": "string"
+   }
+  },
+  "required": [
+   "code",
+   "message",
+   "requestId"
+  ],
+  "type": "object"
+ },
+ "operations": {
+  "GET /assessments/{id}": {
+   "operationId": "getAssessmentsId",
+   "success": {
+    "200": {
+     "additionalProperties": false,
+     "properties": {
+      "quadrant": {
+       "minLength": 1,
+       "type": "string"
+      },
+      "sensitivity": {
+       "items": {
+        "minLength": 1,
+        "type": "string"
+       },
+       "type": "array"
+      },
+      "stage": {
+       "minLength": 1,
+       "type": "string"
+      },
+      "x": {
+       "type": "number"
+      },
+      "y": {
+       "type": "number"
+      }
+     },
+     "required": [
+      "stage",
+      "quadrant",
+      "sensitivity"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "GET /audit-events": {
+   "operationId": "getAuditEvents",
+   "success": {
+    "200": {
+     "additionalProperties": false,
+     "properties": {
+      "items": {
+       "items": {
+        "additionalProperties": false,
+        "properties": {
+         "action": {
+          "minLength": 1,
+          "type": "string"
+         },
+         "at": {
+          "format": "date-time",
+          "type": "string"
+         },
+         "id": {
+          "format": "uuid",
+          "type": "string"
+         }
+        },
+        "required": [
+         "id",
+         "action",
+         "at"
+        ],
+        "type": "object"
+       },
+       "type": "array"
+      },
+      "nextCursor": {
+       "minLength": 1,
+       "type": "string"
+      }
+     },
+     "required": [
+      "items"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "GET /contracts/{id}": {
+   "operationId": "getContractsId",
+   "success": {
+    "200": {
+     "additionalProperties": false,
+     "properties": {
+      "documents": {
+       "items": {
+        "format": "uuid",
+        "type": "string"
+       },
+       "type": "array"
+      },
+      "effective": {
+       "format": "date",
+       "type": "string"
+      },
+      "id": {
+       "format": "uuid",
+       "type": "string"
+      },
+      "state": {
+       "minLength": 1,
+       "type": "string"
+      }
+     },
+     "required": [
+      "id",
+      "state",
+      "effective",
+      "documents"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "GET /files/{id}/access": {
+   "operationId": "getFilesIdAccess",
+   "success": {
+    "200": {
+     "additionalProperties": false,
+     "properties": {
+      "downloadUrl": {
+       "minLength": 1,
+       "type": "string"
+      },
+      "expires": {
+       "format": "date-time",
+       "type": "string"
+      }
+     },
+     "required": [
+      "downloadUrl",
+      "expires"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "GET /issues": {
+   "operationId": "getIssues",
+   "success": {
+    "200": {
+     "additionalProperties": false,
+     "properties": {
+      "items": {
+       "items": {
+        "additionalProperties": false,
+        "properties": {
+         "id": {
+          "format": "uuid",
+          "type": "string"
+         },
+         "reason": {
+          "minLength": 1,
+          "type": "string"
+         },
+         "state": {
+          "minLength": 1,
+          "type": "string"
+         }
+        },
+        "required": [
+         "id",
+         "reason",
+         "state"
+        ],
+        "type": "object"
+       },
+       "type": "array"
+      },
+      "nextCursor": {
+       "minLength": 1,
+       "type": "string"
+      }
+     },
+     "required": [
+      "items"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "GET /jobs/{id}": {
+   "operationId": "getJobsId",
+   "success": {
+    "200": {
+     "additionalProperties": false,
+     "properties": {
+      "progress": {
+       "type": "number"
+      },
+      "reason": {
+       "minLength": 1,
+       "type": "string"
+      },
+      "result": {
+       "format": "uuid",
+       "type": "string"
+      },
+      "state": {
+       "minLength": 1,
+       "type": "string"
+      }
+     },
+     "required": [
+      "state",
+      "progress"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "GET /matching/runs/{id}/results": {
+   "operationId": "getMatchingRunsIdResults",
+   "success": {
+    "200": {
+     "additionalProperties": false,
+     "properties": {
+      "items": {
+       "items": {
+        "additionalProperties": false,
+        "properties": {
+         "eligibility": {
+          "minLength": 1,
+          "type": "string"
+         },
+         "id": {
+          "format": "uuid",
+          "type": "string"
+         },
+         "reasons": {
+          "items": {
+           "minLength": 1,
+           "type": "string"
+          },
+          "type": "array"
+         },
+         "score": {
+          "type": "number"
+         },
+         "unit": {
+          "format": "uuid",
+          "type": "string"
+         }
+        },
+        "required": [
+         "id",
+         "unit",
+         "eligibility",
+         "reasons"
+        ],
+        "type": "object"
+       },
+       "type": "array"
+      },
+      "nextCursor": {
+       "minLength": 1,
+       "type": "string"
+      }
+     },
+     "required": [
+      "items"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "GET /me": {
+   "operationId": "getMe",
+   "success": {
+    "200": {
+     "additionalProperties": false,
+     "properties": {
+      "account": {
+       "format": "uuid",
+       "type": "string"
+      },
+      "locale": {
+       "minLength": 1,
+       "type": "string"
+      },
+      "organization": {
+       "format": "uuid",
+       "type": "string"
+      },
+      "role": {
+       "enum": [
+        "manager",
+        "officer",
+        "dealer",
+        "tenant",
+        "admin"
+       ],
+       "type": "string"
+      },
+      "state": {
+       "minLength": 1,
+       "type": "string"
+      }
+     },
+     "required": [
+      "account",
+      "role",
+      "state",
+      "locale"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "GET /opportunities": {
+   "operationId": "getOpportunities",
+   "success": {
+    "200": {
+     "additionalProperties": false,
+     "properties": {
+      "items": {
+       "items": {
+        "additionalProperties": false,
+        "properties": {
+         "brief": {
+          "format": "uuid",
+          "type": "string"
+         },
+         "end": {
+          "format": "date",
+          "type": "string"
+         },
+         "id": {
+          "format": "uuid",
+          "type": "string"
+         },
+         "start": {
+          "format": "date",
+          "type": "string"
+         },
+         "state": {
+          "minLength": 1,
+          "type": "string"
+         },
+         "units": {
+          "items": {
+           "format": "uuid",
+           "type": "string"
+          },
+          "type": "array"
+         }
+        },
+        "required": [
+         "id",
+         "brief",
+         "units",
+         "state",
+         "start",
+         "end"
+        ],
+        "type": "object"
+       },
+       "type": "array"
+      },
+      "nextCursor": {
+       "minLength": 1,
+       "type": "string"
+      }
+     },
+     "required": [
+      "items"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "GET /opportunities/{id}": {
+   "operationId": "getOpportunitiesId",
+   "success": {
+    "200": {
+     "additionalProperties": false,
+     "properties": {
+      "history": {
+       "items": {
+        "additionalProperties": false,
+        "properties": {
+         "action": {
+          "minLength": 1,
+          "type": "string"
+         },
+         "at": {
+          "format": "date-time",
+          "type": "string"
+         },
+         "id": {
+          "format": "uuid",
+          "type": "string"
+         }
+        },
+        "required": [
+         "id",
+         "action",
+         "at"
+        ],
+        "type": "object"
+       },
+       "type": "array"
+      },
+      "opportunity": {
+       "additionalProperties": false,
+       "properties": {
+        "brief": {
+         "format": "uuid",
+         "type": "string"
+        },
+        "end": {
+         "format": "date",
+         "type": "string"
+        },
+        "id": {
+         "format": "uuid",
+         "type": "string"
+        },
+        "start": {
+         "format": "date",
+         "type": "string"
+        },
+        "state": {
+         "minLength": 1,
+         "type": "string"
+        },
+        "units": {
+         "items": {
+          "format": "uuid",
+          "type": "string"
+         },
+         "type": "array"
+        }
+       },
+       "required": [
+        "id",
+        "brief",
+        "units",
+        "state",
+        "start",
+        "end"
+       ],
+       "type": "object"
+      }
+     },
+     "required": [
+      "opportunity",
+      "history"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "GET /organizations": {
+   "operationId": "getOrganizations",
+   "success": {
+    "200": {
+     "additionalProperties": false,
+     "properties": {
+      "items": {
+       "items": {
+        "additionalProperties": false,
+        "properties": {
+         "id": {
+          "format": "uuid",
+          "type": "string"
+         },
+         "kind": {
+          "minLength": 1,
+          "type": "string"
+         },
+         "name": {
+          "minLength": 1,
+          "type": "string"
+         }
+        },
+        "required": [
+         "id",
+         "name",
+         "kind"
+        ],
+        "type": "object"
+       },
+       "type": "array"
+      },
+      "nextCursor": {
+       "minLength": 1,
+       "type": "string"
+      }
+     },
+     "required": [
+      "items"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "GET /plans/{id}": {
+   "operationId": "getPlansId",
+   "success": {
+    "200": {
+     "additionalProperties": false,
+     "properties": {
+      "conflicts": {
+       "items": {
+        "minLength": 1,
+        "type": "string"
+       },
+       "type": "array"
+      },
+      "items": {
+       "items": {
+        "additionalProperties": false,
+        "properties": {
+         "eligibility": {
+          "minLength": 1,
+          "type": "string"
+         },
+         "id": {
+          "format": "uuid",
+          "type": "string"
+         },
+         "reasons": {
+          "items": {
+           "minLength": 1,
+           "type": "string"
+          },
+          "type": "array"
+         },
+         "score": {
+          "type": "number"
+         },
+         "unit": {
+          "format": "uuid",
+          "type": "string"
+         }
+        },
+        "required": [
+         "id",
+         "unit",
+         "eligibility",
+         "reasons"
+        ],
+        "type": "object"
+       },
+       "type": "array"
+      },
+      "plan": {
+       "format": "uuid",
+       "type": "string"
+      }
+     },
+     "required": [
+      "plan",
+      "items",
+      "conflicts"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "GET /proposals/{id}": {
+   "operationId": "getProposalsId",
+   "success": {
+    "200": {
+     "additionalProperties": false,
+     "properties": {
+      "id": {
+       "format": "uuid",
+       "type": "string"
+      },
+      "opportunities": {
+       "items": {
+        "format": "uuid",
+        "type": "string"
+       },
+       "type": "array"
+      },
+      "state": {
+       "minLength": 1,
+       "type": "string"
+      },
+      "version": {
+       "minimum": 0,
+       "type": "integer"
+      }
+     },
+     "required": [
+      "id",
+      "version",
+      "state",
+      "opportunities"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "GET /reports/pipeline": {
+   "operationId": "getReportsPipeline",
+   "success": {
+    "200": {
+     "additionalProperties": false,
+     "properties": {
+      "opened": {
+       "minimum": 0,
+       "type": "integer"
+      },
+      "proposed": {
+       "minimum": 0,
+       "type": "integer"
+      },
+      "unknown": {
+       "minimum": 0,
+       "type": "integer"
+      },
+      "won": {
+       "minimum": 0,
+       "type": "integer"
+      }
+     },
+     "required": [
+      "proposed",
+      "won",
+      "opened",
+      "unknown"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "GET /reports/portfolio": {
+   "operationId": "getReportsPortfolio",
+   "success": {
+    "200": {
+     "additionalProperties": false,
+     "properties": {
+      "basis": {
+       "minLength": 1,
+       "type": "string"
+      },
+      "contribution": {
+       "type": "number"
+      },
+      "eligible": {
+       "minimum": 0,
+       "type": "integer"
+      },
+      "excluded": {
+       "minimum": 0,
+       "type": "integer"
+      },
+      "occupied": {
+       "minimum": 0,
+       "type": "integer"
+      }
+     },
+     "required": [
+      "occupied",
+      "eligible",
+      "excluded",
+      "basis"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "GET /rounds/{id}": {
+   "operationId": "getRoundsId",
+   "success": {
+    "200": {
+     "additionalProperties": false,
+     "properties": {
+      "deadline": {
+       "format": "date-time",
+       "type": "string"
+      },
+      "state": {
+       "minLength": 1,
+       "type": "string"
+      },
+      "terms": {
+       "format": "uuid",
+       "type": "string"
+      }
+     },
+     "required": [
+      "state",
+      "deadline",
+      "terms"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "GET /rounds/{id}/offers": {
+   "operationId": "getRoundsIdOffers",
+   "success": {
+    "200": {
+     "additionalProperties": false,
+     "properties": {
+      "items": {
+       "items": {
+        "additionalProperties": false,
+        "properties": {
+         "id": {
+          "format": "uuid",
+          "type": "string"
+         },
+         "offerVersion": {
+          "format": "uuid",
+          "type": "string"
+         },
+         "period": {
+          "minLength": 1,
+          "type": "string"
+         },
+         "rent": {
+          "minimum": 0,
+          "type": "integer"
+         },
+         "state": {
+          "minLength": 1,
+          "type": "string"
+         }
+        },
+        "required": [
+         "id",
+         "offerVersion",
+         "rent",
+         "period",
+         "state"
+        ],
+        "type": "object"
+       },
+       "type": "array"
+      },
+      "nextCursor": {
+       "minLength": 1,
+       "type": "string"
+      }
+     },
+     "required": [
+      "items"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "GET /simulations/{id}/metrics": {
+   "operationId": "getSimulationsIdMetrics",
+   "success": {
+    "200": {
+     "additionalProperties": false,
+     "properties": {
+      "metrics": {
+       "items": {
+        "additionalProperties": false,
+        "properties": {
+         "id": {
+          "format": "uuid",
+          "type": "string"
+         },
+         "name": {
+          "minLength": 1,
+          "type": "string"
+         },
+         "reason": {
+          "minLength": 1,
+          "type": "string"
+         },
+         "value": {
+          "type": "number"
+         }
+        },
+        "required": [
+         "id",
+         "name"
+        ],
+        "type": "object"
+       },
+       "type": "array"
+      }
+     },
+     "required": [
+      "metrics"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "GET /stations": {
+   "operationId": "getStations",
+   "success": {
+    "200": {
+     "additionalProperties": false,
+     "properties": {
+      "items": {
+       "items": {
+        "additionalProperties": false,
+        "properties": {
+         "id": {
+          "format": "uuid",
+          "type": "string"
+         },
+         "lat": {
+          "type": "number"
+         },
+         "lng": {
+          "type": "number"
+         },
+         "name": {
+          "minLength": 1,
+          "type": "string"
+         },
+         "number": {
+          "minLength": 1,
+          "type": "string"
+         }
+        },
+        "required": [
+         "id",
+         "number",
+         "name"
+        ],
+        "type": "object"
+       },
+       "type": "array"
+      },
+      "nextCursor": {
+       "minLength": 1,
+       "type": "string"
+      }
+     },
+     "required": [
+      "items"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "GET /stations/{id}": {
+   "operationId": "getStationsId",
+   "success": {
+    "200": {
+     "additionalProperties": false,
+     "properties": {
+      "facilities": {
+       "items": {
+        "minLength": 1,
+        "type": "string"
+       },
+       "type": "array"
+      },
+      "photos": {
+       "items": {
+        "minLength": 1,
+        "type": "string"
+       },
+       "type": "array"
+      },
+      "station": {
+       "additionalProperties": false,
+       "properties": {
+        "id": {
+         "format": "uuid",
+         "type": "string"
+        },
+        "lat": {
+         "type": "number"
+        },
+        "lng": {
+         "type": "number"
+        },
+        "name": {
+         "minLength": 1,
+         "type": "string"
+        },
+        "number": {
+         "minLength": 1,
+         "type": "string"
+        }
+       },
+       "required": [
+        "id",
+        "number",
+        "name"
+       ],
+       "type": "object"
+      }
+     },
+     "required": [
+      "station",
+      "facilities",
+      "photos"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "GET /stations/{id}/best-use": {
+   "operationId": "getStationsIdBestUse",
+   "success": {
+    "200": {
+     "additionalProperties": false,
+     "properties": {
+      "demand": {
+       "type": "number"
+      },
+      "evidence": {
+       "items": {
+        "minLength": 1,
+        "type": "string"
+       },
+       "type": "array"
+      },
+      "gap": {
+       "type": "number"
+      },
+      "quadrant": {
+       "minLength": 1,
+       "type": "string"
+      },
+      "supply": {
+       "type": "number"
+      }
+     },
+     "required": [
+      "quadrant",
+      "evidence"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "GET /stations/{id}/catchment": {
+   "operationId": "getStationsIdCatchment",
+   "success": {
+    "200": {
+     "additionalProperties": false,
+     "properties": {
+      "coverage": {
+       "minLength": 1,
+       "type": "string"
+      },
+      "dataVersion": {
+       "minLength": 1,
+       "type": "string"
+      },
+      "poiCount": {
+       "minimum": 0,
+       "type": "integer"
+      },
+      "population": {
+       "type": "number"
+      }
+     },
+     "required": [
+      "coverage",
+      "dataVersion"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "GET /templates": {
+   "operationId": "getTemplates",
+   "success": {
+    "200": {
+     "additionalProperties": false,
+     "properties": {
+      "items": {
+       "items": {
+        "additionalProperties": false,
+        "properties": {
+         "id": {
+          "format": "uuid",
+          "type": "string"
+         },
+         "name": {
+          "minLength": 1,
+          "type": "string"
+         },
+         "version": {
+          "minimum": 0,
+          "type": "integer"
+         }
+        },
+        "required": [
+         "id",
+         "name",
+         "version"
+        ],
+        "type": "object"
+       },
+       "type": "array"
+      },
+      "nextCursor": {
+       "minLength": 1,
+       "type": "string"
+      }
+     },
+     "required": [
+      "items"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "GET /threads/{id}/messages": {
+   "operationId": "getThreadsIdMessages",
+   "success": {
+    "200": {
+     "additionalProperties": false,
+     "properties": {
+      "items": {
+       "items": {
+        "additionalProperties": false,
+        "properties": {
+         "author": {
+          "format": "uuid",
+          "type": "string"
+         },
+         "body": {
+          "minLength": 1,
+          "type": "string"
+         },
+         "id": {
+          "format": "uuid",
+          "type": "string"
+         },
+         "sentAt": {
+          "format": "date-time",
+          "type": "string"
+         }
+        },
+        "required": [
+         "id",
+         "author",
+         "body",
+         "sentAt"
+        ],
+        "type": "object"
+       },
+       "type": "array"
+      },
+      "nextCursor": {
+       "minLength": 1,
+       "type": "string"
+      }
+     },
+     "required": [
+      "items"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "GET /units": {
+   "operationId": "getUnits",
+   "success": {
+    "200": {
+     "additionalProperties": false,
+     "properties": {
+      "items": {
+       "items": {
+        "additionalProperties": false,
+        "properties": {
+         "area": {
+          "type": "number"
+         },
+         "askingRent": {
+          "minimum": 0,
+          "type": "integer"
+         },
+         "availability": {
+          "minLength": 1,
+          "type": "string"
+         },
+         "code": {
+          "minLength": 1,
+          "type": "string"
+         },
+         "id": {
+          "format": "uuid",
+          "type": "string"
+         },
+         "period": {
+          "minLength": 1,
+          "type": "string"
+         },
+         "station": {
+          "format": "uuid",
+          "type": "string"
+         }
+        },
+        "required": [
+         "id",
+         "station",
+         "code",
+         "availability"
+        ],
+        "type": "object"
+       },
+       "type": "array"
+      },
+      "nextCursor": {
+       "minLength": 1,
+       "type": "string"
+      }
+     },
+     "required": [
+      "items"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "GET /units/{id}": {
+   "operationId": "getUnitsId",
+   "success": {
+    "200": {
+     "additionalProperties": false,
+     "properties": {
+      "unit": {
+       "additionalProperties": false,
+       "properties": {
+        "area": {
+         "type": "number"
+        },
+        "askingRent": {
+         "minimum": 0,
+         "type": "integer"
+        },
+        "availability": {
+         "minLength": 1,
+         "type": "string"
+        },
+        "code": {
+         "minLength": 1,
+         "type": "string"
+        },
+        "id": {
+         "format": "uuid",
+         "type": "string"
+        },
+        "period": {
+         "minLength": 1,
+         "type": "string"
+        },
+        "station": {
+         "format": "uuid",
+         "type": "string"
+        }
+       },
+       "required": [
+        "id",
+        "station",
+        "code",
+        "availability"
+       ],
+       "type": "object"
+      },
+      "verified": {
+       "type": "boolean"
+      }
+     },
+     "required": [
+      "unit",
+      "verified"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "GET /versions/{id}": {
+   "operationId": "getVersionsId",
+   "success": {
+    "200": {
+     "additionalProperties": false,
+     "properties": {
+      "etag": {
+       "minLength": 1,
+       "type": "string"
+      },
+      "object": {
+       "format": "uuid",
+       "type": "string"
+      }
+     },
+     "required": [
+      "object",
+      "etag"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "PATCH /me/profile": {
+   "operationId": "patchMeProfile",
+   "success": {
+    "200": {
+     "additionalProperties": false,
+     "properties": {
+      "profile": {
+       "format": "uuid",
+       "type": "string"
+      },
+      "version": {
+       "minimum": 0,
+       "type": "integer"
+      }
+     },
+     "required": [
+      "profile",
+      "version"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "PATCH /units/{id}": {
+   "operationId": "patchUnitsId",
+   "success": {
+    "200": {
+     "additionalProperties": false,
+     "properties": {
+      "unit": {
+       "format": "uuid",
+       "type": "string"
+      },
+      "version": {
+       "minimum": 0,
+       "type": "integer"
+      }
+     },
+     "required": [
+      "unit",
+      "version"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "POST /accounts/{id}/status": {
+   "operationId": "postAccountsIdStatus",
+   "success": {
+    "200": {
+     "additionalProperties": false,
+     "properties": {
+      "state": {
+       "minLength": 1,
+       "type": "string"
+      }
+     },
+     "required": [
+      "state"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "POST /assessments": {
+   "operationId": "postAssessments",
+   "success": {
+    "201": {
+     "additionalProperties": false,
+     "properties": {
+      "assessment": {
+       "format": "uuid",
+       "type": "string"
+      },
+      "state": {
+       "minLength": 1,
+       "type": "string"
+      }
+     },
+     "required": [
+      "assessment",
+      "state"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "POST /auth/activate": {
+   "operationId": "postAuthActivate",
+   "success": {
+    "200": {
+     "additionalProperties": false,
+     "properties": {
+      "state": {
+       "minLength": 1,
+       "type": "string"
+      }
+     },
+     "required": [
+      "state"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "POST /auth/login": {
+   "operationId": "postAuthLogin",
+   "success": {
+    "200": {
+     "additionalProperties": false,
+     "properties": {
+      "account": {
+       "format": "uuid",
+       "type": "string"
+      },
+      "csrfToken": {
+       "minLength": 1,
+       "type": "string"
+      },
+      "role": {
+       "enum": [
+        "manager",
+        "officer",
+        "dealer",
+        "tenant",
+        "admin"
+       ],
+       "type": "string"
+      }
+     },
+     "required": [
+      "account",
+      "role",
+      "csrfToken"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "POST /auth/logout": {
+   "operationId": "postAuthLogout",
+   "success": {
+    "200": {
+     "additionalProperties": false,
+     "properties": {
+      "state": {
+       "minLength": 1,
+       "type": "string"
+      }
+     },
+     "required": [
+      "state"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "POST /auth/recovery": {
+   "operationId": "postAuthRecovery",
+   "success": {
+    "202": {
+     "additionalProperties": false,
+     "properties": {
+      "accepted": {
+       "type": "boolean"
+      }
+     },
+     "required": [
+      "accepted"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "POST /auth/reset": {
+   "operationId": "postAuthReset",
+   "success": {
+    "200": {
+     "additionalProperties": false,
+     "properties": {
+      "state": {
+       "minLength": 1,
+       "type": "string"
+      }
+     },
+     "required": [
+      "state"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "POST /brands/{id}/formats": {
+   "operationId": "postBrandsIdFormats",
+   "success": {
+    "201": {
+     "additionalProperties": false,
+     "properties": {
+      "format": {
+       "format": "uuid",
+       "type": "string"
+      }
+     },
+     "required": [
+      "format"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "POST /brands/{id}/outlets": {
+   "operationId": "postBrandsIdOutlets",
+   "success": {
+    "202": {
+     "additionalProperties": false,
+     "properties": {
+      "job": {
+       "format": "uuid",
+       "type": "string"
+      }
+     },
+     "required": [
+      "job"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "POST /brands/{id}/reviews": {
+   "operationId": "postBrandsIdReviews",
+   "success": {
+    "201": {
+     "additionalProperties": false,
+     "properties": {
+      "review": {
+       "format": "uuid",
+       "type": "string"
+      },
+      "state": {
+       "minLength": 1,
+       "type": "string"
+      }
+     },
+     "required": [
+      "review",
+      "state"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "POST /briefs/{id}/confirm": {
+   "operationId": "postBriefsIdConfirm",
+   "success": {
+    "200": {
+     "additionalProperties": false,
+     "properties": {
+      "confirmedAt": {
+       "format": "date-time",
+       "type": "string"
+      },
+      "state": {
+       "minLength": 1,
+       "type": "string"
+      }
+     },
+     "required": [
+      "state",
+      "confirmedAt"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "POST /claims": {
+   "operationId": "postClaims",
+   "success": {
+    "201": {
+     "additionalProperties": false,
+     "properties": {
+      "claim": {
+       "format": "uuid",
+       "type": "string"
+      },
+      "state": {
+       "minLength": 1,
+       "type": "string"
+      }
+     },
+     "required": [
+      "claim",
+      "state"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "POST /claims/{id}/review": {
+   "operationId": "postClaimsIdReview",
+   "success": {
+    "200": {
+     "additionalProperties": false,
+     "properties": {
+      "state": {
+       "minLength": 1,
+       "type": "string"
+      }
+     },
+     "required": [
+      "state"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "POST /consents/{id}/revoke": {
+   "operationId": "postConsentsIdRevoke",
+   "success": {
+    "200": {
+     "additionalProperties": false,
+     "properties": {
+      "state": {
+       "minLength": 1,
+       "type": "string"
+      }
+     },
+     "required": [
+      "state"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "POST /contracts": {
+   "operationId": "postContracts",
+   "success": {
+    "201": {
+     "additionalProperties": false,
+     "properties": {
+      "contract": {
+       "format": "uuid",
+       "type": "string"
+      },
+      "state": {
+       "minLength": 1,
+       "type": "string"
+      }
+     },
+     "required": [
+      "contract",
+      "state"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "POST /contracts/{id}/activate": {
+   "operationId": "postContractsIdActivate",
+   "success": {
+    "200": {
+     "additionalProperties": false,
+     "properties": {
+      "state": {
+       "minLength": 1,
+       "type": "string"
+      }
+     },
+     "required": [
+      "state"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "POST /contracts/{id}/approvals": {
+   "operationId": "postContractsIdApprovals",
+   "success": {
+    "200": {
+     "additionalProperties": false,
+     "properties": {
+      "state": {
+       "minLength": 1,
+       "type": "string"
+      }
+     },
+     "required": [
+      "state"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "POST /contracts/{id}/documents": {
+   "operationId": "postContractsIdDocuments",
+   "success": {
+    "201": {
+     "additionalProperties": false,
+     "properties": {
+      "document": {
+       "format": "uuid",
+       "type": "string"
+      },
+      "version": {
+       "minimum": 0,
+       "type": "integer"
+      }
+     },
+     "required": [
+      "document",
+      "version"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "POST /contracts/{id}/economic-events": {
+   "operationId": "postContractsIdEconomicEvents",
+   "success": {
+    "201": {
+     "additionalProperties": false,
+     "properties": {
+      "event": {
+       "format": "uuid",
+       "type": "string"
+      },
+      "state": {
+       "minLength": 1,
+       "type": "string"
+      }
+     },
+     "required": [
+      "event",
+      "state"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "POST /contracts/{id}/end": {
+   "operationId": "postContractsIdEnd",
+   "success": {
+    "200": {
+     "additionalProperties": false,
+     "properties": {
+      "state": {
+       "minLength": 1,
+       "type": "string"
+      }
+     },
+     "required": [
+      "state"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "POST /contracts/{id}/openings": {
+   "operationId": "postContractsIdOpenings",
+   "success": {
+    "201": {
+     "additionalProperties": false,
+     "properties": {
+      "opening": {
+       "format": "uuid",
+       "type": "string"
+      }
+     },
+     "required": [
+      "opening"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "POST /contracts/{id}/renewals": {
+   "operationId": "postContractsIdRenewals",
+   "success": {
+    "201": {
+     "additionalProperties": false,
+     "properties": {
+      "opportunity": {
+       "format": "uuid",
+       "type": "string"
+      }
+     },
+     "required": [
+      "opportunity"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "POST /files": {
+   "operationId": "postFiles",
+   "success": {
+    "201": {
+     "additionalProperties": false,
+     "properties": {
+      "expires": {
+       "format": "date-time",
+       "type": "string"
+      },
+      "file": {
+       "format": "uuid",
+       "type": "string"
+      },
+      "uploadUrl": {
+       "minLength": 1,
+       "type": "string"
+      }
+     },
+     "required": [
+      "file",
+      "uploadUrl",
+      "expires"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "POST /files/{id}/complete": {
+   "operationId": "postFilesIdComplete",
+   "success": {
+    "200": {
+     "additionalProperties": false,
+     "properties": {
+      "state": {
+       "minLength": 1,
+       "type": "string"
+      }
+     },
+     "required": [
+      "state"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "POST /formats/{id}/briefs": {
+   "operationId": "postFormatsIdBriefs",
+   "success": {
+    "201": {
+     "additionalProperties": false,
+     "properties": {
+      "brief": {
+       "format": "uuid",
+       "type": "string"
+      },
+      "version": {
+       "minimum": 0,
+       "type": "integer"
+      }
+     },
+     "required": [
+      "brief",
+      "version"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "POST /imports": {
+   "operationId": "postImports",
+   "success": {
+    "202": {
+     "additionalProperties": false,
+     "properties": {
+      "job": {
+       "format": "uuid",
+       "type": "string"
+      }
+     },
+     "required": [
+      "job"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "POST /invitations": {
+   "operationId": "postInvitations",
+   "success": {
+    "201": {
+     "additionalProperties": false,
+     "properties": {
+      "expires": {
+       "format": "date-time",
+       "type": "string"
+      },
+      "invitation": {
+       "format": "uuid",
+       "type": "string"
+      }
+     },
+     "required": [
+      "invitation",
+      "expires"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "POST /issues/{id}/resolve": {
+   "operationId": "postIssuesIdResolve",
+   "success": {
+    "200": {
+     "additionalProperties": false,
+     "properties": {
+      "state": {
+       "minLength": 1,
+       "type": "string"
+      }
+     },
+     "required": [
+      "state"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "POST /mandates": {
+   "operationId": "postMandates",
+   "success": {
+    "201": {
+     "additionalProperties": false,
+     "properties": {
+      "mandate": {
+       "format": "uuid",
+       "type": "string"
+      }
+     },
+     "required": [
+      "mandate"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "POST /matches/{id}/feedback": {
+   "operationId": "postMatchesIdFeedback",
+   "success": {
+    "201": {
+     "additionalProperties": false,
+     "properties": {
+      "feedback": {
+       "format": "uuid",
+       "type": "string"
+      }
+     },
+     "required": [
+      "feedback"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "POST /matching/runs": {
+   "operationId": "postMatchingRuns",
+   "success": {
+    "202": {
+     "additionalProperties": false,
+     "properties": {
+      "job": {
+       "format": "uuid",
+       "type": "string"
+      },
+      "run": {
+       "format": "uuid",
+       "type": "string"
+      }
+     },
+     "required": [
+      "run",
+      "job"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "POST /offer-versions/{id}/approvals": {
+   "operationId": "postOfferVersionsIdApprovals",
+   "success": {
+    "200": {
+     "additionalProperties": false,
+     "properties": {
+      "state": {
+       "minLength": 1,
+       "type": "string"
+      }
+     },
+     "required": [
+      "state"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "POST /offer-versions/{id}/award": {
+   "operationId": "postOfferVersionsIdAward",
+   "success": {
+    "201": {
+     "additionalProperties": false,
+     "properties": {
+      "award": {
+       "format": "uuid",
+       "type": "string"
+      },
+      "state": {
+       "minLength": 1,
+       "type": "string"
+      }
+     },
+     "required": [
+      "award",
+      "state"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "POST /offer-versions/{id}/withdraw": {
+   "operationId": "postOfferVersionsIdWithdraw",
+   "success": {
+    "200": {
+     "additionalProperties": false,
+     "properties": {
+      "state": {
+       "minLength": 1,
+       "type": "string"
+      }
+     },
+     "required": [
+      "state"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "POST /offers": {
+   "operationId": "postOffers",
+   "success": {
+    "201": {
+     "additionalProperties": false,
+     "properties": {
+      "offer": {
+       "format": "uuid",
+       "type": "string"
+      },
+      "offerVersion": {
+       "format": "uuid",
+       "type": "string"
+      }
+     },
+     "required": [
+      "offer",
+      "offerVersion"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "POST /offers/{id}/revisions": {
+   "operationId": "postOffersIdRevisions",
+   "success": {
+    "201": {
+     "additionalProperties": false,
+     "properties": {
+      "offerVersion": {
+       "format": "uuid",
+       "type": "string"
+      }
+     },
+     "required": [
+      "offerVersion"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "POST /openings/{id}/attribution": {
+   "operationId": "postOpeningsIdAttribution",
+   "success": {
+    "200": {
+     "additionalProperties": false,
+     "properties": {
+      "state": {
+       "minLength": 1,
+       "type": "string"
+      }
+     },
+     "required": [
+      "state"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "POST /opportunities": {
+   "operationId": "postOpportunities",
+   "success": {
+    "201": {
+     "additionalProperties": false,
+     "properties": {
+      "opportunity": {
+       "format": "uuid",
+       "type": "string"
+      },
+      "state": {
+       "minLength": 1,
+       "type": "string"
+      }
+     },
+     "required": [
+      "opportunity",
+      "state"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "POST /opportunities/{id}/transitions": {
+   "operationId": "postOpportunitiesIdTransitions",
+   "success": {
+    "200": {
+     "additionalProperties": false,
+     "properties": {
+      "state": {
+       "minLength": 1,
+       "type": "string"
+      },
+      "version": {
+       "minimum": 0,
+       "type": "integer"
+      }
+     },
+     "required": [
+      "state",
+      "version"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "POST /organizations": {
+   "operationId": "postOrganizations",
+   "success": {
+    "201": {
+     "additionalProperties": false,
+     "properties": {
+      "organization": {
+       "format": "uuid",
+       "type": "string"
+      },
+      "state": {
+       "minLength": 1,
+       "type": "string"
+      }
+     },
+     "required": [
+      "organization",
+      "state"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "POST /organizations/{id}/pic-transfers": {
+   "operationId": "postOrganizationsIdPicTransfers",
+   "success": {
+    "201": {
+     "additionalProperties": false,
+     "properties": {
+      "state": {
+       "minLength": 1,
+       "type": "string"
+      },
+      "transfer": {
+       "format": "uuid",
+       "type": "string"
+      }
+     },
+     "required": [
+      "transfer",
+      "state"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "POST /outlets/{id}/observations": {
+   "operationId": "postOutletsIdObservations",
+   "success": {
+    "201": {
+     "additionalProperties": false,
+     "properties": {
+      "observation": {
+       "format": "uuid",
+       "type": "string"
+      }
+     },
+     "required": [
+      "observation"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "POST /partners": {
+   "operationId": "postPartners",
+   "success": {
+    "201": {
+     "additionalProperties": false,
+     "properties": {
+      "organization": {
+       "format": "uuid",
+       "type": "string"
+      },
+      "state": {
+       "minLength": 1,
+       "type": "string"
+      }
+     },
+     "required": [
+      "organization",
+      "state"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "POST /partners/{id}/brands": {
+   "operationId": "postPartnersIdBrands",
+   "success": {
+    "201": {
+     "additionalProperties": false,
+     "properties": {
+      "brand": {
+       "format": "uuid",
+       "type": "string"
+      }
+     },
+     "required": [
+      "brand"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "POST /pic-transfers/{id}/approve": {
+   "operationId": "postPicTransfersIdApprove",
+   "success": {
+    "200": {
+     "additionalProperties": false,
+     "properties": {
+      "state": {
+       "minLength": 1,
+       "type": "string"
+      }
+     },
+     "required": [
+      "state"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "POST /plans": {
+   "operationId": "postPlans",
+   "success": {
+    "201": {
+     "additionalProperties": false,
+     "properties": {
+      "plan": {
+       "format": "uuid",
+       "type": "string"
+      }
+     },
+     "required": [
+      "plan"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "POST /plans/{id}/items": {
+   "operationId": "postPlansIdItems",
+   "success": {
+    "201": {
+     "additionalProperties": false,
+     "properties": {
+      "conflicts": {
+       "items": {
+        "minLength": 1,
+        "type": "string"
+       },
+       "type": "array"
+      },
+      "plan": {
+       "format": "uuid",
+       "type": "string"
+      }
+     },
+     "required": [
+      "plan",
+      "conflicts"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "POST /proposals": {
+   "operationId": "postProposals",
+   "success": {
+    "201": {
+     "additionalProperties": false,
+     "properties": {
+      "proposal": {
+       "format": "uuid",
+       "type": "string"
+      },
+      "version": {
+       "minimum": 0,
+       "type": "integer"
+      }
+     },
+     "required": [
+      "proposal",
+      "version"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "POST /proposals/{id}/responses": {
+   "operationId": "postProposalsIdResponses",
+   "success": {
+    "200": {
+     "additionalProperties": false,
+     "properties": {
+      "state": {
+       "minLength": 1,
+       "type": "string"
+      }
+     },
+     "required": [
+      "state"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "POST /proposals/{id}/send": {
+   "operationId": "postProposalsIdSend",
+   "success": {
+    "200": {
+     "additionalProperties": false,
+     "properties": {
+      "sentAt": {
+       "format": "date-time",
+       "type": "string"
+      },
+      "state": {
+       "minLength": 1,
+       "type": "string"
+      }
+     },
+     "required": [
+      "state",
+      "sentAt"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "POST /registrations": {
+   "operationId": "postRegistrations",
+   "success": {
+    "201": {
+     "additionalProperties": false,
+     "properties": {
+      "account": {
+       "format": "uuid",
+       "type": "string"
+      },
+      "state": {
+       "minLength": 1,
+       "type": "string"
+      }
+     },
+     "required": [
+      "account",
+      "state"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "POST /reservations": {
+   "operationId": "postReservations",
+   "success": {
+    "201": {
+     "additionalProperties": false,
+     "properties": {
+      "expires": {
+       "format": "date-time",
+       "type": "string"
+      },
+      "reservation": {
+       "format": "uuid",
+       "type": "string"
+      }
+     },
+     "required": [
+      "reservation",
+      "expires"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "POST /reservations/{id}/release": {
+   "operationId": "postReservationsIdRelease",
+   "success": {
+    "200": {
+     "additionalProperties": false,
+     "properties": {
+      "state": {
+       "minLength": 1,
+       "type": "string"
+      }
+     },
+     "required": [
+      "state"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "POST /rounds": {
+   "operationId": "postRounds",
+   "success": {
+    "201": {
+     "additionalProperties": false,
+     "properties": {
+      "round": {
+       "format": "uuid",
+       "type": "string"
+      },
+      "state": {
+       "minLength": 1,
+       "type": "string"
+      }
+     },
+     "required": [
+      "round",
+      "state"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "POST /rounds/{id}/close": {
+   "operationId": "postRoundsIdClose",
+   "success": {
+    "200": {
+     "additionalProperties": false,
+     "properties": {
+      "state": {
+       "minLength": 1,
+       "type": "string"
+      }
+     },
+     "required": [
+      "state"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "POST /rounds/{id}/invitations": {
+   "operationId": "postRoundsIdInvitations",
+   "success": {
+    "201": {
+     "additionalProperties": false,
+     "properties": {
+      "invitation": {
+       "format": "uuid",
+       "type": "string"
+      }
+     },
+     "required": [
+      "invitation"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "POST /rounds/{id}/open": {
+   "operationId": "postRoundsIdOpen",
+   "success": {
+    "200": {
+     "additionalProperties": false,
+     "properties": {
+      "state": {
+       "minLength": 1,
+       "type": "string"
+      }
+     },
+     "required": [
+      "state"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "POST /rubrics": {
+   "operationId": "postRubrics",
+   "success": {
+    "201": {
+     "additionalProperties": false,
+     "properties": {
+      "crX": {
+       "type": "number"
+      },
+      "crY": {
+       "type": "number"
+      },
+      "rubric": {
+       "format": "uuid",
+       "type": "string"
+      }
+     },
+     "required": [
+      "rubric",
+      "crX",
+      "crY"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "POST /simulations": {
+   "operationId": "postSimulations",
+   "success": {
+    "201": {
+     "additionalProperties": false,
+     "properties": {
+      "metrics": {
+       "items": {
+        "additionalProperties": false,
+        "properties": {
+         "id": {
+          "format": "uuid",
+          "type": "string"
+         },
+         "name": {
+          "minLength": 1,
+          "type": "string"
+         },
+         "reason": {
+          "minLength": 1,
+          "type": "string"
+         },
+         "value": {
+          "type": "number"
+         }
+        },
+        "required": [
+         "id",
+         "name"
+        ],
+        "type": "object"
+       },
+       "type": "array"
+      },
+      "simulation": {
+       "format": "uuid",
+       "type": "string"
+      }
+     },
+     "required": [
+      "simulation",
+      "metrics"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "POST /simulations/{id}/consents": {
+   "operationId": "postSimulationsIdConsents",
+   "success": {
+    "200": {
+     "additionalProperties": false,
+     "properties": {
+      "grants": {
+       "items": {
+        "format": "uuid",
+        "type": "string"
+       },
+       "type": "array"
+      }
+     },
+     "required": [
+      "grants"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "POST /stations": {
+   "operationId": "postStations",
+   "success": {
+    "201": {
+     "additionalProperties": false,
+     "properties": {
+      "state": {
+       "minLength": 1,
+       "type": "string"
+      },
+      "station": {
+       "format": "uuid",
+       "type": "string"
+      }
+     },
+     "required": [
+      "station",
+      "state"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "POST /stations/{id}/units": {
+   "operationId": "postStationsIdUnits",
+   "success": {
+    "201": {
+     "additionalProperties": false,
+     "properties": {
+      "state": {
+       "minLength": 1,
+       "type": "string"
+      },
+      "unit": {
+       "format": "uuid",
+       "type": "string"
+      }
+     },
+     "required": [
+      "unit",
+      "state"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "POST /threads": {
+   "operationId": "postThreads",
+   "success": {
+    "201": {
+     "additionalProperties": false,
+     "properties": {
+      "thread": {
+       "format": "uuid",
+       "type": "string"
+      }
+     },
+     "required": [
+      "thread"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "POST /threads/{id}/messages": {
+   "operationId": "postThreadsIdMessages",
+   "success": {
+    "201": {
+     "additionalProperties": false,
+     "properties": {
+      "message": {
+       "format": "uuid",
+       "type": "string"
+      },
+      "sentAt": {
+       "format": "date-time",
+       "type": "string"
+      }
+     },
+     "required": [
+      "message",
+      "sentAt"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "POST /units/{id}/availability": {
+   "operationId": "postUnitsIdAvailability",
+   "success": {
+    "200": {
+     "additionalProperties": false,
+     "properties": {
+      "state": {
+       "minLength": 1,
+       "type": "string"
+      }
+     },
+     "required": [
+      "state"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "POST /units/{id}/tariffs": {
+   "operationId": "postUnitsIdTariffs",
+   "success": {
+    "201": {
+     "additionalProperties": false,
+     "properties": {
+      "tariff": {
+       "format": "uuid",
+       "type": "string"
+      }
+     },
+     "required": [
+      "tariff"
+     ],
+     "type": "object"
+    }
+   }
+  },
+  "POST /weight-sets": {
+   "operationId": "postWeightSets",
+   "success": {
+    "201": {
+     "additionalProperties": false,
+     "properties": {
+      "version": {
+       "minimum": 0,
+       "type": "integer"
+      },
+      "weightSet": {
+       "format": "uuid",
+       "type": "string"
+      }
+     },
+     "required": [
+      "weightSet",
+      "version"
+     ],
+     "type": "object"
+    }
+   }
+  }
+ },
+ "version": "0.9.0"
+}

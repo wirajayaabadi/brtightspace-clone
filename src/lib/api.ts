@@ -13,7 +13,7 @@ import { KUKI } from "./kuki";
  * Shared frame of every `/api/v1` Route Handler, so each operation only maps the request to a
  * use case. It provides, in this order: request id, language, session, CSRF check, JSON body,
  * If-Match, Idempotency-Key replay, and the error body of the contract
- * (`{ code, message, requestId, fields? }`). Authorisation itself stays in the use case.
+ * (`{ code, message, requestId, fields? }`, `fields` being the names of the refused fields). Authorisation itself stays in the use case.
  */
 
 export type ApiContext<P> = {
@@ -47,8 +47,9 @@ const json = (body: unknown, status: number, requestId: string): Response =>
   new Response(status === 204 ? null : JSON.stringify(body), { status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "X-Request-Id": requestId } });
 
 function errorResponse(code: ErrorCode | "internal", status: number, t: Translate, requestId: string, fields?: Record<string, string>): Response {
-  const translated = fields && Object.keys(fields).length ? Object.fromEntries(Object.entries(fields).map(([name, key]) => [name, t.dynamic(key, undefined, t("validation.invalid"))])) : undefined;
-  return json({ code, message: code === "internal" ? t("error.unexpected") : t.dynamic(`error.${code}`, undefined, t("error.unexpected")), requestId, ...(translated ? { fields: translated } : {}) }, status, requestId);
+  // The contract's Error schema carries the names of the refused fields, nothing else.
+  const names = fields ? Object.keys(fields) : [];
+  return json({ code, message: code === "internal" ? t("error.unexpected") : t.dynamic(`error.${code}`, undefined, t("error.unexpected")), requestId, ...(names.length ? { fields: names } : {}) }, status, requestId);
 }
 
 const IDEMPOTENCY_KEY = /^[A-Za-z0-9_.:-]{8,128}$/;
