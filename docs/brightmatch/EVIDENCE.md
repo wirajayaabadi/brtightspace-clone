@@ -126,3 +126,60 @@ Hasil per acceptance criteria:
 - Hasil retest, regresi terkait dan bukti rollback: suite browser dijalankan ulang setelah tiap perbaikan sampai seluruhnya lulus. Dua eksekusi terakhir lulus berturut-turut (158 dari 158). Rollback database lewat `npm run db:reset`, rollback kode lewat revisi git `c5dd7a3`. Rollback tidak dieksekusi sebagai uji tersendiri.
 - Yang tidak dijalankan: `npm audit` dan `npm outdated` (menghubungi registry luar), UAT U02 dan U10, pengukuran NFR formal, lebar layar 360 dan 1366 px (uji memakai 375 dan 1440), halaman `/dev/mailbox` pada mode dev lewat browser, CT-009 dan CT-012 (operasi belum ada).
 - Reviewer dan tanggal penerimaan: belum ditinjau.
+
+### RUN-20261222-04 • Verifikasi akhir M2 dan Release 0
+
+- Run ID, waktu dan zona waktu: RUN-20261222-04, 22 Desember 2026, WIB (UTC+7). Eksekusi terakhir setelah perbaikan terakhir.
+- Environment, revisi aplikasi dan versi kontrak: salinan lokal macOS, Node 24.4.1, Next.js 16.5.3, PostgreSQL 17.5 pada cluster proyek (127.0.0.1:55432). Revisi git lokal @REV@. Dokumentasi v0.9, OpenAPI 0.9.0.
+- ID FR, BR, story, AC, TC atau CT, UAT atau NFR: 21 baris RTM M2 (AC-003, 012 sampai 020, 023 sampai 033). CT-020 sampai CT-022, CT-024, CT-025, CT-028, CT-032 sampai CT-037. Mendukung NFR-01, NFR-03, NFR-04 dan NFR-05 tanpa pengukuran formal.
+- Aktor, scope dan versi fixture: developer. Fixture `synthetic-fixture-v1` diperluas pada M2: 7 akun sintetis, 5 organisasi, SPBU simulasi S1 sampai S3 dengan 9 unit, 3 brand, 4 format, 2 brief, kontrak fixture pada unit K dan U. Sumber utama: potret `data/*.json` versi 2026-11-14. Sumber acuan: ekspor eksperimen 2026-12-21, hanya kolom pengenal. Password akun sintetis dibaca skrip uji dari berkas lokal dan tidak ditampilkan. Kolom tenant dan kontrak pada ekspor tidak dibaca.
+- Precondition, tindakan, hasil yang diharapkan: cluster database berjalan, migrasi 0001 sampai 0008 terpasang. Uji integrasi, API dan browser berjalan pada `brightspace_test` yang dikosongkan, diisi fixture dan diimpor potret tiap eksekusi. Uji API dan browser memakai build produksi di port 3223. Impor acuan dan impor ulang dijalankan pada `brightspace_dev`.
+
+| Pemeriksaan | Hasil aktual | Status |
+|---|---|---|
+| `npx tsc --noEmit` | exit code 0 | Lulus |
+| `npm test` (unit) | 38 test, 38 lulus, 0 gagal | Lulus |
+| `npm run test:integration` | 53 test, 53 lulus (10 autentikasi, 9 organisasi, 11 migrasi, 15 inventori, 8 mitra) | Lulus |
+| Build produksi (`next build` di dalam `npm run uji-peramban`) | berhasil, server uji menyala dari hasil build | Lulus |
+| `npm run test:api` (kontrak) | 14 test, 14 lulus, 28 operasi tercakup, schema divalidasi terhadap OpenAPI | Lulus |
+| Uji browser M1 dan regresi marketplace (`tests/peramban/uji.mjs`) | 158 lolos, 0 gagal, tanpa error console | Lulus |
+| Uji browser M2 (`tests/peramban/uji-m2.mjs`) | 103 lolos, 0 gagal, tanpa error console | Lulus |
+| `npm run db:reset` pada `brightspace_dev` | 8 migrasi, seed fixture, potret 2026-11-14: 6.630 SPBU, 33.995 unit, 1.052 isu terbuka (termasuk fixture) | Lulus |
+| `npm run db:import -- reference` pada `brightspace_dev` | 6.533 SPBU dan 33.979 unit `matched`. Hanya di potret: 94 SPBU dan 7 unit. Kanonik tidak berubah. 101 isu `source_only` | Lulus |
+| Impor ulang potret dan acuan | "sudah pernah diimpor, tidak ada yang berubah" untuk keduanya | Lulus |
+| Baris sumber tanpa hasil | 0 dari 84.415 (43.903 potret, 40.512 acuan) | Lulus |
+| Agregat sumber dan kanonik (potret) | SPBU 6.627, unit 33.986, bertarif 22.323, kosong 5.916, ditempati 28.070, jumlah luas 10.209.817 m², jumlah tarif Rp573.550.279.845: ketujuhnya sama | Lulus |
+| Kode berulang | Ekspor: 746 kode, 2.423 baris. Potret: 750 kunci mentah, 746 setelah 4 baris kembar dilebur. 746 isu `duplicate_code` | Sesuai baseline |
+
+Hasil per acceptance criteria:
+
+| AC | Fitur | Bukti | Status |
+|---|---|---|---|
+| AC-003 | CORE-03 | Integrasi "a dealer that loses its mandate is stopped at the next step". E2E dealer tanpa mandat dan dealer lain mendapat keterangan tanpa detail | Lulus |
+| AC-012 | MKT-01 | E2E beranda tanpa login: dua tab cari, tiga jalur cari, daftar terbuka tanpa profil | Lulus |
+| AC-013 | MKT-02 | E2E chip saringan: dua saringan aktif, melepas satu mempertahankan yang lain, hasil kosong menawarkan pelepasan | Lulus |
+| AC-014 | MKT-03 | Integrasi "the public catalogue shows only what a visitor may see". CT-021 dan CT-022: daftar dan detail satu proyeksi, unit ditarik 404 pada keduanya | Lulus |
+| AC-015 | MKT-04 | Integrasi "shortlist and comparison: one yearly basis, on request is labelled". E2E perbandingan A tahunan dan B bulanan pada basis tahunan | Lulus |
+| AC-016 | MKT-05 | Integrasi unit U. E2E detail FX-U "indicative" | Lulus |
+| AC-017 | AST-01 | Integrasi "an area split into cells keeps parent, children and dates" dan alokasi atomik. Bagian BI belum bisa diuji | Lulus sebagian |
+| AC-018 | AST-02 | Integrasi "a size correction on a committed unit waits for review and keeps the old figure". E2E belum ada | Lulus pada integrasi |
+| AC-019 | AST-03 | Integrasi dan unit tarif. CT-025 rentang 66 dan 60 juta ditolak 422, mulai dari diterima dan tidak final | Lulus |
+| AC-020 | AST-04 | Integrasi "an ended contract on a space still occupied opens a check". E2E pemeriksaan oleh Officer: FX-K menjadi Perlu konfirmasi dengan satu tugas | Lulus |
+| AC-023 | PRT-01 | Integrasi impor ulang menampilkan kandidat. CT-032 nama sama 409. E2E nama sama tidak dibuat dua kali | Lulus |
+| AC-024 | PRT-02 | Integrasi "one company, several brands and formats; another company's are never shown". Bagian kontrak belum bisa diuji | Lulus sebagian |
+| AC-025 | PRT-03 | Integrasi dan CT-035: penolakan menyimpan alasan, brand tetap aktif | Lulus |
+| AC-026 | PRT-04 | Integrasi dan CT-036: brief Booth tidak berubah saat Kios diubah. Bobot kategori belum ada | Lulus sebagian |
+| AC-027 | PRT-05 | Integrasi draf Officer dan konfirmasi PIC. CT-037. E2E konfirmasi dan nilai privat tidak tampil bagi Officer. Matching belum ada | Lulus sebagian |
+| AC-028 | DGV-01 | Integrasi: nilai sumber yang berbeda dari koreksi manusia menjadi isu `value_conflict`, tarif lama ditutup | Lulus |
+| AC-029 | DGV-02 | Integrasi "a repeated space code never joins units". E2E antrean dan rincian isu kode ganda | Lulus |
+| AC-030 | DGV-03 | Integrasi "ownership inferred from a station number stays Unverified and opens no right". Bidding belum ada | Lulus sebagian |
+| AC-031 | DGV-04 | Integrasi tarif berubah ditandai pada shortlist. Analisis belum ada | Lulus sebagian |
+| AC-032 | DGV-05 | Integrasi "a status change keeps old and new value; a late-recorded correction stays traceable". E2E riwayat unit | Lulus |
+| AC-033 | DGV-06 | Integrasi "a merge moves relations and records them; undoing it restores exactly those". E2E belum ada | Lulus pada integrasi |
+
+- Hasil aktual dan bukti tersamarkan: keluaran uji tidak memuat password, token atau hash. Laporan tidak memuat nama tenant nyata, nilai kontrak atau input finansial. Potret layar hasil uji berada di `tests/peramban/potret/` (awalan `m2-`) dan tidak masuk git.
+- Status, defect, severity dan pemilik: tidak ada S0 atau S1 terbuka. Lima defect ditemukan dan diperbaiki selama M2 (daftar di milestones/M2.md bagian 8). Satu anomali belum terjelaskan: 83 detik pada permintaan katalog pertama di satu eksekusi uji kontrak, tidak terulang (TD-46). Utang baru TD-40 sampai TD-49. Pemilik developer.
+- Hasil retest, regresi terkait dan bukti rollback: suite dijalankan ulang setelah tiap perbaikan. Eksekusi sebelum yang terakhir: API 14 dari 14, browser M1 158 dari 158, browser M2 97 dari 98 (satu pemeriksaan keliru mengandaikan baris kriteria privat tidak tampil sama sekali, diperbaiki pada uji, bukan pada aplikasi: nilainya memang tidak tampil). Eksekusi penuh terakhir (`npm run uji-peramban`): API 14 dari 14, browser M1 158 dari 158, lalu suite M2 berhenti setelah 97 pemeriksaan lolos tanpa gagal karena helper login pada skrip uji tidak menemukan dialog login (logout sebelumnya belum selesai ketika langkah berikutnya dimulai). Helper `masuk` dan `keluar` di `tests/peramban/uji-m2.mjs` diubah agar menunggu menu akun dan dialog secara eksplisit dan berhenti dengan pesan jelas. Kode aplikasi tidak diubah. Suite M2 lalu dijalankan ulang sendiri (`HANYA=m2 LEWATI_BUILD=1`) pada build yang sama dengan database uji yang dibangun ulang: 103 dari 103, tanpa error console. Terakhir, ketiga suite dijalankan berurutan dalam satu eksekusi pada build yang sama (`LEWATI_BUILD=1`): API 14 dari 14, browser M1 158 dari 158, browser M2 103 dari 103, tanpa error console, exit code 0. Rollback batch diuji pada integrasi 03-migration. Rollback database lewat `npm run db:reset`, rollback kode lewat revisi git `d7be225`.
+- Yang tidak dijalankan: `npm audit` dan `npm outdated` (menghubungi registry luar), UAT U01 sampai U03, pengukuran NFR formal, lebar layar 360 dan 1366 px (uji memakai 375 dan 1440), uji browser untuk koreksi luas, keputusan klasifikasi strategis dan penggabungan mitra, CT-019, CT-023, CT-026, CT-029 dan CT-031 (tertahan layanan file).
+- Catatan lingkungan: ruang disk mesin pengembangan tersisa antara 0,35 dan 1,6 GB selama eksekusi (terisi 100%).
+- Reviewer dan tanggal penerimaan: belum ditinjau.

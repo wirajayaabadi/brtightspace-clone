@@ -9,7 +9,10 @@ export type ErrorCode =
   | "role_not_allowed" | "weak_password" | "wrong_password" | "last_admin" | "self_action"
   | "onboarding_incomplete" | "already_member" | "claim_open" | "claim_decided" | "self_review"
   | "station_conflict" | "mandate_exists" | "mandate_invalid" | "transfer_open" | "transfer_state"
-  | "successor_invalid" | "not_pic" | "csrf";
+  | "successor_invalid" | "not_pic" | "csrf"
+  | "batch_changed" | "batch_state" | "rollback_blocked" | "issue_closed" | "issue_not_corrected" | "unit_committed"
+  | "unit_on_hold" | "allocation_conflict" | "tariff_invalid" | "unit_retired" | "brief_state" | "brief_incomplete"
+  | "merge_invalid" | "merge_state" | "review_open" | "name_taken";
 
 const STATUS: Record<ErrorCode, number> = {
   invalid_input: 422, unauthenticated: 401, forbidden: 403, not_found: 404, conflict: 409, version_mismatch: 412,
@@ -19,6 +22,9 @@ const STATUS: Record<ErrorCode, number> = {
   onboarding_incomplete: 403, already_member: 409, claim_open: 409, claim_decided: 409, self_review: 403,
   station_conflict: 409, mandate_exists: 409, mandate_invalid: 403, transfer_open: 409, transfer_state: 409,
   successor_invalid: 422, not_pic: 403, csrf: 403,
+  batch_changed: 409, batch_state: 409, rollback_blocked: 409, issue_closed: 409, issue_not_corrected: 409, unit_committed: 409,
+  unit_on_hold: 409, allocation_conflict: 409, tariff_invalid: 422, unit_retired: 409, brief_state: 409, brief_incomplete: 422,
+  merge_invalid: 422, merge_state: 409, review_open: 409, name_taken: 409,
 };
 
 export class AppError extends Error {

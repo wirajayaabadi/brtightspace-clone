@@ -5,7 +5,7 @@ import { StatTile, VerificationBadge } from "@/components/workspace/parts";
 import { requireWorkspaceActor } from "@/lib/auth";
 import { tombol } from "@/lib/gaya";
 import { getT } from "@/lib/i18n";
-import { getMyOrganization, getOverview, isExternal } from "@/modules/platform/index";
+import { getMyOrganization, getOverview, isExternal, workspaceNavigation } from "@/modules/platform/index";
 
 /** Dashboard overview. The figures and the next steps follow the role; nothing here links to a feature that does not exist yet. */
 export default async function OverviewPage() {
@@ -14,6 +14,8 @@ export default async function OverviewPage() {
   const overview = await getOverview(actor);
   const organization = isExternal(actor.role) ? await getMyOrganization(actor) : null;
   const nfr = actor.role === "manager" || actor.role === "officer";
+  // The same list the menu uses, so the overview never links to a page the role cannot open.
+  const work = workspaceNavigation(actor).filter((i) => ["stations", "brands", "shortlist", "assets", "partners", "data", "reviews"].includes(i.key));
 
   return (
     <>
@@ -57,6 +59,15 @@ export default async function OverviewPage() {
             </div>
             <p className="mt-3 text-sm">{organization.completion.missingLevel2.length ? t("overview.profile_missing", { count: organization.completion.missingLevel2.length }) : t("overview.profile_complete")}</p>
             <Link href="/dashboard/organization" className={`${tombol.garis} mt-4`}>{t(actor.isPic ? "overview.complete_profile" : "overview.view_organization")}</Link>
+          </Card>
+        )}
+        {work.length > 0 && (
+          <Card title={t("overview.work_title")} description={t("overview.work_text")}>
+            <ul className="grid gap-2 sm:grid-cols-2" data-work-links>
+              {work.map((l) => (
+                <li key={l.href}><Link href={l.href} className="flex items-center gap-2 rounded-md border border-garis px-3 py-2.5 text-sm font-semibold text-malam hover:border-biru hover:text-biru"><Ikon nama={l.icon} />{t.dynamic(`workspace.nav.${l.key}`)}</Link></li>
+              ))}
+            </ul>
           </Card>
         )}
         <Card title={t("overview.marketplace_title")} description={t("overview.marketplace_text")}>

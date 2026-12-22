@@ -39,7 +39,13 @@ milestone masing-masing.
 
 ## Data awal
 
-`scripts/db/seed.mjs` menulis dua batch dan menandai asalnya:
+Sejak M2, `npm run db:reset` menjalankan tiga langkah: migrasi, seed fixture sintetis, lalu impor potret
+`data/*.json` lewat pipeline (`scripts/db/import.mjs`). Master SPBU dan unit tidak lagi ditulis oleh seed.
+Fixture M2: tiga SPBU simulasi dengan sembilan unit, tiga brand, empat format usaha dan dua brief, semuanya
+bertanda `is_synthetic`. Impor potret versi 2026-11-14 menghasilkan 6.627 SPBU dan 33.986 unit berstatus
+Unverified serta 1.051 isu untuk ditinjau. Lihat bagian "Impor sumber data" di bawah.
+
+Keterangan M1 (riwayat). `scripts/db/seed.mjs` menulis dua batch dan menandai asalnya:
 
 - `brightspace-snapshot-2026-11-14`: 6.627 master SPBU dari `data/spbu.json`. Sepuluh di antaranya bernomor ganda di
   data sumber dan ditandai `number_conflict`; klaim atas SPBU itu ditahan sampai datanya dibereskan.
@@ -48,6 +54,25 @@ milestone masing-masing.
   (database uji: `var/akun-sintetis-uji.txt`); berkas itu tidak ikut git.
 
 Tidak ada akun, sesi atau password dari replika lama yang diimpor.
+
+## Impor sumber data
+
+```bash
+npm run db:import -- snapshot [--dir data] [--test]
+npm run db:import -- reference --dir <folder berisi spbu.csv dan lahan.csv> [--source nama] [--version label]
+npm run db:import -- status
+npm run db:import -- rollback <id batch> --reason "<alasan>"
+npm run db:expiries [-- --as-of YYYY-MM-DD] [--test]
+```
+
+- Sumber utama (`snapshot`) membuat dan memperbarui data kanonik. Sumber acuan (`reference`) hanya dicocokkan:
+  yang dibaca hanya kolom pengenal, tidak ada data kanonik yang berubah, selisihnya menjadi isu `source_only`.
+- Pengenal dari sumber disimpan di `identity_crosswalk` dan `entity_link`. Baris mentah disimpan di `source_row`
+  beserta hasilnya. Laporan tiap batch ada di `source_batch.report` dan di `/dashboard/data/batches/{id}`.
+- Versi yang sama tidak diimpor dua kali. Label versi yang sama dengan isi berbeda ditolak.
+- Rollback menghapus yang dibuat batch itu dan mempertahankan baris mentahnya. Batch yang hasilnya sudah dipakai
+  objek lain ditolak.
+- Migrasi 0006 sampai 0008 sudah terpasang. Perubahan skema berikutnya memakai nomor 0009 ke atas.
 
 ## PostGIS
 

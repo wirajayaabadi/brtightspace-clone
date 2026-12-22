@@ -1,5 +1,5 @@
 import type { Lahan, Sekitar, Spbu } from "@/lib/data";
-import { bilangan } from "@/lib/format";
+import { BELUM, nilai } from "./Status";
 import { cx } from "@/lib/gaya";
 
 const IKON_FASILITAS: [RegExp, string][] = [
@@ -63,13 +63,13 @@ export function Spesifikasi({ l }: { l: Lahan }) {
   return (
     <div className="grid gap-x-6 text-sm md:grid-cols-2">
       <dl>
-        <BarisRincian label="Tinggi Bangunan">{bilangan(l.tinggi)} m</BarisRincian>
-        <BarisRincian label="Panjang Lahan">{bilangan(l.panjang)} m</BarisRincian>
-        <BarisRincian label="Lebar Lahan" garis={false}>{bilangan(l.lebar)} m</BarisRincian>
+        <BarisRincian label="Tinggi Bangunan">{nilai(l.tinggi, "m")}</BarisRincian>
+        <BarisRincian label="Panjang Lahan">{nilai(l.panjang, "m")}</BarisRincian>
+        <BarisRincian label="Lebar Lahan" garis={false}>{nilai(l.lebar, "m")}</BarisRincian>
       </dl>
       <dl className="max-md:mt-4">
-        <BarisRincian label="Posisi Lantai">{l.lantai}</BarisRincian>
-        <BarisRincian label="Posisi Lahan">{l.posisi}</BarisRincian>
+        <BarisRincian label="Posisi Lantai">{l.lantai || BELUM}</BarisRincian>
+        <BarisRincian label="Posisi Lahan">{l.posisi || BELUM}</BarisRincian>
       </dl>
     </div>
   );

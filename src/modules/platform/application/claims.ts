@@ -13,6 +13,7 @@ import { recordAudit } from "../../../shared/audit.ts";
 import { db, type Db, transaction, type Tx } from "../../../shared/db.ts";
 import { AppError, isUniqueViolation } from "../../../shared/errors.ts";
 import { note, parse, reason, uuid, z } from "../../../shared/validation.ts";
+import type { Action } from "../domain/policy.ts";
 import type { OrganizationKind } from "../domain/roles.ts";
 import { authorize, notify, notifyRole, type RequestContext, type SessionActor } from "./support.ts";
 
@@ -147,6 +148,8 @@ export async function reviewClaim(actor: SessionActor, claimId: unknown, input: 
         const [pic] = await tx.query("SELECT 1 FROM membership WHERE organization_id = $1 AND is_pic AND ends_at IS NULL", [c.organization_id]);
         // The first accepted member of an organisation without a PIC becomes its PIC. Later members join without PIC rights.
         await tx.query("INSERT INTO membership (organization_id, account_id, is_pic) VALUES ($1, $2, $3)", [c.organization_id, c.account_id, !pic]);
+        // A prospect kept by NFR becomes a registered partner the moment its first account is accepted.
+        await tx.query("UPDATE organization SET lifecycle = 'registered', updated_at = now(), row_version = row_version + 1 WHERE id = $1 AND lifecycle = 'prospect'", [c.organization_id]);
       } else {
         if (membership?.organization_id !== c.organization_id || !membership.is_pic) throw new AppError("conflict", { detail: "claimant_no_longer_pic" });
         const [station] = await tx.query<{ number_conflict: boolean }>("SELECT number_conflict FROM station WHERE id = $1 FOR UPDATE", [c.station_id]);
@@ -204,6 +207,16 @@ export async function hasActiveMandate(q: Db, membershipId: string | null, stati
  * mandate. It locks the mandate and membership rows, so a revocation or a PIC change that commits
  * first makes this action fail instead of slipping through.
  */
+/**
+ * Authorises an action on one station. The policy decides from the role and, for a dealer, from a
+ * mandate that is valid right now: owning the station or knowing its number is never enough.
+ * Call it with the pool (not a transaction) so that a denial stays in the audit trail.
+ */
+export async function authorizeStation(q: Db, actor: SessionActor, action: Action, stationId: string, ctx: RequestContext = {}): Promise<void> {
+  const mandateActive = actor.role === "dealer" ? await hasActiveMandate(q, actor.membershipId, stationId) : false;
+  await authorize(q, actor, action, { mandateActive }, ctx, { type: "station", id: stationId });
+}
+
 export async function assertMandate(tx: Tx, actor: SessionActor, stationId: string, action: MandateAction = "station.manage"): Promise<{ mandateId: string }> {
   const [row] = await tx.query<{ id: string }>(
     `SELECT md.id FROM mandate md JOIN membership mb ON mb.id = md.membership_id

@@ -1,5 +1,10 @@
 import "server-only";
+import { refresh } from "next/cache";
 import { unstable_rethrow } from "next/navigation";
+import { touchCatalog } from "@/modules/inventory/index";
+import type { RequestContext } from "@/modules/platform/index";
+import type { Translate } from "@/shared/i18n/translate";
+import { requestContext, requireWorkspaceActor, type SessionActor } from "./auth";
 import { isAppError } from "@/shared/errors";
 import { log } from "@/shared/logger";
 import type { FormState } from "./form-state";
@@ -29,3 +34,30 @@ export async function failure(error: unknown, values: Record<string, string> = {
 }
 
 export const success = (message: string | null = null, values: Record<string, string> = {}): FormState => ({ ok: true, message, fieldErrors: {}, values });
+
+/**
+ * Shape shared by most workspace actions: read the named fields, resolve the session again, run
+ * the use case, refresh the page, return a translated message. `names` are the fields put back
+ * into the form after a failure (never a password).
+ */
+export async function runAction(
+  form: FormData, names: readonly string[],
+  work: (actor: SessionActor, values: Record<string, string>, ctx: RequestContext, t: Translate) => Promise<string | null | void>,
+): Promise<FormState> {
+  const values = Object.fromEntries(names.map((n) => [n, field(form, n)]));
+  try {
+    const actor = await requireWorkspaceActor();
+    const message = await work(actor, values, await requestContext(), await getT());
+    touchCatalog();
+    refresh();
+    return success(message ?? null);
+  } catch (e) {
+    return failure(e, values);
+  }
+}
+
+/** Optimistic-lock version sent by a form, when it has one. */
+export const formVersion = (form: FormData): number | undefined => {
+  const v = Number(field(form, "version"));
+  return Number.isInteger(v) && v > 0 ? v : undefined;
+};

@@ -42,6 +42,9 @@ port = $PORT
 unix_socket_directories = '$RUN_DIR'
 unix_socket_permissions = 0700
 timezone = 'UTC'
+# Keep the write-ahead log small: this is a development cluster on a laptop disk.
+max_wal_size = '96MB'
+min_wal_size = '32MB'
 CONF
     start
     # Password dibuat acak, tidak pernah ditampilkan, hanya ditulis ke .env.local.

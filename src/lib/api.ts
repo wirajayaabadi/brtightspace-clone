@@ -1,6 +1,7 @@
 import "server-only";
 import crypto from "node:crypto";
 import { cookies } from "next/headers";
+import { touchCatalog } from "@/modules/inventory/index";
 import { csrfTokenFor, type RequestContext, resolveSession, safeEqual, type SessionActor } from "@/modules/platform/index";
 import { config } from "@/shared/config";
 import { db } from "@/shared/db";
@@ -112,6 +113,8 @@ export function endpoint<P = Record<string, never>>(options: Options, handler: (
       }
 
       const result = await handler({ request, url, params: await context.params, actor, sessionToken, ctx: { requestId, userAgent: request.headers.get("user-agent") }, body, version, t });
+      // A write may have changed what the public catalogue shows: the next read checks its version at once.
+      if (options.mutation) touchCatalog();
       const status = options.status ?? 200;
       response = json(result ?? null, status, requestId);
       if (pending) await db.query("UPDATE idempotency_key SET status = $3, response = $4 WHERE account_id = $1 AND key = $2", [pending.accountId, pending.key, status, JSON.stringify(result ?? null)]);

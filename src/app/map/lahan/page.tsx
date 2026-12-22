@@ -28,7 +28,8 @@ async function Isi({ searchParams }: Props) {
   const adaPusat = p.lat !== undefined && p.lng !== undefined;
   const pusat = adaPusat ? { lat: p.lat!, lng: p.lng! } : PUSAT_BAWAAN;
   const zoom = p.zoom ?? ZOOM_BAWAAN;
-  const awal = lahanDiPeta(p, { ...pusat, radius: p.radius ?? radiusZoom(zoom) });
-  const kota = data().kota.map(({ id, nama }) => ({ id, nama }));
+  const d = await data();
+  const awal = lahanDiPeta(d, p, { ...pusat, radius: p.radius ?? radiusZoom(zoom) });
+  const kota = d.kota.map(({ id, nama }) => ({ id, nama }));
   return <PetaJelajah awal={awal} kota={kota} nilaiAwal={p.nilai} pusat={pusat} zoom={zoom} adaPusat={adaPusat} />;
 }

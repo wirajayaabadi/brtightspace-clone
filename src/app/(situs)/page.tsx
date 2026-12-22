@@ -1,12 +1,18 @@
 import Link from "next/link";
-import { BrandBerjalan, RekomendasiLahan, RekomendasiSpbu, SpbuPerKota } from "@/components/Bagian";
+import { Suspense } from "react";
+import { BrandBerjalan, JalurCari, JalurPengguna, RekomendasiLahan, RekomendasiSpbu, RingkasanData, SpbuPerKota } from "@/components/Bagian";
 import Ikon from "@/components/Ikon";
 import { CariBeranda } from "@/components/Saring";
 import { data } from "@/lib/data";
 import { cx, tombolHero } from "@/lib/gaya";
 
+/** Daftar wilayah dibaca dari basis data saat permintaan; formulirnya sendiri sudah tampil lebih dulu. */
+async function Cari() {
+  const kota = (await data()).kota.map(({ id, nama }) => ({ id, nama }));
+  return <CariBeranda kota={kota} />;
+}
+
 export default function Beranda() {
-  const kota = data().kota.map(({ id, nama }) => ({ id, nama }));
   return (
     <>
       <div className="h-[90vh] bg-[url(/assets/spbu.webp)] bg-cover bg-center text-arang">
@@ -21,13 +27,16 @@ export default function Beranda() {
         </div>
       </div>
       <div className="wadah mt-12">
-        <CariBeranda kota={kota} />
+        <Suspense fallback={<CariBeranda kota={[]} />}><Cari /></Suspense>
+        <JalurCari />
+        <RingkasanData />
         <RekomendasiSpbu />
         <SpbuPerKota />
         <RekomendasiLahan />
-        <div className="mt-6 mb-12 text-center">
+        <div className="mt-6 text-center">
           <Link href="/explore" className="text-lg font-medium text-tautan hover:text-tautan-tua">Jelajah Lahan <Ikon nama="arrow-right" /></Link>
         </div>
+        <JalurPengguna />
       </div>
       <BrandBerjalan />
     </>

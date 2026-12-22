@@ -1,5 +1,5 @@
 import "server-only";
-import { data, jarakKm, lolosSaring, type SaringLahan } from "./data";
+import { type Basis, jarakKm, labelDariSaring, lolosSaring, type SaringLahan } from "./data";
 import { bacaDesimal, bacaHarga } from "./format";
 import { BATAS_SPBU, KUNCI_SARING, modeSaring, type HasilPeta, type NilaiSaring, type SpbuPeta } from "./peta-bersama";
 
@@ -20,7 +20,7 @@ export function bacaPermintaanPeta(baca: (kunci: string) => string): PermintaanP
     saring: {
       q: nilai.NoSPBU || undefined, kotaId: nilai.IdKota || undefined, minLuas: bacaDesimal(nilai.MinLuas), maxLuas: bacaDesimal(nilai.MaxLuas),
       minHarga: bacaHarga(nilai.MinHarga), maxHarga: bacaHarga(nilai.MaxHarga), periode: nilai.TypePeriod, posisi: nilai.IdPosisiLahan,
-      hanyaTersedia: nilai.IdTersewa === "2",
+      hanyaTersedia: nilai.IdTersewa === "2", label: labelDariSaring(nilai.IdTersewa),
     },
     lat: lat !== undefined && lng !== undefined ? lat : undefined,
     lng: lat !== undefined && lng !== undefined ? lng : undefined,
@@ -33,8 +33,7 @@ export function bacaPermintaanPeta(baca: (kunci: string) => string): PermintaanP
  * SPBU beserta lahannya untuk peta. Tanpa pencarian nama/kode atau wilayah, hanya SPBU dalam radius dari pusat;
  * dengan pencarian, semua yang cocok. Yang terdekat dari pusat lebih dulu, dibatasi BATAS_SPBU.
  */
-export function lahanDiPeta(p: PermintaanPeta, area: AreaPeta): HasilPeta {
-  const d = data();
+export function lahanDiPeta(d: Basis, p: PermintaanPeta, area: AreaPeta): HasilPeta {
   const saring = modeSaring(p.nilai);
   const calon: SpbuPeta[] = [];
   for (const s of d.spbu) {

@@ -1,7 +1,7 @@
 ﻿Langkah dan aktor,Langkah,Hasil yang diharapkan,Status,Bukti,Defect,Reviewer
-U01 • O dan M,Officer mengusulkan Brand Uji tanpa akun. Manager meninjau status strategis.,Brand bisa dinilai awal. Ranking personal masih tertahan.,Belum diuji,,,
-U02 • T1,"Klaim perusahaan, konfirmasi brief Booth dan Café. Pilih bahasa EN lalu ID.",Dua versi kebutuhan dapat dibedakan. Nominal dan kepemilikan konsisten.,Belum diuji,,,
-U03 • D,Konfirmasi S1 dan bukti tarif. Tinjau S2 dan S3.,S1 siap. S2 perlu konfirmasi tarif. S3 belum bisa ditawarkan.,Belum diuji,,,
+U01 • O dan M,Officer mengusulkan Brand Uji tanpa akun. Manager meninjau status strategis.,Brand bisa dinilai awal. Ranking personal masih tertahan.,Belum diuji bersama pengguna,"RUN-20261222-04: langkahnya tercakup uji otomatis (prospek tanpa akun, usulan dan keputusan strategis pada integrasi AC-023, AC-025 dan CT-032, CT-035). Ranking belum ada",,
+U02 • T1,"Klaim perusahaan, konfirmasi brief Booth dan Café. Pilih bahasa EN lalu ID.",Dua versi kebutuhan dapat dibedakan. Nominal dan kepemilikan konsisten.,Belum diuji bersama pengguna,"RUN-20261222-03 dan RUN-20261222-04: langkahnya tercakup uji otomatis (claim organisasi, brief per format AC-026, AC-027, dua bahasa). Sesi UAT belum dijalankan",,
+U03 • D,Konfirmasi S1 dan bukti tarif. Tinjau S2 dan S3.,S1 siap. S2 perlu konfirmasi tarif. S3 belum bisa ditawarkan.,Belum diuji bersama pengguna,"RUN-20261222-04: fixture S1, S2, S3 tersedia. Tercakup integrasi 04-inventory dan E2E kelola aset. Bukti tarif masih catatan teks (TD-42). Sesi UAT belum dijalankan",,
 U04 • O dan M,"Jalankan matching, bandingkan hasil, simpan plan dan uji perubahan bobot Y.",A gagal untuk Café. Perubahan kuadran dapat ditelusuri. Shortlist belum membuka opportunity.,Belum diuji,,,
 U05 • O,Promosikan A dan B sebagai dua item terpisah. Pratinjau lalu kirim proposal ke T1.,Satu proposal dan dua lokasi. Catatan internal dan input keuangan tidak ikut terkirim.,Belum diuji,,,
 U06 • T1,Simulasikan dua skenario. Bagikan status saja ke O. Tolak B dan lanjutkan A.,O hanya melihat status. M tidak melihat grant O. B ditutup terpisah.,Belum diuji,,,

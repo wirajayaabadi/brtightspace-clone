@@ -2,13 +2,13 @@ import type { Metadata } from "next";
 import Form from "next/form";
 import Link from "next/link";
 import { Suspense } from "react";
-import { HasilKosong, isianSaring, KartuSaring, KerangkaDaftar, labelSaring, pilihSaring, Rentang } from "@/components/Daftar";
+import { type ChipSaring, HasilKosong, isianSaring, KartuSaring, KerangkaDaftar, labelSaring, pilihSaring, Rentang, SaringAktif } from "@/components/Daftar";
 import { HeroParuh, JudulHero } from "@/components/Hero";
 import Ikon from "@/components/Ikon";
 import { KartuLahan } from "@/components/Kartu";
 import Paginasi from "@/components/Paginasi";
 import { LipatSaring, LokasiSaya, Urutkan } from "@/components/Saring";
-import { cariLahan, data } from "@/lib/data";
+import { cariLahan, data, labelDariSaring } from "@/lib/data";
 import { bacaDesimal as desimal, bacaHarga as harga, satu } from "@/lib/format";
 import { cx, tombol } from "@/lib/gaya";
 
@@ -37,11 +37,11 @@ async function Isi({ searchParams }: Props) {
     MinHarga: satu(sp.MinHarga), MaxHarga: satu(sp.MaxHarga), TypePeriod: satu(sp.TypePeriod), IdPosisiLahan: satu(sp.IdPosisiLahan),
     IdTersewa: satu(sp.IdTersewa), urutan: satu(sp.urutan), Lat: satu(sp.Lat), Long: satu(sp.Long),
   };
-  const d = data();
-  const hasil = cariLahan({
+  const d = await data();
+  const hasil = cariLahan(d, {
     q: q.NoSPBU || undefined, kotaId: q.IdKota || undefined, minLuas: desimal(q.MinLuas), maxLuas: desimal(q.MaxLuas),
     minHarga: harga(q.MinHarga), maxHarga: harga(q.MaxHarga), periode: q.TypePeriod, posisi: q.IdPosisiLahan,
-    hanyaTersedia: q.IdTersewa === "2", urutan: q.urutan || undefined, lat: desimal(q.Lat), lng: desimal(q.Long),
+    hanyaTersedia: q.IdTersewa === "2", label: labelDariSaring(q.IdTersewa), urutan: q.urutan || undefined, lat: desimal(q.Lat), lng: desimal(q.Long),
   });
   const jumlahHalaman = Math.max(1, Math.ceil(hasil.length / PER_HALAMAN));
   const halaman = Math.min(jumlahHalaman, Math.max(1, Number(satu(sp.Page)) || 1));
@@ -49,6 +49,17 @@ async function Isi({ searchParams }: Props) {
   const dasar = new URLSearchParams(Object.entries(q).filter(([, v]) => v !== ""));
   // Peta jelajah menerima saringan yang sama; urutan tidak berlaku di peta.
   const petaParam = new URLSearchParams([...dasar].filter(([k]) => k !== "urutan"));
+  const rentang = (min: string, max: string, satuan: string) => (min && max ? `${min} – ${max}${satuan}` : min ? `paling sedikit ${min}${satuan}` : `paling banyak ${max}${satuan}`);
+  const chip: ChipSaring[] = [
+    q.NoSPBU && { kunci: ["NoSPBU"], label: `Kata kunci: ${q.NoSPBU}` },
+    q.IdKota && { kunci: ["IdKota"], label: `Wilayah: ${d.kota.find((k) => k.id === q.IdKota)?.nama ?? q.IdKota}` },
+    (q.MinLuas || q.MaxLuas) && { kunci: ["MinLuas", "MaxLuas"], label: `Luas: ${rentang(q.MinLuas, q.MaxLuas, " m²")}` },
+    (q.MinHarga || q.MaxHarga) && { kunci: ["MinHarga", "MaxHarga"], label: `Harga: ${rentang(q.MinHarga, q.MaxHarga, "")}` },
+    q.TypePeriod && { kunci: ["TypePeriod"], label: `Periode: ${q.TypePeriod === "1" ? "Tahunan" : q.TypePeriod === "2" ? "Bulanan" : q.TypePeriod}` },
+    q.IdPosisiLahan && { kunci: ["IdPosisiLahan"], label: `Tipe: ${q.IdPosisiLahan === "IN" ? "Ruangan / Bangunan" : q.IdPosisiLahan === "OU" ? "Tanah Kosong" : q.IdPosisiLahan}` },
+    q.IdTersewa && q.IdTersewa !== "1" && { kunci: ["IdTersewa"], label: `Status: ${{ "2": "Hanya Tersedia", "3": "Akan Tersedia", "4": "Perlu Konfirmasi" }[q.IdTersewa] ?? q.IdTersewa}` },
+    q.Lat && q.Long && { kunci: ["Lat", "Long"], label: "Dekat lokasi saya" },
+  ].filter((c): c is ChipSaring => Boolean(c));
 
   return (
     <>
@@ -99,6 +110,7 @@ async function Isi({ searchParams }: Props) {
                 <label className={labelSaring} htmlFor="statusLahan">Status Lahan</label>
                 <select id="statusLahan" name="IdTersewa" className={pilihSaring} defaultValue={q.IdTersewa}>
                   <option value=""></option><option value="1">Semua Lahan</option><option value="2">Hanya Tersedia</option>
+                  <option value="3">Akan Tersedia</option><option value="4">Perlu Konfirmasi</option>
                 </select>
               </div>
             </div>
@@ -121,8 +133,9 @@ async function Isi({ searchParams }: Props) {
       </KartuSaring>
       <div className="mt-12 mb-6">
         <p className="mb-4 text-abu" aria-live="polite">{hasil.length.toLocaleString("id-ID")} lahan ditemukan</p>
+        {potong.length > 0 && chip.length > 0 && <div className="mb-4"><SaringAktif jalur="/list/lahan" dasar={dasar} chip={chip} /></div>}
         {potong.length === 0 ? (
-          <HasilKosong judul="Lahan tidak ditemukan" jalur="/list/lahan" />
+          <HasilKosong judul="Lahan tidak ditemukan" jalur="/list/lahan">{chip.length > 0 && <SaringAktif jalur="/list/lahan" dasar={dasar} chip={chip} tengah />}</HasilKosong>
         ) : (
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
             {potong.map((l) => <KartuLahan key={l.id} l={l} s={d.spbuById.get(l.spbuId)!} />)}

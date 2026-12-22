@@ -1,55 +1,20 @@
 import "server-only";
-import fs from "node:fs";
-import path from "node:path";
+import { io } from "next/cache";
+import { catalog, type Catalog, type Kota, type Lahan, type Merek, type Meta, type Sekitar, type Spbu } from "@/modules/inventory/index";
 import unggulan from "./unggulan.json";
 
-export type Spbu = {
-  id: string; nomor: string; nama: string; alamat: string; kota: string; kotaId: string;
-  lat: number | null; lng: number | null; fasilitas: string[]; punya360: boolean;
-  jumlahLahan: number; lahanTersedia: number; hargaMin: number | null; foto: string[];
-};
-export type Lahan = {
-  id: string; spbuId: string; kode: string; status: string; luas: number | null; daya: number | null;
-  harga: number | null; periode: string; outlet: string; deskripsi: string; tinggi: number | null;
-  panjang: number | null; lebar: number | null; lantai: string; posisi: string; foto: string[]; logo: string | null;
-};
-export type Sekitar = { nama: string; keterangan: string; kategori: string; jarak: number | null };
-export type Kota = { id: string; nama: string; spbu: number };
-export type Merek = { logo: string; nama: string; lahan: number };
-export type Meta = { sumber: string; tanggal: string; spbu: number; lahan: number; lahanTersedia: number; outlet: number; merek: number; kota: number };
+export type { Kota, Lahan, Merek, Meta, Sekitar, Spbu };
+export type Basis = Catalog;
 
-type Basis = {
-  spbu: Spbu[]; lahan: Lahan[]; kota: Kota[]; merek: Merek[]; meta: Meta;
-  sekitar: Record<string, Sekitar[]>;
-  spbuById: Map<string, Spbu>; lahanById: Map<string, Lahan>; lahanPerSpbu: Map<string, Lahan[]>;
-};
-
-const DIR = path.join(process.cwd(), "data");
-const baca = <T,>(nama: string): T => JSON.parse(fs.readFileSync(path.join(DIR, `${nama}.json`), "utf-8")) as T;
-
-function muat(): Basis {
-  if (!fs.existsSync(path.join(DIR, "spbu.json"))) {
-    throw new Error("Data replika belum ada. Jalankan: npm run data");
-  }
-  const spbu = baca<Spbu[]>("spbu");
-  const lahan = baca<Lahan[]>("lahan");
-  const lahanPerSpbu = new Map<string, Lahan[]>();
-  for (const l of lahan) {
-    const daftar = lahanPerSpbu.get(l.spbuId);
-    if (daftar) daftar.push(l);
-    else lahanPerSpbu.set(l.spbuId, [l]);
-  }
-  return {
-    spbu, lahan, kota: baca<Kota[]>("kota"), merek: baca<Merek[]>("merek"), meta: baca<Meta>("meta"),
-    sekitar: baca<Record<string, Sekitar[]>>("sekitar"),
-    spbuById: new Map(spbu.map((s) => [s.id, s])), lahanById: new Map(lahan.map((l) => [l.id, l])), lahanPerSpbu,
-  };
-}
-
-// Data dimuat sekali per proses (disimpan di globalThis supaya tidak dimuat ulang saat hot reload).
-const g = globalThis as unknown as { __brightspace?: Basis };
-export function data(): Basis {
-  return (g.__brightspace ??= muat());
+/**
+ * Katalog publik marketplace, dibaca dari basis data (modul inventory) dan disimpan di memori sampai
+ * versinya berubah. Satu proyeksi untuk daftar, detail, peta dan API publik (MKT-03).
+ *
+ * `io()` menunda bacaan ke saat permintaan, jadi pemanggil harus berada di dalam <Suspense>.
+ */
+export async function data(): Promise<Basis> {
+  await io();
+  return catalog();
 }
 
 /** Kategori "Area Sekitar" Brightspace: nomor di URL -> kategori di data hasil scrape. */
@@ -68,8 +33,7 @@ export const AREA_SEKITAR: { id: string; nama: string; kategori: string[]; ikon:
 const cocokTeks = (sumber: string, cari: string) => sumber.toLowerCase().includes(cari.toLowerCase());
 
 export type SaringSpbu = { q?: string; kotaId?: string; area?: string; urutan?: string; lat?: number; lng?: number };
-export function cariSpbu(f: SaringSpbu): Spbu[] {
-  const d = data();
+export function cariSpbu(d: Basis, f: SaringSpbu): Spbu[] {
   const area = AREA_SEKITAR.find((a) => a.id === f.area);
   let hasil = d.spbu.filter((s) => {
     if (f.kotaId && s.kotaId !== f.kotaId) return false;
@@ -87,7 +51,7 @@ export function cariSpbu(f: SaringSpbu): Spbu[] {
 
 export type SaringLahan = {
   q?: string; kotaId?: string; minLuas?: number; maxLuas?: number; minHarga?: number; maxHarga?: number;
-  periode?: string; posisi?: string; hanyaTersedia?: boolean; urutan?: string; lat?: number; lng?: number;
+  periode?: string; posisi?: string; hanyaTersedia?: boolean; label?: Lahan["label"]; urutan?: string; lat?: number; lng?: number;
 };
 /** Apakah satu lahan (di SPBU `s`) lolos saringan. Dipakai daftar lahan dan peta jelajah. */
 export function lolosSaring(l: Lahan, s: Spbu, f: SaringLahan): boolean {
@@ -102,11 +66,14 @@ export function lolosSaring(l: Lahan, s: Spbu, f: SaringLahan): boolean {
   if (f.posisi === "IN" && l.posisi !== "Didalam Bangunan") return false;
   if (f.posisi === "OU" && l.posisi !== "Diluar Bangunan") return false;
   if (f.hanyaTersedia && l.status !== "Tersedia") return false;
+  if (f.label && l.label !== f.label) return false;
   return true;
 }
 
-export function cariLahan(f: SaringLahan): Lahan[] {
-  const d = data();
+/** Nilai saringan "Status Lahan" di alamat: 1 semua, 2 hanya tersedia (keduanya dari Brightspace), 3 akan tersedia, 4 perlu konfirmasi. */
+export const labelDariSaring = (v: string): Lahan["label"] | undefined => (v === "3" ? "upcoming" : v === "4" ? "needs_confirmation" : undefined);
+
+export function cariLahan(d: Basis, f: SaringLahan): Lahan[] {
   const hasil = d.lahan.filter((l) => {
     const s = d.spbuById.get(l.spbuId);
     return s ? lolosSaring(l, s, f) : false;
@@ -136,16 +103,14 @@ export function jarakKm(lat1: number, lng1: number, lat2: number, lng2: number):
 }
 
 /** SPBU dan lahan yang tampil di beranda Brightspace saat halaman acuan diambil. */
-export function rekomendasiSpbu(): Spbu[] {
-  const d = data();
+export function rekomendasiSpbu(d: Basis): Spbu[] {
   return unggulan.spbu.map((id) => d.spbuById.get(id)).filter((s): s is Spbu => Boolean(s));
 }
-export function rekomendasiLahan(): Lahan[] {
-  const d = data();
+export function rekomendasiLahan(d: Basis): Lahan[] {
   return unggulan.lahan.map((id) => d.lahanById.get(id)).filter((l): l is Lahan => Boolean(l));
 }
 export const kotaUnggulan = (mulai = 0, banyak = 8) => unggulan.kota.slice(mulai, mulai + banyak);
 
-export function spbuLain(s: Spbu, banyak = 10): Spbu[] {
-  return data().spbu.filter((x) => x.kotaId === s.kotaId && x.id !== s.id).slice(0, banyak);
+export function spbuLain(d: Basis, s: Spbu, banyak = 10): Spbu[] {
+  return d.spbu.filter((x) => x.kotaId === s.kotaId && x.id !== s.id).slice(0, banyak);
 }

@@ -18,7 +18,7 @@ export async function kirimKontak(_sebelum: HasilKontak, form: FormData): Promis
   };
   const gagal = (galat: string): HasilKontak => ({ galat, terkirim: false, nilai });
   if (!(await getActor())) return gagal("Sesi sudah berakhir. Login lagi, lalu kirim ulang.");
-  const d = data();
+  const d = await data();
   const lahan = d.lahanById.get(nilai.lahanId);
   if (!lahan || lahan.spbuId !== String(form.get("spbuId") ?? "")) return gagal("Pilih lahan yang ingin ditanyakan.");
   if (!/^\d{8,13}$/.test(nilai.hp)) return gagal("Isi nomor handphone tanpa awalan 0 atau +62, 8 sampai 13 angka.");

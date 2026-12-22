@@ -1,6 +1,6 @@
 // Database tasks for local development and tests.
 //   node --env-file=.env.local scripts/db/db.mjs migrate [--test]
-//   node --env-file=.env.local scripts/db/db.mjs reset   [--test]   (drop everything, migrate, seed)
+//   node --env-file=.env.local scripts/db/db.mjs reset   [--test] [--no-snapshot]   (drop everything, migrate, seed, import the snapshot)
 //   node --env-file=.env.local scripts/db/db.mjs seed    [--test]
 //   node --env-file=.env.local scripts/db/db.mjs status  [--test]
 // Migrations are forward-only SQL files in db/migrations, each applied in one transaction.
@@ -61,6 +61,27 @@ export async function dropAll(client) {
   await client.query("CREATE SCHEMA public");
 }
 
+/**
+ * Empties the database and builds it again: migrations, synthetic seed, then the page snapshot through
+ * the import pipeline (when data/ holds one). Used by `reset` and by the test runners.
+ */
+export async function rebuild(client, url, { test = false, snapshot = true } = {}) {
+  assertLocalDisposable(url);
+  await dropAll(client);
+  const migrations = await migrate(client);
+  const { seed } = await import("./seed.mjs");
+  const seeded = await seed(client, { test });
+  let imported = "potret tidak diimpor";
+  if (snapshot && fs.existsSync(path.join(ROOT, "data/spbu.json"))) {
+    const { importSnapshot } = await import("./import.mjs");
+    const { report } = await importSnapshot(url);
+    imported = `potret ${report.versionLabel}: ${report.canonical.after.stations} SPBU, ${report.canonical.after.units} unit, ${report.canonical.after.issuesOpen} isu terbuka`;
+    const { closePool } = await import("../../src/shared/db.ts");
+    await closePool();
+  }
+  return { migrations, seeded, imported };
+}
+
 async function main() {
   const [task, ...flags] = process.argv.slice(2);
   const test = flags.includes("--test");
@@ -73,12 +94,8 @@ async function main() {
       const n = await migrate(client, console.log);
       console.log(`${name}: ${n} migrasi baru.`);
     } else if (task === "reset") {
-      assertLocalDisposable(url);
-      await dropAll(client);
-      const n = await migrate(client);
-      const { seed } = await import("./seed.mjs");
-      const ringkas = await seed(client, { test });
-      console.log(`${name}: dikosongkan, ${n} migrasi, seed: ${ringkas}`);
+      const r = await rebuild(client, url, { test, snapshot: !flags.includes("--no-snapshot") });
+      console.log(`${name}: dikosongkan, ${r.migrations} migrasi, seed: ${r.seeded}; ${r.imported}`);
     } else if (task === "seed") {
       const { seed } = await import("./seed.mjs");
       console.log(`${name}: seed: ${await seed(client, { test })}`);

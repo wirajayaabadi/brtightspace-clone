@@ -24,7 +24,7 @@ export async function searchOrganizations(actor: SessionActor, search: unknown, 
   const kind = isExternal(actor.role) ? organizationKindFor(actor.role) : null;
   return db.query<OrganizationCandidate>(
     `SELECT id, name, kind, verification FROM organization
-     WHERE name_key LIKE '%' || $1 || '%' AND kind <> 'pertamina_nfr' AND ($2::text IS NULL OR kind = $2)
+     WHERE name_key LIKE '%' || $1 || '%' AND kind <> 'pertamina_nfr' AND ($2::text IS NULL OR kind = $2) AND lifecycle <> 'merged'
      ORDER BY (name_key = $1) DESC, name LIMIT $3`,
     [key.replace(/[%_]/g, ""), kind, Math.min(Math.max(limit, 1), 100)],
   );

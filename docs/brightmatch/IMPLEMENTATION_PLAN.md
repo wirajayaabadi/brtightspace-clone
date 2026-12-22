@@ -94,7 +94,9 @@ Seluruh slice M1-0 sampai M1-7 selesai dan teruji (RUN-20261222-03). Empat AC lu
 | M1-6 Claim perusahaan dan SPBU, review, penerbitan mandat | ORG-03, ORG-04 | G02 | M1-5 |
 | M1-7 Bahasa Indonesia dan English, return path setelah login | CORE-01, CORE-02 | G16 | M1-2 |
 
-### M2 • Katalog, alokasi, rekonsiliasi, brief
+### M2 • Katalog, alokasi, rekonsiliasi, brief (selesai dengan catatan 22 Desember 2026)
+
+Dijalankan sebagai "Commercial Master Data & Data Governance" sesuai instruksi pengguna (DEC-352). Ketujuh slice selesai. DGV-04 sebagian (DEC-369). Lima operasi API tertahan layanan file (TD-42). Hasil dan bukti di `milestones/M2.md` bagian 8 dan `RELEASE_0_REVIEW.md`. Tabel di bawah adalah rencana awal dan dipertahankan.
 
 | Slice | Fitur | Gap | Bergantung pada |
 |---|---|---|---|
@@ -361,3 +363,4 @@ Story RTM pertama yang dibawa ke Definition of Ready: CORE-01 (BR-001, AC-001, k
 | 2026-12-22 | Dibuat. Slice M0 sampai M6 diturunkan dari RTM dan inspeksi repository. |
 | 2026-12-22 | M0 selesai. Lingkup M0 disesuaikan dengan instruksi pengguna, slice M1-0 ditambahkan, bagian 10 (persiapan pengembangan) ditambahkan. |
 | 2026-12-22 | M1 selesai. Status blok M1 dan tabel arsitektur diperbarui. Rencana M2 sampai M6 tidak diubah. |
+| 2026-12-22 | M2: judul bagian M2 diberi status dan rujukan hasil. Rencana tidak diubah. |

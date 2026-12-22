@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Suspense } from "react";
 import AjakanDaftar from "@/components/AjakanDaftar";
 import { BarisHero, HeroBesar } from "@/components/Hero";
 import { data } from "@/lib/data";
@@ -26,12 +27,26 @@ const LANGKAH = [
 ];
 
 /* Isi halaman mengikuti /about Brightspace. Empat angka jaringan dihitung dari data replika. */
-export default function About() {
-  const meta = data().meta;
+/** Empat angka jaringan, dihitung dari basis data saat permintaan. */
+async function AngkaJaringan() {
+  const meta = (await data()).meta;
   const angka = [
     { nilai: meta.spbu, label: "Total SPBU" }, { nilai: meta.merek, label: "Total Brand" },
     { nilai: meta.lahan, label: "Jumlah Lahan" }, { nilai: meta.outlet, label: "Total Outlet" },
   ];
+  return (
+    <>
+      {angka.map((a) => (
+              <div key={a.label} className="flex flex-col-reverse max-md:mt-4">
+                <dt className="border-b-[5px] border-[red] pb-2.5 text-base">{a.label}</dt>
+                <dd className="text-5xl">{a.nilai.toLocaleString("id-ID")}</dd>
+              </div>
+            ))}
+    </>
+  );
+}
+
+export default function About() {
   return (
     <>
       <HeroBesar gambar="/assets/about.webp">
@@ -71,12 +86,7 @@ export default function About() {
         <div className="wadah">
           <h3 className="mb-2 font-bold">Jaringan yang Luas, Dampak yang Nyata</h3>
           <dl className="grid gap-x-6 md:grid-cols-4">
-            {angka.map((a) => (
-              <div key={a.label} className="flex flex-col-reverse max-md:mt-4">
-                <dt className="border-b-[5px] border-[red] pb-2.5 text-base">{a.label}</dt>
-                <dd className="text-5xl">{a.nilai.toLocaleString("id-ID")}</dd>
-              </div>
-            ))}
+            <Suspense fallback={null}><AngkaJaringan /></Suspense>
           </dl>
         </div>
       </section>

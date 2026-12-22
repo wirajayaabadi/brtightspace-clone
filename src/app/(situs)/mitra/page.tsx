@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import AjakanDaftar from "@/components/AjakanDaftar";
 import { BarisHero, HeroBesar } from "@/components/Hero";
@@ -28,8 +29,20 @@ const BIDANG = [
 ];
 
 /* Isi halaman mengikuti /mitra Brightspace. Logo brand diambil dari logo outlet di data replika. */
+async function LogoMitra() {
+  const merek = (await data()).merek.slice(0, 30);
+  return (
+    <>
+      {merek.map((b) => (
+              <li className="flex h-[100px] items-center justify-center rounded-sm border border-black/10 bg-white p-2.5 sm:h-[110px] sm:p-3 lg:h-[125px] lg:p-3.5" key={b.logo}>
+                <img src={fotoUrl(b.logo, true)} alt={b.nama} title={b.nama} loading="lazy" className="max-h-20 max-w-full object-contain sm:max-h-[86px] lg:max-h-[97px]" />
+              </li>
+            ))}
+    </>
+  );
+}
+
 export default function Mitra() {
-  const merek = data().merek.slice(0, 30);
   return (
     <>
       <HeroBesar gambar="/assets/mitra.webp" gelap>
@@ -66,11 +79,7 @@ export default function Mitra() {
         <div className="wadah py-12">
           <h2 className="mb-6 text-center font-bold">Dipercaya oleh Brand Domestik &amp; Internasional</h2>
           <ul className="mx-auto grid max-w-[960px] grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
-            {merek.map((b) => (
-              <li className="flex h-[100px] items-center justify-center rounded-sm border border-black/10 bg-white p-2.5 sm:h-[110px] sm:p-3 lg:h-[125px] lg:p-3.5" key={b.logo}>
-                <img src={fotoUrl(b.logo, true)} alt={b.nama} title={b.nama} loading="lazy" className="max-h-20 max-w-full object-contain sm:max-h-[86px] lg:max-h-[97px]" />
-              </li>
-            ))}
+            <Suspense fallback={null}><LogoMitra /></Suspense>
           </ul>
         </div>
       </section>

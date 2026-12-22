@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { claimStation, endMandate, withdrawMyClaim } from "@/app/actions/workspace";
 import { Alert, Badge, Card, EmptyState, PageHeader, tableCell, tableHead } from "@/components/ui/basics";
 import { InlineAction, ReasonAction, StationClaimForm } from "@/components/workspace/forms";
@@ -50,6 +51,7 @@ export default async function StationsPage({ searchParams }: { searchParams: Pro
                   </div>
                   <div className="flex w-full max-w-sm flex-col items-end gap-2">
                     <StatusBadge group="mandate" status={m.status} t={t} />
+                    {m.status === "active" && <Link href={`/dashboard/stations/${m.station.id}`} className={tombol.garis} data-manage-assets>{t("stations.manage_assets")}</Link>}
                     {m.status === "active" && actor.isPic && <ReasonAction action={endMandate} fields={{ mandateId: m.id }} idPrefix={`mandate-${m.id}`} summary={t("mandate.relinquish")} submitLabel={t("mandate.relinquish")} />}
                   </div>
                 </li>

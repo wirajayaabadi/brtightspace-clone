@@ -18,6 +18,8 @@
     "db:reset": "node --env-file=.env.local scripts/db/db.mjs reset",
     "db:seed": "node --env-file=.env.local scripts/db/db.mjs seed",
     "db:status": "node --env-file=.env.local scripts/db/db.mjs status",
+    "db:import": "node --env-file=.env.local scripts/db/import.mjs",
+    "db:expiries": "node --env-file=.env.local scripts/db/expiries.mjs",
     "test:integration": "node --env-file=.env.local scripts/test-integration.mjs",
     "test:api": "HANYA=api node --env-file=.env.local tests/peramban/jalankan.mjs"
   },

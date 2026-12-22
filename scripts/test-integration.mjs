@@ -5,8 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
-import { databaseUrl, dropAll, migrate } from "./db/db.mjs";
-import { seed } from "./db/seed.mjs";
+import { databaseUrl, rebuild } from "./db/db.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const url = databaseUrl(true);
@@ -14,9 +13,7 @@ if (!/\/brightspace_test$/.test(new URL(url).pathname)) throw new Error("DATABAS
 
 const client = new pg.Client({ connectionString: url });
 await client.connect();
-await dropAll(client);
-await migrate(client);
-await seed(client, { test: true });
+await rebuild(client, url, { test: true });
 await client.end();
 
 const files = fs.readdirSync(path.join(ROOT, "tests/integration")).filter((f) => f.endsWith(".test.mjs")).sort().map((f) => path.join("tests/integration", f));

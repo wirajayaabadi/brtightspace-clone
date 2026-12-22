@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Form from "next/form";
 import Link from "next/link";
 import { Suspense } from "react";
-import { HasilKosong, isianSaring, KartuSaring, KerangkaDaftar, labelSaring, pilihSaring } from "@/components/Daftar";
+import { HasilKosong, isianSaring, KartuSaring, KerangkaDaftar, labelSaring, pilihSaring, type ChipSaring, SaringAktif } from "@/components/Daftar";
 import { HeroParuh, JudulHero } from "@/components/Hero";
 import Ikon from "@/components/Ikon";
 import { KartuSpbu } from "@/components/Kartu";
@@ -37,12 +37,18 @@ async function Isi({ searchParams }: Props) {
     NoSPBU: satu(sp.NoSPBU).trim(), IdKota: satu(sp.IdKota), AreaSekitar: satu(sp.AreaSekitar),
     Urutan: satu(sp.Urutan), Lat: satu(sp.Lat), Long: satu(sp.Long),
   };
-  const d = data();
-  const hasil = cariSpbu({ q: q.NoSPBU || undefined, kotaId: q.IdKota || undefined, area: q.AreaSekitar || undefined, urutan: q.Urutan || undefined, lat: koordinat(q.Lat), lng: koordinat(q.Long) });
+  const d = await data();
+  const hasil = cariSpbu(d, { q: q.NoSPBU || undefined, kotaId: q.IdKota || undefined, area: q.AreaSekitar || undefined, urutan: q.Urutan || undefined, lat: koordinat(q.Lat), lng: koordinat(q.Long) });
   const jumlahHalaman = Math.max(1, Math.ceil(hasil.length / PER_HALAMAN));
   const halaman = Math.min(jumlahHalaman, Math.max(1, Number(satu(sp.Page)) || 1));
   const potong = hasil.slice((halaman - 1) * PER_HALAMAN, halaman * PER_HALAMAN);
   const dasar = new URLSearchParams(Object.entries(q).filter(([, v]) => v !== ""));
+  const chip: ChipSaring[] = [
+    q.NoSPBU && { kunci: ["NoSPBU"], label: `Kata kunci: ${q.NoSPBU}` },
+    q.IdKota && { kunci: ["IdKota"], label: `Wilayah: ${d.kota.find((k) => k.id === q.IdKota)?.nama ?? q.IdKota}` },
+    q.AreaSekitar && { kunci: ["AreaSekitar"], label: `Area sekitar: ${AREA_SEKITAR.find((a) => a.id === q.AreaSekitar)?.nama ?? q.AreaSekitar}` },
+    q.Lat && q.Long && { kunci: ["Lat", "Long"], label: "Dekat lokasi saya" },
+  ].filter((c): c is ChipSaring => Boolean(c));
 
   return (
     <>
@@ -91,8 +97,9 @@ async function Isi({ searchParams }: Props) {
       </KartuSaring>
       <div className="mt-12 mb-6">
         <p className="mb-4 text-abu" aria-live="polite">{hasil.length.toLocaleString("id-ID")} SPBU ditemukan</p>
+        {potong.length > 0 && chip.length > 0 && <div className="mb-4"><SaringAktif jalur="/list/spbu" dasar={dasar} chip={chip} /></div>}
         {potong.length === 0 ? (
-          <HasilKosong judul="SPBU tidak ditemukan" jalur="/list/spbu" />
+          <HasilKosong judul="SPBU tidak ditemukan" jalur="/list/spbu">{chip.length > 0 && <SaringAktif jalur="/list/spbu" dasar={dasar} chip={chip} tengah />}</HasilKosong>
         ) : (
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
             {potong.map((s) => <KartuSpbu key={s.id} s={s} judul={s.nama} />)}

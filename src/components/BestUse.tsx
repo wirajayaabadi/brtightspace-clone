@@ -1,4 +1,5 @@
 import { bestUse } from "@/lib/bestuse";
+import { data } from "@/lib/data";
 import { tulisGap, type BarisBestUse } from "@/lib/jenis-usaha";
 import { getActor } from "@/lib/auth";
 import { KartuBerkepala } from "./Detail";
@@ -16,7 +17,7 @@ const BARIS_PRATINJAU = 10;
 export default async function BestUse({ spbuId, kelas }: { spbuId: string; kelas?: string }) {
   const akun = await getActor();
   if (!akun) return null;
-  const b = bestUse(spbuId);
+  const b = bestUse(await data(), spbuId);
   // Existing behavior kept: the dealer sees the preview, other roles see the full list.
   const penuh = akun.role !== "dealer";
   const tampil = (baris: BarisBestUse[]): BarisTampil[] =>

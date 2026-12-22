@@ -310,6 +310,8 @@
 }
 .pj-hijau { background: var(--color-hijau); }
 .pj-merah { background: var(--color-bahaya); }
+.pj-biru { background: var(--color-biru); }
+.pj-jingga { background: #b45309; }
 .pj-info {
   display: flex;
   gap: 12px;

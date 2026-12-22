@@ -2,6 +2,43 @@
 
 Perubahan dicatat per tanggal, yang terbaru di atas. Setiap entri menyebut milestone, ID requirement bila ada, dan bukti di EVIDENCE.md. Perubahan yang belum diuji ditandai demikian.
 
+## 2026-12-22 • M2 • Commercial master data dan data governance
+
+Perubahan source, database dan dokumentasi. Identitas visual marketplace dan seluruh URL lama dipertahankan dan lulus regresi. Laporan lengkap di `milestones/M2.md` bagian 8, tinjauan rilis di `RELEASE_0_REVIEW.md`, bukti di RUN-20261222-04.
+
+### Ditambahkan
+
+- Tiga migrasi (0006 sampai 0008) dengan 27 tabel: sumber data dan crosswalk, isu dan riwayat perubahan, area, sel, unit, alokasi, tarif, okupansi, hak komersial, brand, format, brief.
+- Modul `governance`: pipeline impor non-destruktif (manifest, staging, standardisasi, duplikat, crosswalk, rekonsiliasi, karantina, laporan, impor ulang idempoten, rollback), antrean isu, bukti per atribut, riwayat dengan tanggal berlaku dan tanggal dicatat (DGV-01, DGV-02, DGV-05).
+- Modul `inventory`: SPBU, area, sel, unit, Flexible Space Allocation, lima cara tarif, empat fakta status terpisah, verifikasi, hak komersial, ledger alokasi atomik, pemeriksaan kontrak berakhir, katalog publik, shortlist dan perbandingan (AST-01 sampai AST-04, MKT-03 sampai MKT-05).
+- Modul `partner`: prospek tanpa akun, kandidat mirip, impor massal, siklus hidup, penggabungan dan pembatalannya, brand, format, klasifikasi strategis, brief berversi dengan kriteria privat (PRT-01 sampai PRT-05, DGV-06).
+- Workspace: aset, SPBU, unit, kualitas data, isu, laporan migrasi, mitra, brand, brief, lokasi tersimpan. 22 aksi policy baru.
+- Marketplace: jalur cari dan ringkasan data di beranda, label status, cara tarif, "Belum tersedia", chip saringan, inventori per status, asal data, simpan lokasi (MKT-01, MKT-02).
+- API v1: 12 operasi (`API_M2.md`).
+- Perintah `npm run db:import` dan `npm run db:expiries`. Fixture M2 pada seed.
+- Pengujian: `tests/integration/03-migration`, `04-inventory`, `05-partner`, `tests/unit/m2-domain`, empat uji kontrak M2, `tests/peramban/uji-m2.mjs`.
+- `API_M2.md`, `RELEASE_0_REVIEW.md`.
+
+### Diubah
+
+- Halaman marketplace, peta dan Best Use membaca katalog dari database, bukan dari berkas JSON. Berkas `data/*.json` menjadi sumber impor.
+- Saringan status menerima nilai 3 (Akan Tersedia) dan 4 (Perlu Konfirmasi).
+- Halaman SPBU dan mandat menaut ke pengelolaan aset. Ringkasan workspace memuat kartu pekerjaan per role.
+- Kerangka API dan Server Action menyegarkan katalog setelah setiap penulisan.
+- `Brightspace_Paket_4_RTM.csv` (21 baris M2), `API_CHECKS.csv` (17 baris), `GAPS.csv` (G03, G08, G13, G16, G17, G19, G20, G21, ditambah G22 dan G23), `UAT.csv`, `NFR.csv`, `DECISIONS.md` (DEC-352 sampai DEC-370), `TECHNICAL_DEBT.md` (TD-40 sampai TD-49), `EVIDENCE.md`, `DEVELOPMENT_STATUS.md`, `IMPLEMENTATION_PLAN.md`, `milestones/M2.md`, README proyek dan `db/README.md`.
+
+### Diperbaiki
+
+- Katalog di memori dapat usang sampai satu detik setelah penulisan pada proses yang sama.
+- Pemeriksaan kontrak berakhir belum terhubung ke aplikasi.
+- Uji AC-003 bergantung pada urutan berkas uji.
+
+### Belum diuji atau tertahan
+
+- Lima operasi API M2 tertahan layanan file (TD-42).
+- UAT U01 sampai U03 dan pengukuran NFR formal belum dijalankan.
+- Uji browser untuk koreksi luas, keputusan klasifikasi strategis dan penggabungan mitra belum ada.
+
 ## 2026-12-22 • M1 • Platform foundation
 
 Perubahan source, database baru dan dokumentasi. Marketplace existing dipertahankan dan lulus regresi. Laporan lengkap di `milestones/M1.md` bagian 8. Revisi git lokal `c5dd7a3` (baseline) sampai `657ac1c`.

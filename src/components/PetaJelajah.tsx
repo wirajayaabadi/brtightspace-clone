@@ -7,6 +7,7 @@ import { fotoUrl, rupiahTitik, urlLahan, urlSpbu } from "@/lib/format";
 import { cx, tombol } from "@/lib/gaya";
 import { KUNCI_SARING, modeSaring, radiusZoom, ZOOM_MIN_MUAT, type HasilPeta, type NilaiSaring, type SpbuPeta } from "@/lib/peta-bersama";
 import Ikon from "./Ikon";
+import { warnaTeksStatus } from "./Status";
 
 type Props = {
   awal: HasilPeta; kota: { id: string; nama: string }[]; nilaiAwal: NilaiSaring;
@@ -24,6 +25,8 @@ const KOSONG = Object.fromEntries(KUNCI_SARING.map((k) => [k, ""])) as NilaiSari
 
 const esc = (t: string) => t.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] ?? c);
 const adaTersedia = (s: SpbuPeta) => s.lahan.some((l) => l.status === "Tersedia");
+/** Empat label status, empat warna: sama dengan kartu dan halaman detail. */
+const kelasStatusPeta = (status: string): string => (status === "Tersedia" ? "pj-hijau" : status === "Tersewa" ? "pj-merah" : status === "Akan tersedia" ? "pj-biru" : "pj-jingga");
 
 function rentangHarga(s: SpbuPeta): string {
   const harga = s.lahan.map((l) => l.harga).filter((h): h is number => h !== null && h > 0);
@@ -43,7 +46,7 @@ function htmlPenanda(s: SpbuPeta, terpilih: boolean): string {
 /** Isi jendela penanda: daftar lahan di SPBU itu. Semua teks dari data di-escape karena dipasang sebagai HTML. */
 function htmlPopup(s: SpbuPeta): string {
   const baris = s.lahan.map((l) => `<li>`
-    + `<div class="pj-atas"><b>${esc(l.kode)}</b><span class="pj-status ${l.status === "Tersedia" ? "pj-hijau" : "pj-merah"}">${esc(l.status)}</span></div>`
+    + `<div class="pj-atas"><b>${esc(l.kode)}</b><span class="pj-status ${kelasStatusPeta(l.status)}">${esc(l.status)}</span></div>`
     + `<div class="pj-info">${l.luas !== null ? `<span>${esc(String(l.luas))} m²</span>` : ""}${l.posisi ? `<span>${esc(l.posisi)}</span>` : ""}${l.outlet ? `<span class="pj-potong">${esc(l.outlet)}</span>` : ""}</div>`
     + `<div class="pj-bawah"><span class="pj-harga">${l.harga ? `${rupiahTitik(l.harga)}<small> / ${esc(l.periode)}</small>` : "<small>Harga belum tercatat</small>"}</span>`
     + `<a href="${esc(urlLahan(s.id, l.id))}">Detail &rarr;</a></div></li>`).join("");
@@ -402,7 +405,7 @@ export default function PetaJelajah({ awal, kota, nilaiAwal, pusat, zoom: zoomAw
               <option value="">Tipe Bangunan</option><option value="IN">Ruangan / Bangunan</option><option value="OU">Tanah Kosong</option>
             </select>
             <select name="IdTersewa" defaultValue={nilai.IdTersewa} className={pilihKecil} aria-label="Status lahan">
-              <option value="">Status Lahan</option><option value="1">Semua Lahan</option><option value="2">Hanya Tersedia</option>
+              <option value="">Status Lahan</option><option value="1">Semua Lahan</option><option value="2">Hanya Tersedia</option><option value="3">Akan Tersedia</option><option value="4">Perlu Konfirmasi</option>
             </select>
           </div>
           <div className="mb-2 grid grid-cols-[1fr_88px_88px] items-center gap-2 text-sm">
@@ -436,7 +439,7 @@ export default function PetaJelajah({ awal, kota, nilaiAwal, pusat, zoom: zoomAw
               <article key={l.id} data-spbu={s.id} className={cx("flex gap-3 border-b border-garis p-3 transition-colors", aktif ? "bg-[#e8f2fb]" : "hover:bg-[#f6f9fc]")}>
                 <div className="relative h-[92px] w-[104px] shrink-0 overflow-hidden rounded-md bg-[#f0f0f0]">
                   <img src={fotoUrl(l.foto, true)} alt="" loading="lazy" className="size-full object-cover" />
-                  <span className={cx("absolute bottom-1 left-1 rounded-full px-2 py-0.5 text-[10px] font-bold text-white", l.status === "Tersedia" ? "bg-hijau" : "bg-bahaya")}>{l.status}</span>
+                  <span className={cx("absolute bottom-1 left-1 rounded-full px-2 py-0.5 text-[10px] font-bold text-white", warnaTeksStatus(l.status))}>{l.status}</span>
                 </div>
                 <div className="min-w-0 flex-1">
                   <h2 className="text-[15px] font-bold">

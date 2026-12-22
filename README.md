@@ -112,12 +112,36 @@ di setiap formulir yang meminta password baru.
 - Workspace (`/dashboard`) memakai kerangka yang sama untuk semua peran; menunya mengikuti peran dan hanya memuat
   halaman yang sudah berfungsi.
 
+## Data komersial (M2)
+
+Marketplace membaca database, bukan berkas JSON. Berkas di `data/` adalah sumber impor dan tidak diubah.
+
+```bash
+npm run db:import -- snapshot                  # potret data/*.json sebagai sumber utama
+npm run db:import -- reference --dir <folder>  # sumber acuan: hanya kolom pengenal yang dibaca
+npm run db:import -- status                    # daftar batch
+npm run db:expiries                            # menutup komitmen yang masanya lewat
+```
+
+- Mengimpor versi yang sama dua kali tidak mengubah apa pun. Setiap baris sumber berakhir dengan satu hasil
+  (`linked`, `duplicate`, `quarantined`, `matched`, `unmatched`). `npm run db:reset` menjalankan impor potret.
+- Kode lahan yang berulang tidak pernah menggabungkan unit. Unitnya ditahan dan masuk antrean di `/dashboard/data`.
+- Nilai kosong tetap kosong dan ditampilkan "Belum tersedia". Nilai 0 dari sumber diperlakukan sebagai tidak diisi.
+- Fixture `S1` sampai `S3` (nomor 9900001 sampai 9900003) berlabel "Data simulasi" dan tampil di marketplace.
+- Workspace: `/dashboard/assets`, `/dashboard/stations/{id}`, `/dashboard/units/{id}` (NFR dan dealer bermandat),
+  `/dashboard/data` (kualitas data, laporan migrasi, isu), `/dashboard/partners` (NFR), `/dashboard/brands` dan
+  `/dashboard/shortlist` (tenant).
+- Dokumen: `docs/brightmatch/milestones/M2.md`, `API_M2.md`, `RELEASE_0_REVIEW.md`.
+
 ## Susunan kode
 
 Kode baru BrightMatch memakai penamaan Inggris; kode replika yang sudah ada tetap berbahasa Indonesia.
 
 ```text
 src/modules/platform/   modul platform (modular monolith)
+src/modules/governance/ sumber data, impor, crosswalk, isu, riwayat perubahan
+src/modules/inventory/  SPBU, area, sel, unit, tarif, okupansi, alokasi, katalog publik, shortlist
+src/modules/partner/    mitra, brand, format usaha, brief kebutuhan
   domain/               aturan murni: peran, policy, password, profil, navigasi
   application/          use case: auth, akun, organisasi, klaim dan mandat, transfer PIC, workspace
   index.ts              satu-satunya pintu masuk bagi src/app dan modul lain

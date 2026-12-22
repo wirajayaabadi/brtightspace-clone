@@ -1,19 +1,20 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 import type { Lahan, Spbu } from "@/lib/data";
-import { bilangan, fotoUrl, rupiah, urlLahan, urlSpbu } from "@/lib/format";
+import { fotoUrl, rupiah, urlLahan, urlSpbu } from "@/lib/format";
 import { cx, lencana, tombol } from "@/lib/gaya";
 import Ikon from "./Ikon";
+import { BELUM, LencanaSimulasi, LencanaStatus, NilaiRingkas, TarifKartu } from "./Status";
 
 const kartu = "h-full rounded-md bg-white p-4 transition-shadow hover:shadow-kartu";
 const teksKecil = "lg:max-xl:text-xs";
+const labelHarga = cx("mt-[7px] text-black/50", teksKecil);
+const nilaiHarga = "lg:max-xl:text-[13px]";
 
-function HargaDanDetail({ label, harga, href }: { label: string; harga: number | null; href: string }) {
+function HargaDanDetail({ harga, href }: { harga: ReactNode; href: string }) {
   return (
     <div className="mt-4 grid grid-cols-2 gap-6">
-      <div>
-        <p className={cx("mt-[7px] text-black/50", teksKecil)}>{label}</p>
-        <h6 className="lg:max-xl:text-[13px]">{rupiah(harga)}</h6>
-      </div>
+      <div>{harga}</div>
       <div className="mt-2">
         <Link href={href} className={cx(tombol.biru, "w-full")}>Detail</Link>
       </div>
@@ -22,38 +23,43 @@ function HargaDanDetail({ label, harga, href }: { label: string; harga: number |
 }
 
 export function KartuSpbu({ s, judul }: { s: Spbu; judul?: string }) {
-  const tersedia = s.lahanTersedia > 0;
+  // Tiga keadaan, bukan dua: SPBU tanpa lahan tercatat tidak disebut "Tersewa".
+  const [teks, warna] = s.lahanTersedia > 0 ? ["Tersedia", "bg-hijau"] : s.jumlahLahan > 0 ? ["Tersewa", "bg-bahaya"] : ["Belum ada lahan", "bg-abu"];
   return (
-    <article className={kartu}>
+    <article className={kartu} data-kartu-spbu={s.nomor}>
       <div className="mb-2 flex items-center gap-1">
         <h5 className="min-w-0 flex-1 truncate">{judul ?? s.nomor}</h5>
-        <span className={cx(lencana, "text-xs", tersedia ? "bg-hijau" : "bg-bahaya")}>{tersedia ? "Tersedia" : "Tersewa"}</span>
+        <span className={cx(lencana, "text-xs", warna)}>{teks}</span>
       </div>
       <p className={cx("mb-4 truncate", teksKecil)}>{s.alamat}</p>
       <div className="aspect-video overflow-hidden rounded-md">
         <img className="size-full object-cover" src={fotoUrl(s.foto[0], true)} alt={`Foto ${s.nama}`} loading="lazy" />
       </div>
-      <HargaDanDetail label="Mulai Dari:" harga={s.hargaMin} href={urlSpbu(s.id)} />
+      {s.simulasi && <div className="mt-2"><LencanaSimulasi /></div>}
+      <HargaDanDetail href={urlSpbu(s.id)} harga={<>
+        <p className={labelHarga}>Mulai Dari:</p>
+        <h6 className={nilaiHarga}>{s.hargaMin === null ? BELUM : rupiah(s.hargaMin)}</h6>
+      </>} />
     </article>
   );
 }
 
 export function KartuLahan({ l, s }: { l: Lahan; s: Spbu }) {
-  const tersedia = l.status === "Tersedia";
   return (
-    <article className={kartu}>
+    <article className={kartu} data-kartu-lahan={l.kode}>
       <div className="relative aspect-video overflow-hidden rounded-md">
         <img className="size-full object-cover" src={fotoUrl(l.foto[0] ?? s.foto[0], true)} alt={`Foto lahan ${l.kode}`} loading="lazy" />
-        <span className={cx(lencana, "absolute right-0 bottom-0 m-2.5 text-xs", tersedia ? "bg-hijau" : "bg-bahaya")}>{l.status}</span>
+        <LencanaStatus l={l} kelas="absolute right-0 bottom-0 m-2.5 text-xs" />
+        {l.simulasi && <LencanaSimulasi kelas="absolute bottom-0 left-0 m-2.5 bg-white" />}
       </div>
       <h5 className="mt-4 mb-2 truncate text-sm">{l.kode}</h5>
       <p className={cx("mb-4 truncate", teksKecil)}>{s.alamat}</p>
       <div className="grid grid-cols-3 rounded-md border border-[#e9ecef] bg-[#fcfcfd] p-2 text-sm text-[#495057] lg:max-xl:text-center">
-        <div className="border-r border-garis px-1"><Ikon nama="rulers" className="lg:max-xl:block" /> {bilangan(l.luas)} m²</div>
-        <div className="border-r border-garis px-1"><Ikon nama="lightning" className="lg:max-xl:block" /> {bilangan(l.daya)} w</div>
-        <div className="px-1"><Ikon nama="clock" className="lg:max-xl:block" /> {l.periode}</div>
+        <div className="border-r border-garis px-1"><Ikon nama="rulers" className="lg:max-xl:block" /> <NilaiRingkas n={l.luas} satuan="m²" /></div>
+        <div className="border-r border-garis px-1"><Ikon nama="lightning" className="lg:max-xl:block" /> <NilaiRingkas n={l.daya} satuan="w" /></div>
+        <div className="px-1"><Ikon nama="clock" className="lg:max-xl:block" /> {l.periode || <span title={BELUM} aria-label={BELUM}>–</span>}</div>
       </div>
-      <HargaDanDetail label="Harga Sewa:" harga={l.harga} href={urlLahan(s.id, l.id)} />
+      <HargaDanDetail href={urlLahan(s.id, l.id)} harga={<TarifKartu l={l} kelasLabel={labelHarga} kelasNilai={nilaiHarga} />} />
     </article>
   );
 }

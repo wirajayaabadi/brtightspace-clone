@@ -1,6 +1,8 @@
 # Development Status • Brightspace / BrightMatch
 
-Terakhir diperbarui: 22 Desember 2026 • Fase: M1 selesai dengan catatan, M2 menunggu instruksi dan keputusan
+Terakhir diperbarui: 22 Desember 2026 • Fase: M2 selesai dengan catatan, Release 0 ditinjau, M3 menunggu instruksi dan keputusan
+
+Hasil M2: **selesai dengan catatan**. 13 dari 21 baris RTM lulus penuh, 2 lulus dengan uji browser belum lengkap, 6 lulus sebagian, lima rancangan menunggu keputusan pemilik produk. Laporan lengkap di [milestones/M2.md](milestones/M2.md) bagian 8. Tinjauan Release 0 di [RELEASE_0_REVIEW.md](RELEASE_0_REVIEW.md). Operasi API yang ditambahkan ada di [API_M2.md](API_M2.md).
 
 Hasil M1: **selesai dengan catatan**. 8 dari 12 baris RTM lulus penuh, 4 lulus sebagian, empat rancangan menunggu pengesahan pengguna. Laporan lengkap di [milestones/M1.md](milestones/M1.md) bagian 8. Operasi API yang tersedia ada di [API_M1.md](API_M1.md).
 
@@ -10,7 +12,19 @@ Dokumen ini adalah potret kondisi proyek. Rencana kerja ada di [IMPLEMENTATION_P
 
 ## 1. Ringkasan
 
-Setelah M1 (22 Desember 2026):
+Setelah M2 (22 Desember 2026):
+
+- Data komersial berada di database: potret 14 November 2026 diimpor lewat pipeline non-destruktif (6.627 SPBU, 33.986 unit, 22.323 tarif) dan dicocokkan dengan ekspor acuan 21 Desember 2026. Enam angka baseline pada instruksi M2 sesuai. Tujuh agregat sumber sama dengan kanonik.
+- Tiga modul baru: `governance`, `inventory`, `partner`. 27 tabel baru dalam tiga migrasi. 28 dari 96 operasi `/api/v1`.
+- Marketplace membaca database lewat satu proyeksi publik, dengan label status, cara tarif, "Belum tersedia" untuk data kosong, chip saringan, shortlist dan perbandingan lokasi. Identitas visual dan URL lama dipertahankan.
+- Workspace baru: aset SPBU dan unit menurut mandat, kualitas data dengan laporan migrasi dan antrean isu, basis data mitra, brand dan format, brief kebutuhan, lokasi tersimpan.
+- Bukti RUN-20261222-04: type check bersih, 38 dari 38 unit test, 53 dari 53 integration test, 14 dari 14 contract test, 158 dari 158 pemeriksaan browser M1 dan regresi, 103 dari 103 pemeriksaan browser M2, tanpa error console.
+- RTM: 21 baris Selesai, 2 Selesai dengan uji browser belum lengkap, 10 Selesai sebagian, 61 Draft. Selesai berarti terimplementasi dan teruji, belum disahkan pemilik produk.
+- Gap: G17 selesai. G21 selesai untuk impor. G03 dan G19 diterapkan dari usulan dan menunggu pengesahan. G22 dan G23 baru.
+- Kualitas data apa adanya: 0 unit terverifikasi, 1.153 isu terbuka, 2.423 unit berkode ganda tertahan sampai diputuskan manusia.
+- Matching, simulasi, proposal, negosiasi dan kontrak belum diimplementasikan. Itu lingkup M3 sampai M6.
+
+Setelah M1 (22 Desember 2026, dipertahankan sebagai riwayat):
 
 - Fondasi platform berjalan: PostgreSQL dengan 5 migrasi, lima role dengan policy terpusat, registrasi dan onboarding, organisasi dengan PIC tunggal, claim dan mandat, workspace per role, dua bahasa, 16 dari 96 operasi `/api/v1`.
 - Marketplace existing dipertahankan dan lulus regresi.
@@ -38,16 +52,33 @@ Jumlah baris berasal dari `Brightspace_Paket_4_RTM.csv`. K berarti arah produk s
 |---|---|---|---|---|---|---|
 | M0 | Existing system assessment dan development preparation | di luar RTM | — | — | 1 minggu | Selesai 22 Desember 2026. CONDITIONALLY READY FOR M1 |
 | M1 | Akses, bilingual, akun, organisasi, kewenangan | 12 | 12 / 0 | 10 / 2 | 2–3 minggu | Selesai dengan catatan 22 Desember 2026. 8 lulus, 4 lulus sebagian |
-| M2 | Katalog, alokasi, rekonsiliasi, brief | 21 | 19 / 2 | 14 / 7 | 2–4 minggu | Belum dimulai. Menunggu instruksi |
+| M2 | Commercial master data dan data governance (katalog, alokasi, rekonsiliasi, brief) | 21 | 19 / 2 | 14 / 7 | 2–4 minggu | Selesai dengan catatan 22 Desember 2026. 13 lulus, 2 lulus dengan uji browser belum lengkap, 6 lulus sebagian. Release 0 ditinjau |
 | M3 | GIS, matching, partner assessment, expansion plan | 26 | 22 / 4 | 16 / 10 | 3–5 minggu | Belum dimulai |
 | M4 | Pipeline, simulasi, proposal, inbox | 17 | 14 / 3 | 8 / 9 | 2–3 minggu | Belum dimulai |
 | M5 | Negosiasi, bidding, hold, kontrak, renewal | 12 | 11 / 1 | 6 / 6 | 3–5 minggu | Belum dimulai |
 | M6 | Opening, BI, atribusi, hardening, UAT | 6 | 5 / 1 | 1 / 5 | 2–3 minggu | Belum dimulai |
 | Jumlah | | 94 | 83 / 11 | 55 / 39 | 15–24 minggu | |
 
-Register lain: 10 NFR, 96 contract check (CT), 15 langkah UAT. Setelah M1: 16 CT lulus (6 di antaranya dengan penyimpangan tercatat), 80 Belum diuji. NFR dan UAT belum diuji secara formal.
+Register lain: 10 NFR, 96 contract check (CT), 15 langkah UAT. Setelah M2: 28 CT lulus (11 di antaranya dengan penyimpangan tercatat), 5 tertahan layanan file, 63 Belum diuji. NFR dan UAT belum diuji secara formal. Setelah M1 (riwayat): 16 CT lulus, 80 Belum diuji.
 
 ## 3. Kondisi repository saat ini (Existing Behavior)
+
+### 3.0 Setelah M2
+
+Diperiksa 22 Desember 2026. Hanya aspek yang berubah terhadap 3.1.
+
+| Aspek | Kondisi aktual |
+|---|---|
+| Modul | `platform` (M1), `governance`, `inventory`, `partner`. Tiap modul memiliki `domain/`, `application/` dan satu `index.ts`. |
+| Penyimpanan | 43 tabel. Data marketplace dibaca dari database lewat read model di memori (DEC-360). Berkas `data/*.json` menjadi sumber impor dan tidak diubah. |
+| Halaman baru | `/dashboard/assets`, `/dashboard/stations/{id}`, `/dashboard/units/{id}`, `/dashboard/data`, `/dashboard/data/issues/{id}`, `/dashboard/data/batches/{id}`, `/dashboard/partners`, `/dashboard/partners/{id}`, `/dashboard/brands`, `/dashboard/brands/formats/{id}`, `/dashboard/shortlist`. |
+| Marketplace | Empat label status (Tersedia, Tersewa, Akan tersedia, Perlu konfirmasi), lima cara tarif, "Belum tersedia" untuk nilai kosong, chip saringan, asal data, simpan lokasi. URL lama tetap berlaku. |
+| API | 28 operasi `/api/v1` (API_M1.md, API_M2.md). |
+| Otorisasi | 44 aksi pada policy. Dealer hanya bertindak pada SPBU yang mandatnya ia pegang. NFR tidak menetapkan tarif. |
+| Impor | `npm run db:import -- snapshot`, `reference`, `status`, `rollback`. Impor ulang versi yang sama tidak mengubah apa pun. |
+| Fixture | S1 (unit A, B dan gabungan C), S2 (tanpa tarif, on request), S3 (kontrak berakhir masih ditempati, akan tersedia, dua unit berkode sama), tiga brand, empat format, dua brief. Semuanya berlabel sintetis. |
+| Bahasa | Kamus 1.295 kunci untuk workspace. Teks marketplace masih Indonesia saja. |
+| Pengujian | Unit (38), integrasi (53), kontrak API (14), browser (158 dan 103). Belum ada CI. |
 
 ### 3.1 Setelah M1
 
@@ -172,6 +203,18 @@ Tidak ditemukan konflik antara 24 business rule dalam instruksi pengguna dan Pak
 
 Hanya hal yang material. Pilihan teknis rutin dicatat sebagai asumsi kerja di DECISIONS.md dan akan dipakai kecuali dikoreksi.
 
+Setelah M2. Nomor 1 sampai 4 dan 6 sampai 7 pada tabel M1 di bawah belum dijawab dan tetap berlaku. Nomor 5 (G19) sudah berjalan dari usulan:
+
+| No. | Yang dibutuhkan | Dibutuhkan sebelum | Kondisi saat ini dan rekomendasi |
+|---|---|---|---|
+| 8 | Perlakuan nilai 0 di sumber (DEC-356, G19). | Matching pada M3 | Sudah berjalan: nilai 0 disimpan kosong dengan catatan. Nilai asli ada di baris sumber. Sahkan atau revisi. |
+| 9 | Siapa yang membuat data berstatus Verified (DEC-359). | Matching pada M3 | Usulan: pernyataan dealer bermandat dan verifikasi Officer. Perlu konfirmasi. |
+| 10 | Siklus brief dan aturan kriteria privat (DEC-361, G03). | Matching pada M3 | Sudah berjalan dari usulan GAPS.csv. Termasuk: NFR mengetahui bahwa batas sewa dinyatakan, tanpa nilainya. |
+| 11 | Daftar kriteria brief (DEC-362) dan ambang kesegaran data (DEC-365). | Rancangan matching M3 | Usulan teknis. |
+| 12 | Pemilik data dan aturan penyelesaian antrean rekonsiliasi (G22). | Transaksi pada M5 | 2.423 unit berkode ganda tertahan. |
+| 13 | Perbaikan kontrak OpenAPI: batas `lat` dan `lng`, bukti berupa berkas (G23). | M4 | Lihat API_M2.md bagian 2 dan 3. |
+| 14 | Ruang disk mesin pengembangan (99% terpakai). | M3 | Kosongkan sebelum memasang PostGIS dan data GIS. |
+
 Setelah M1:
 
 | No. | Yang dibutuhkan | Dibutuhkan sebelum | Kondisi saat ini dan rekomendasi |
@@ -207,7 +250,14 @@ Sebelum M1 (riwayat). Nomor 1 dan 2 terjawab oleh otorisasi M1 (DEC-338, DEC-343
 
 ## 9. Langkah berikutnya
 
-M1 selesai. M2 tidak dimulai sebelum ada instruksi. Urutan yang direkomendasikan:
+M2 selesai dan Release 0 sudah ditinjau. M3 tidak dimulai sebelum ada instruksi. Urutan yang direkomendasikan:
+
+1. Pengguna meninjau `milestones/M2.md` bagian 8 dan `RELEASE_0_REVIEW.md`, lalu memutuskan butir pada bagian 7.
+2. UAT U01, U02 dan U03 dijalankan pada server dev.
+3. Ruang disk dikosongkan dan PostGIS dipasang (perlu izin).
+4. Slice pertama M3 sesuai `milestones/M3.md`.
+
+Riwayat (setelah M1). Urutan yang direkomendasikan saat itu:
 
 1. Pengguna meninjau laporan M1 dan memutuskan nomor 1 sampai 5 pada bagian 7.
 2. Slice pertama M2 sesuai `milestones/M2.md`: adapter database untuk katalog, lalu impor potret sebagai source batch dengan karantina.
@@ -228,3 +278,4 @@ Rincian persiapan ada di IMPLEMENTATION_PLAN.md bagian 10.
 | 2026-12-22 | Dibuat dari pembacaan Paket 1 sampai 4 dan inspeksi repository (RUN-20261222-01). |
 | 2026-12-22 | M0 selesai: status, hasil baseline RUN-20261222-02, temuan 13 sampai 16, G19 sampai G21. Koreksi: luas bernilai 0 (bukan kosong) pada 912 baris, daya kosong 6.221 dan nol 4.534. |
 | 2026-12-22 | M1 selesai: ringkasan, status milestone, kondisi repository 3.1, keputusan yang dibutuhkan dan langkah berikutnya diperbarui. Isi sebelum M1 dipertahankan sebagai riwayat. |
+| 2026-12-22 | M2 selesai dan Release 0 ditinjau: ringkasan, status milestone, kondisi repository 3.0, keputusan nomor 8 sampai 14 dan langkah berikutnya ditambahkan. Isi sebelum M2 dipertahankan sebagai riwayat. |
