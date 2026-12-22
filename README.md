@@ -1,9 +1,10 @@
 # Brightspace v2 (replika)
 
 Replika situs Pertamina Brightspace untuk prototipe ALP, dibuat dengan Next.js 16 (App Router) dan Tailwind CSS 4.
-Proyek ini berisi situs dasarnya: halaman publik, peta jelajah lahan, Best Use Recommendation (setelah login),
-login replika, dan dashboard kosong per peran.
-Fitur BrightMatch belum ada; proyek ini fondasi untuk membangunnya dari awal.
+Proyek ini berisi situs dasarnya (halaman publik, peta jelajah lahan, Best Use Recommendation) dan fondasi platform
+BrightMatch hasil milestone M1: akun dan sesi di PostgreSQL, lima peran, organisasi dan PIC, klaim dan mandat SPBU,
+onboarding, workspace per peran, dua bahasa, serta API v1 untuk operasi akun dan organisasi.
+Fitur matching, penawaran dan simulasi belum ada. Rencana dan status per milestone ada di `docs/brightmatch/`.
 
 > Ini bukan situs resmi. Logo, tampilan, dan data adalah milik Pertamina Patra Niaga. Pakai hanya secara
 > lokal untuk prototipe, dan jangan dipasang di alamat publik tanpa izin. Pita "Replika prototipe" dan
@@ -11,11 +12,13 @@ Fitur BrightMatch belum ada; proyek ini fondasi untuk membangunnya dari awal.
 
 ## Menjalankan
 
-Butuh Node 20.9 ke atas dan Python 3.
+Butuh Node 24 ke atas, Python 3, dan PostgreSQL 17 (hanya programnya; klaster dibuat proyek ini sendiri).
 
 ```bash
 npm install
 npm run data        # sekali saja: membangun data/*.json dari ../out/data.json dan ../out/gambar
+npm run db:init     # sekali saja: klaster PostgreSQL lokal di var/pg dan .env.local
+npm run db:migrate && npm run db:seed
 npm run dev         # http://localhost:3220
 ```
 
@@ -24,10 +27,15 @@ npm run dev         # http://localhost:3220
 | `npm run dev` | server pengembangan di port 3220 |
 | `npm run build`, `npm start` | build produksi dan menjalankannya di port 3220 |
 | `npm run typecheck` | `next typegen` lalu `tsc --noEmit` |
-| `npm test` | uji unit (`tests/*.test.mjs`) |
-| `npm run uji-peramban` | uji interaksi di Chrome headless; butuh server berjalan dan akun uji |
+| `npm test` | uji unit (`tests/*.test.mjs`, `tests/unit`) |
+| `npm run test:integration` | uji integrasi use case pada database uji |
+| `npm run test:api` | uji kontrak `/api/v1` pada instans uji (port 3223) |
+| `npm run uji-peramban` | uji kontrak API lalu uji interaksi di Chrome headless, pada instans uji sendiri |
+| `npm run db:*` | klaster, migrasi dan data awal; lihat `db/README.md` |
 | `npm run data` | membangun ulang `data/*.json` dari hasil scrape di `../out` |
-| `npm run akun-uji` | membuat 21 akun uji (1 admin, 10 tenant, 10 pengelola SPBU) |
+
+Konfigurasi dibaca dari variabel lingkungan dan diperiksa saat dipakai (`src/shared/config.ts`); contohnya di `.env.example`.
+Uji integrasi, API dan peramban mengosongkan database `brightspace_test` sendiri dan tidak menyentuh server dev.
 
 Data berasal dari hasil scrape di `../out` (6.627 SPBU, 33.990 lahan, per 14 November 2026). Foto disajikan
 dari `../out/gambar/berkas` lewat `/foto/[sha]`; letaknya bisa diganti dengan variabel lingkungan `GAMBAR_DIR`.
@@ -87,36 +95,47 @@ Tiga hal berubah setelah login, mengikuti Brightspace asli (dilihat 21 Desember 
 Belum ada di replika: panel analitik untuk tenant di situs asli (tabel Best Use lengkap dengan pencarian, POI di peta,
 trafik, demografi, dan info area). Keberadaannya terbaca dari skrip halaman, tetapi tampilannya belum pernah terlihat.
 
-## Login dan peran
+## Akun, peran dan workspace
 
-Login memakai email dan password akun replika, bukan akun Pertamina. Password selalu dibuat sistem, jadi tidak
-ada yang perlu mengetik kata sandi miliknya sendiri di situs yang tampilannya mirip Brightspace.
+Login memakai email dan password akun replika, bukan akun Pertamina. Peringatan itu tampil di formulir login dan
+di setiap formulir yang meminta password baru.
 
-- Peran: `admin`, `tenant`, `spbu` (pengelola SPBU, terikat pada satu SPBU).
-- Saat pertama dijalankan, akun `admin@brightspace.test` dibuat sendiri dan password-nya ditulis ke `data/akun-awal.txt`.
-- `npm run akun-uji` menulis password akun uji ke `data/akun-uji.txt`.
-- Admin menambah akun, mengganti password, dan menonaktifkan akun di `/dashboard/admin`. Password baru tampil sekali saja.
-- Akun, sesi, dan kedua berkas password ada di `data/` dan tidak ikut git.
+- Peran (satu akun satu peran): `manager` (NFR Manager), `officer` (NFR Officer), `tenant` (Corporate Tenant),
+  `dealer` (Dealer Owner), `admin` (Technical Administrator).
+- Corporate Tenant dan Dealer Owner mendaftar sendiri di `/register`, memverifikasi email, lalu melengkapi profil
+  dasar di `/onboarding`. Akun internal Pertamina dibuat lewat undangan dari Technical Administrator.
+- Email tidak pernah dikirim keluar. Tautan verifikasi, undangan dan reset ditulis ke kotak surat sandbox di
+  `/dev/mailbox`; halaman itu tidak ada pada build produksi.
+- Akun sintetis untuk demo dibuat `npm run db:seed`; password acaknya ada di `var/akun-sintetis.txt` (tidak ikut git).
+- Hak akses diputuskan satu fungsi (`src/modules/platform/domain/policy.ts`) dari peran, organisasi, status PIC dan
+  mandat. Technical Administrator tidak memiliki hak keputusan bisnis.
+- Workspace (`/dashboard`) memakai kerangka yang sama untuk semua peran; menunya mengikuti peran dan hanya memuat
+  halaman yang sudah berfungsi.
 
 ## Susunan kode
 
-Nama berkas, variabel, dan komentar memakai bahasa Indonesia.
+Kode baru BrightMatch memakai penamaan Inggris; kode replika yang sudah ada tetap berbahasa Indonesia.
 
 ```text
-src/app/            layout akar, aksi server (aksi-akun.ts), rute foto
-src/app/(situs)/    halaman dengan navbar dan footer (beranda, daftar, detail, dashboard, ...)
-src/app/map/lahan/  peta jelajah layar penuh dan rute datanya (di luar grup (situs))
-src/components/     komponen tampilan; yang interaktif bertanda "use client"
-src/lib/data.ts     memuat data/*.json dan pencarian/saringan
-src/lib/peta.ts     data peta jelajah; peta-bersama.ts berisi tipe dan tetapan yang dipakai peramban juga
-src/lib/jenis-usaha.ts  aturan jenis usaha dan hitungan gap (murni, diuji `npm test`); bestuse.ts memakainya per SPBU
-src/lib/akun.ts     akun, password, sesi (berkas JSON di data/)
-src/lib/sesi.ts     akunSaatIni, wajibMasuk, wajibPeran, wajibAdmin
-src/lib/gaya.ts     varian kelas Tailwind (tombol, kartu, lencana)
-src/app/globals.css tema Tailwind: warna, breakpoint, utilitas wadah/tombol/isian
-src/proxy.ts        mengalihkan /dashboard ke /?masuk=1 bila belum ada kuki sesi
-scripts/            siapkan_data.py, buat_akun_uji.mjs
+src/modules/platform/   modul platform (modular monolith)
+  domain/               aturan murni: peran, policy, password, profil, navigasi
+  application/          use case: auth, akun, organisasi, klaim dan mandat, transfer PIC, workspace
+  index.ts              satu-satunya pintu masuk bagi src/app dan modul lain
+src/shared/             konfigurasi, koneksi database dan transaksi, galat, validasi, audit, logger, i18n
+src/app/(situs)/        halaman publik, registrasi, aktivasi, lupa password, onboarding
+src/app/(workspace)/    workspace per peran di bawah /dashboard
+src/app/api/v1/         Route Handler sesuai OpenAPI; memanggil use case yang sama dengan Server Action
+src/app/actions/        Server Action (auth, onboarding, workspace)
+src/app/map/lahan/      peta jelajah layar penuh dan rute datanya
+src/components/         komponen tampilan; ui/ berisi komponen bersama, workspace/ kerangka dan formulir workspace
+src/lib/                adaptor Next (auth.ts, i18n.ts, actions.ts, api.ts) dan pustaka marketplace (data.ts, peta.ts, ...)
+src/proxy.ts            mengalihkan /dashboard dan /onboarding ke /?masuk=1 bila belum ada kuki sesi
+db/migrations/          migrasi SQL bernomor; scripts/db/ berisi runner, seed dan pengelola klaster
+tests/                  unit/, integration/, api/, peramban/
 ```
+
+Modul di `src/modules` dan `src/shared` memakai impor relatif berakhiran `.ts` dan tidak bergantung pada Next,
+supaya dapat dijalankan langsung oleh `node --test`.
 
 ## Catatan Next.js 16
 
@@ -125,16 +144,20 @@ panduan di `node_modules/next/dist/docs/` seperti diminta `AGENTS.md`. Pola yang
 
 - Yang membaca `searchParams`, `params`, atau kuki harus berada di dalam `<Suspense>`. Komponen halaman tetap
   sinkron dan meneruskan janji `searchParams` ke komponen anak yang asinkron.
-- Sesi dibaca lewat `akunSaatIni()`; fungsi itu memanggil `await io()` sesudah `cookies()` supaya pemeriksaan
-  jam dan berkas sesi tidak ikut prarender.
+- Sesi dibaca lewat `getActor()` (`src/lib/auth.ts`); fungsi itu memanggil `await io()` sesudah `cookies()` supaya
+  pembacaan database tidak ikut prarender. Hasilnya sengaja tidak di-cache antarpermintaan, sehingga sesi yang
+  dicabut atau PIC yang berganti berlaku seketika.
 - `notFound()` dari halaman situs memakai `src/app/(situs)/not-found.tsx`; alamat yang tidak cocok dengan rute mana pun
   memakai `src/app/not-found.tsx`, yang memasang kerangka situs sendiri.
-- Setiap halaman baru di bawah `/dashboard` diawali `wajibMasuk()` atau `wajibPeran()` dan butuh `loading.tsx`
-  sendiri di foldernya, supaya pindah antarhalaman dashboard langsung terasa.
-- Setiap aksi server memeriksa sesi dan peran sendiri; jangan mengandalkan `proxy.ts` atau layout saja.
+- Setiap halaman baru di bawah `/dashboard` diawali `requireWorkspaceActor()` atau `requireRole()`;
+  `loading.tsx` di folder dashboard menjadi tampilan tunggu saat berpindah halaman.
+- Setiap aksi server dan Route Handler memeriksa sesi sendiri, dan use case memeriksa izinnya lewat policy;
+  jangan mengandalkan `proxy.ts`, layout, atau tombol yang disembunyikan.
 - Formulir saring memakai `next/form` dan diberi `key` dari isi alamat, sehingga "Reset" benar-benar mengosongkan isian.
 
 ## Menambah fitur
 
-Fitur per peran ditambahkan sebagai halaman di bawah `src/app/(situs)/dashboard/`, lalu didaftarkan di
-`src/components/MenuDasbor.tsx`. Menu situs ada di `src/components/NavbarMenu.tsx`.
+Halaman workspace ditambahkan di bawah `src/app/(workspace)/dashboard/` dan didaftarkan di
+`src/modules/platform/domain/navigation.ts` (menu dan peran yang boleh membukanya; uji unit memeriksa keduanya
+selaras). Teks antarmuka ditambahkan di `src/shared/i18n/id.ts` dan `en.ts`; uji unit gagal bila kuncinya berbeda.
+Menu situs publik ada di `src/components/Navbar.tsx`.
