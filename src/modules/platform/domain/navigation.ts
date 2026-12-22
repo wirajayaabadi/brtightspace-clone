@@ -34,6 +34,8 @@ export function workspaceNavigation(actor: Actor): NavItem[] {
     items.push({ key: "plans", href: "/dashboard/plans", icon: "signpost-split", section: "workspace" });
   }
   if (nfr) items.push({ key: "portfolio", href: "/dashboard/portfolio", icon: "bar-chart-steps", section: "workspace" });
+  // Commercial pipeline (M4): opportunities for every party of a case.
+  if (actor.role !== "admin") items.push({ key: "pipeline", href: "/dashboard/pipeline", icon: "kanban", section: "workspace" });
   items.push({ key: "notifications", href: "/dashboard/notifications", icon: "bell", section: "workspace" });
 
   if (can(actor, "claim.review")) items.push({ key: "reviews", href: "/dashboard/reviews", icon: "clipboard-check", section: "governance" });
@@ -66,6 +68,7 @@ export const PAGE_ROLES: Record<string, readonly Actor["role"][]> = {
   "/dashboard/matching": ["tenant", "officer", "manager"],
   "/dashboard/plans": ["tenant", "officer", "manager"],
   "/dashboard/portfolio": ["officer", "manager"],
+  "/dashboard/pipeline": ["tenant", "dealer", "officer", "manager"],
   "/dashboard/analysis": ["officer", "manager"],
   "/dashboard/admin": ["admin"],
   "/dashboard/audit": ["admin", "manager"],

@@ -3,6 +3,7 @@
  * Parameters are written {name}. Keep `en.ts` in step: the unit tests fail when the keys differ.
  */
 import { idM3 } from "./id-m3.ts";
+import { idM4 } from "./id-m4.ts";
 
 export const id = {
   // Common
@@ -1326,6 +1327,7 @@ export const id = {
   "overview.work_title": "Pekerjaan Anda",
   "overview.work_text": "Halaman kerja yang tersedia untuk peran Anda.",
   ...idM3,
+  ...idM4,
 } as const;
 
 export type MessageKey = keyof typeof id;

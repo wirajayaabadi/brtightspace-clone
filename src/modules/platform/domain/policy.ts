@@ -44,6 +44,9 @@ export const ACTIONS = [
   "parameter.read", "parameter.publish", "weight_set.publish", "matching.run", "matching.read", "matching.feedback", "matching.evaluate",
   // portfolio optimization and expansion planning (M3)
   "rubric.publish", "assessment.create", "assessment.read", "assessment.validate", "plan.manage", "plan.read",
+  // commercial pipeline, private financial feasibility, proposals, messaging (M4)
+  "file.upload", "opportunity.create", "opportunity.read", "opportunity.manage", "opportunity.close", "opportunity.advance", "opportunity.unit.decide",
+  "simulation.manage", "simulation.share", "simulation.read_shared", "proposal.manage", "proposal.read", "proposal.respond", "thread.participate",
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 
@@ -59,6 +62,8 @@ export const BUSINESS_ACTIONS: readonly Action[] = [
   "geo.read", "geo.save_station", "enrichment.manage", "outlet.manage", "outlet.read",
   "parameter.read", "parameter.publish", "weight_set.publish", "matching.run", "matching.read", "matching.feedback", "matching.evaluate",
   "rubric.publish", "assessment.create", "assessment.read", "assessment.validate", "plan.manage", "plan.read",
+  "file.upload", "opportunity.create", "opportunity.read", "opportunity.manage", "opportunity.close", "opportunity.advance", "opportunity.unit.decide",
+  "simulation.manage", "simulation.share", "simulation.read_shared", "proposal.manage", "proposal.read", "proposal.respond", "thread.participate",
 ];
 
 export type Target = {
@@ -276,6 +281,58 @@ export function decide(actor: Actor | null, action: Action, target: Target = {})
       // A plan may carry the tenant's own budget assumptions (business rule 15): NFR reads only the plan of a prospect it keeps.
       if (role === "tenant" && sameOrganization) return allow("member");
       return nfr && target.prospect === true ? allow("prospect_kept_by_nfr") : deny("private_to_organization");
+
+    // ---- Private files. What a file may be read by is decided from the object it belongs to, at each download (G08).
+    case "file.upload":
+    case "thread.participate":
+      // Membership of the thread, and the right to the object a file is attached to, are checked by the use case.
+      return allow("business_role");
+
+    // ---- Commercial pipeline. An opportunity exists only by a recorded promotion (business rule 23).
+    case "opportunity.create":
+      if (nfr) return allow("nfr_pipeline");
+      return role === "tenant" && sameOrganization && actor.isPic ? allow("pic_of_organization") : deny("not_pic_of_organization");
+
+    case "opportunity.read":
+      if (nfr) return allow("nfr_pipeline");
+      if (role === "tenant" && sameOrganization) return allow("member");
+      // A dealer reads an opportunity only through a unit of a station it holds a mandate for.
+      return dealerWithMandate ? allow("active_mandate") : deny("no_scope");
+
+    case "opportunity.manage":
+      return nfr ? allow("nfr_pipeline") : deny("nfr_only");
+
+    case "opportunity.close":
+    case "opportunity.advance":
+      // NFR closes or advances a case it manages; the tenant's PIC speaks for the tenant's own interest.
+      if (nfr) return allow("nfr_pipeline");
+      return role === "tenant" && sameOrganization && actor.isPic ? allow("pic_of_organization") : deny("not_pic_of_organization");
+
+    case "opportunity.unit.decide":
+      // Only the dealer says whether its own space may be offered (flow F01 step 05, business rule 5).
+      return dealerWithMandate ? allow("active_mandate") : deny("no_active_mandate");
+
+    // ---- Financial feasibility is the tenant's private work (business rule 15). NFR reads only what a grant names.
+    case "simulation.manage":
+      return role === "tenant" && sameOrganization ? allow("own_private_data") : deny("private_to_tenant");
+
+    case "simulation.share":
+      return role === "tenant" && sameOrganization && actor.isPic ? allow("pic_of_organization") : deny("tenant_pic_only");
+
+    case "simulation.read_shared":
+      // Entry to the shared projection. Which metrics come back is decided per grant, per reader, per request.
+      return nfr ? allow("by_grant_only") : deny("nfr_only");
+
+    // ---- Proposals are NFR's offer to one organisation. The recipient reads the sent version only.
+    case "proposal.manage":
+      return nfr ? allow("nfr_pipeline") : deny("nfr_only");
+
+    case "proposal.read":
+      if (nfr) return allow("nfr_pipeline");
+      return role === "tenant" && sameOrganization ? allow("recipient") : deny("other_organization");
+
+    case "proposal.respond":
+      return role === "tenant" && sameOrganization && actor.isPic ? allow("pic_of_organization") : deny("tenant_pic_only");
   }
 }
 
