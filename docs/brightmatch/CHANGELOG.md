@@ -4,7 +4,7 @@ Perubahan dicatat per tanggal, yang terbaru di atas. Setiap entri menyebut miles
 
 ## 2026-12-23 • M6 • Performance Monitoring, Business Intelligence & Stabilization (Release 2)
 
-Bukti RUN-20261223-09. Laporan di `milestones/M6.md` bagian 8, tinjauan dan keputusan kesiapan di `RELEASE_2_REVIEW.md` (CONDITIONALLY READY). Dikerjakan dan diuji pada database lokal. Belum di-commit, belum dipasang pada database cloud dan belum di-push: menunggu keputusan pengguna.
+Bukti RUN-20261223-09. Laporan di `milestones/M6.md` bagian 8, tinjauan dan keputusan kesiapan di `RELEASE_2_REVIEW.md` (CONDITIONALLY READY). Dikerjakan dan diuji pada database lokal. Belum di-commit, belum dipasang pada database cloud dan belum di-push saat ditutup. Pada hari yang sama, atas instruksi pengguna: di-commit (`b6d40ad`), migrasi 0022 sampai 0024 dipasang pada database cloud, lalu di-push (RUN-20261223-10).
 
 ### Ditambahkan
 

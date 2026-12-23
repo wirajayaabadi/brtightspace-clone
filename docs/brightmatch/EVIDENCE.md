@@ -600,3 +600,24 @@ Acceptance criteria M4:
 - Yang tidak dijalankan: UAT bersama pengguna (15 langkah berstatus lulus pada uji otomatis saja); pengukuran pada database cloud dan deployment; ketersediaan (NFR-06); pembaca layar dan uji kontras warna; latihan pemulihan pada penyimpanan cloud; uji beban di atas 20 klien; sepuluh operasi API (enam tertahan, empat belum diuji).
 - Catatan: tidak ada pemeriksaan yang dihapus atau dilonggarkan untuk meluluskan uji. Perbaikan pada uji tercatat pada baris masing-masing. Hasil ukur lengkap di `var/perf/*.json` (tidak masuk repository).
 - Reviewer dan tanggal penerimaan: belum ditinjau.
+
+### RUN-20261223-10 • Pemasangan M6 pada database cloud dan deployment
+
+- Run ID, waktu dan zona waktu: RUN-20261223-10, 23 Desember 2026, WIB (UTC+7).
+- Dasar: instruksi pengguna "commit, push dan migrasi" setelah laporan penutup M6.
+- Environment: database development Supabase cloud (skema `brightspace`), repository `origin/main`, deployment Vercel milik pengguna.
+
+| Langkah | Hasil aktual | Status |
+|---|---|---|
+| Pemeriksaan berkas yang di-commit | 95 berkas; tidak ada berkas `.env`, akun, sertifikat, dump, potret layar atau isi `var/`; tidak ada alamat koneksi atau kunci di dalamnya | Lulus |
+| Commit lokal | `b6d40ad` di atas `f068b9e` | Selesai |
+| Status migrasi cloud sebelum | 21 migrasi diterapkan (terakhir `0021_contract`) | Sesuai |
+| `npm run db:migrate` pada cloud | `0022_monitoring`, `0023_economics`, `0024_attribution` diterapkan; konfigurasi demo tidak menambah apa pun | Lulus |
+| Status migrasi cloud sesudah | 24 migrasi diterapkan (terakhir `0024_attribution`) | Lulus |
+| Pemeriksaan baca saja pada cloud | Skema `brightspace`; 11 dari 11 tabel M6 ada dan kosong; 30 indeks pada tabel itu; parameter `monitoring` aktif berlabel demo; data lama utuh (6.630 SPBU) | Lulus |
+| `git push origin main` | `f068b9e..b6d40ad` | Selesai |
+| Status commit di GitHub | Vercel: success, "Deployment has completed" | Lulus |
+
+- Yang tidak dijalankan: membuka halaman pada deployment (alamatnya tidak ada di repository) dan alur M6 pada deployment; uji yang menulis data tidak dijalankan terhadap database cloud.
+- Catatan: migrasi dipasang sebelum push, sehingga deployment tidak pernah menjalankan kode M6 tanpa tabelnya. TD-81 tetap berlaku pada deployment. Temuan terbuka Release 2 (TD-97, TD-98, UAT) tidak berubah oleh pemasangan ini.
+- Reviewer dan tanggal penerimaan: belum ditinjau.

@@ -37,7 +37,7 @@ Alasan, dari bukti pengujian aktual:
 | Seluruh parameter berlabel demo dan sebagian besar keputusan masih asumsi kerja | G25. Dari 104 keputusan pada `DECISIONS.md`, 8 berasal dari atau dikonfirmasi pengguna; 96 lainnya asumsi kerja atau usulan yang menunggu review, termasuk DEC-407 sampai DEC-427 | Review pemilik bisnis; penerbitan parameter berlabel approved |
 | Occupancy belum dapat diukur pada data nyata | Seluruh unit impor belum diverifikasi; penyebut 0 (TD-97) | Verifikasi unit oleh pihak yang berwenang |
 | Angka "gerai beroperasi" dapat memuat gerai tanpa kontrak berjalan | Status gerai hanya berubah lewat observasi orang; pada regresi penuh, gerai dari kontrak yang sudah diakhiri tetap terhitung beroperasi (TD-98) | Keputusan aturan, lalu penanda atau isu otomatis |
-| M6 belum terpasang pada database cloud dan deployment | Migrasi 0022 sampai 0024 hanya lokal | Keputusan pengguna: commit, migrasi, push |
+| M6 belum diuji pada database cloud dan deployment | Saat tinjauan ini ditulis migrasi 0022 sampai 0024 hanya lokal. Dipasang dan di-push setelahnya pada 23 Desember 2026 (RUN-20261223-10); alur M6 belum dicoba di sana | Coba alur M6 pada deployment dengan akun uji coba |
 | Tiga target mutu belum terbukti | NFR-06 ketersediaan dan NFR-10 Blocked; NFR-07 Passed sebagian (bagian 5) | Lingkungan pilot; persetujuan kategori data; audit aksesibilitas oleh manusia |
 | Prasyarat operasional belum ada | Berkas privat di disk server, tanpa penjadwal, tanpa email, tanpa backup terjadwal (TD-81, TD-45, TD-36, TD-96) | Diselesaikan sebelum pilot (Release 3) |
 
@@ -197,7 +197,7 @@ Temuan yang ditutup selama M6 ada di `milestones/M6.md` bagian 8 dan `TEST_REPOR
 
 | No | Keputusan | Pemilik | Rujukan |
 |---|---|---|---|
-| 1 | Commit M6, pemasangan migrasi 0022 sampai 0024 pada database cloud, lalu push | Pengguna | `db/README.md` |
+| 1 | Commit M6, pemasangan migrasi 0022 sampai 0024 pada database cloud, lalu push. Selesai 23 Desember 2026 (RUN-20261223-10) | Pengguna | `db/README.md` |
 | 2 | Pengesahan parameter analisis, transaksi dan pemantauan | NFR Manager | G25; DEC-420 |
 | 3 | Aturan hak Pertamina, fee dan identitas penerimaan | Pemilik bisnis | DEC-422; DEC-423 |
 | 4 | Definisi BI dan atribusi | Pemilik bisnis | DEC-421; DEC-424; DEC-425 |

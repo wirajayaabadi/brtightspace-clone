@@ -65,9 +65,10 @@ oleh penjalan uji) dan, sejak hari yang sama atas instruksi pengguna, **pada dat
 6 trigger M5 diperiksa ada; parameter `transaction` dan templat kontrak berlabel demo). Migrasi dipasang lebih dulu, baru
 kemudian kode M5 di-push. Urutan itu berlaku juga untuk migrasi berikutnya (0022 dan seterusnya).
 
-Status M6 per 23 Desember 2026: migrasi 0022 sampai 0024 terpasang **hanya pada database lokal** (`brightspace_test` dan
+Status M6 per 23 Desember 2026: migrasi 0022 sampai 0024 diuji **pada database lokal** (`brightspace_test` dan
 salinan kinerja `brightspace_perf`). Pada salinan data pengembangan, 13 migrasi (0012 sampai 0024) berjalan bersih
-dalam satu kali jalan. Database cloud masih pada 21 migrasi sampai pengguna memutuskan pemasangannya.
+dalam satu kali jalan. Pada hari yang sama, atas instruksi pengguna, ketiga migrasi dipasang pada database cloud
+(24 migrasi, tabel M6 kosong, parameter `monitoring` berlabel demo), lalu kode M6 di-push (RUN-20261223-10).
 
 ## Latihan backup dan pemulihan (M6)
 
