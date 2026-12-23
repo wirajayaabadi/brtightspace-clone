@@ -470,3 +470,21 @@ Acceptance criteria M4:
 - Yang tidak dijalankan: uji pada deployment Vercel itu sendiri; build, uji integrasi, API dan peramban tidak diulang setelah perubahan kecil ini.
 - Reviewer dan tanggal penerimaan: belum ditinjau.
 
+### RUN-20261223-05 • Foto dari bucket R2 bila salinan lokal tidak ada (TD-77)
+
+- Run ID, waktu dan zona waktu: RUN-20261223-05, 23 Desember 2026, WIB (UTC+7).
+- Environment, revisi aplikasi dan versi kontrak: mesin pengembang, Node 24.4.1, build produksi Next 16.5.3. Database development di Supabase cloud (hanya membaca). Revisi git lokal: commit di atas e477697.
+- ID FR, BR, story, AC, TC atau CT, UAT atau NFR: laporan pengguna, foto tidak tampil pada deployment Vercel.
+
+| Pemeriksaan | Hasil aktual | Status |
+|---|---|---|
+| `npx tsc --noEmit` | exit code 0 | Lulus |
+| `npm test` (unit) | 123 test, 123 lulus. Uji baru `photo-store`: kunci objek, tanpa pengaturan tidak ada permintaan, permintaan bertanda tangan ke endpoint akun, objek tidak ada dan bucket tak terjangkau menghasilkan null (dengan `fetch` tiruan) | Lulus |
+| `next build` | exit code 0, tanpa peringatan | Lulus |
+| `next start` dengan folder foto lokal: `/foto/<sha>` dan `?k=1` | 200 `image/webp` (10.286 dan 6.062 byte) | Lulus |
+| `next start` tanpa folder foto dan tanpa R2 (keadaan Vercel saat ini) | 307 ke `/assets/placeholder.webp`, yang menjawab 200 `image/webp` | Lulus |
+| Hash tidak sah | 404 | Lulus |
+
+- Yang tidak dijalankan: pengambilan dari bucket R2 sungguhan (kredensial belum ada di environment brightspace-v2), uji pada deployment Vercel, uji integrasi, API dan peramban.
+- Reviewer dan tanggal penerimaan: belum ditinjau.
+

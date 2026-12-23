@@ -2,6 +2,20 @@
 
 Perubahan dicatat per tanggal, yang terbaru di atas. Setiap entri menyebut milestone, ID requirement bila ada, dan bukti di EVIDENCE.md. Perubahan yang belum diuji ditandai demikian.
 
+## 2026-12-23 • Setelah M4 • Foto pada deployment
+
+Pada deployment Vercel pengguna, foto SPBU, foto lahan dan logo tidak tampil: rute `/foto/<sha>` membaca folder `../out/gambar` yang hanya ada di mesin pengembang (7,4 GB, di luar repository). Bukti RUN-20261223-05. TD-77.
+
+### Diubah
+
+- `/foto/<sha>` membaca salinan lokal dulu, lalu bucket Cloudflare R2 yang sudah diisi `unggah_r2.py` untuk bright-match (93.180 dari 93.182 berkas tercatat terunggah), lalu gambar pengganti. Modul baru `src/shared/photo-store.ts`, dependensi baru `aws4fetch` 1.0.20 (penandatangan permintaan S3, tanpa dependensi lain, versi yang sama dengan bright-match).
+- Gambar pengganti kini diarahkan (307 ke `/assets/placeholder.webp`), tidak dibaca dari `public/`, karena berkas `public/` tidak ikut ke fungsi server pada deployment.
+- Variabel `GAMBAR_DIR` dan `R2_*` dicatat di `.env.example`. Uji unit baru `tests/unit/photo-store.test.mjs`.
+
+### Diketahui belum ada
+
+- Uji terhadap bucket R2 sungguhan: kredensial R2 belum ada di environment brightspace-v2.
+
 ## 2026-12-23 • Setelah M4 • Koneksi database untuk host tanpa berkas sertifikat
 
 Pengguna memasang aplikasi di Vercel dan mendapat `ENOENT ... var/supabase-ca.crt`: `DATABASE_URL` menunjuk berkas sertifikat yang hanya ada di mesin pengembang. Bukti RUN-20261223-02. DEC-405.

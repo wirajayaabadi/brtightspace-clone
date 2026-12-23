@@ -30,6 +30,7 @@
     "test:api": "HANYA=api node --env-file=.env.local tests/peramban/jalankan.mjs"
   },
   "dependencies": {
+    "aws4fetch": "1.0.20",
     "bootstrap-icons": "^1.11.3",
     "leaflet": "^1.9.4",
     "next": "16.5.3",
