@@ -8,8 +8,9 @@
  * formats on one unit, enter once (BR-060, BR-062). Adding a candidate creates no opportunity and
  * no commitment: that needs a separate, recorded action in the pipeline (business rule 23, M4).
  *
- * A plan may hold the tenant's own budget assumption. It is readable by the tenant's organisation;
- * NFR reads a plan only for a prospect it keeps.
+ * A plan has one keeper. A tenant's plan may hold its own budget assumption and is readable by its
+ * organisation only. A plan an Officer prepares for a partner is NFR's working plan: NFR reads it,
+ * the tenant does not, and it holds results of NFR-side runs only.
  */
 import { recordAudit } from "../../../shared/audit.ts";
 import { db, type Db, transaction } from "../../../shared/db.ts";
@@ -24,22 +25,27 @@ const who = (a: SessionActor) => ({ accountId: a.accountId, role: a.role });
 type Raw = Record<string, unknown>;
 export const PLAN_ITEM_LIMIT = 200;
 
-type PlanScope = { id: string; organizationId: string; organizationName: string; prospect: boolean; brandId: string; brandName: string; category: string; synthetic: boolean; name: string; region: string; from: string; to: string; status: string; selectedScenario: string | null; version: number };
+type PlanScope = { id: string; organizationId: string; organizationName: string; keptByNfr: boolean; brandId: string; brandName: string; category: string; synthetic: boolean; name: string; region: string; from: string; to: string; status: string; selectedScenario: string | null; version: number };
 
 async function planScope(q: Db, planId: string, lock = false): Promise<PlanScope> {
   const [r] = await q.query<Raw>(
     `SELECT p.*, to_char(p.period_from, 'YYYY-MM-DD') AS d_from, to_char(p.period_to, 'YYYY-MM-DD') AS d_to, b.name AS brand_name, b.category, b.is_synthetic, o.name AS organization_name, o.lifecycle
      FROM plan p JOIN brand b ON b.id = p.brand_id JOIN organization o ON o.id = p.organization_id WHERE p.id = $1 ${lock ? "FOR UPDATE OF p" : ""}`, [planId]);
   if (!r) throw new AppError("not_found");
-  return { id: r.id as string, organizationId: r.organization_id as string, organizationName: r.organization_name as string, prospect: r.lifecycle === "prospect", brandId: r.brand_id as string, brandName: r.brand_name as string,
+  return { id: r.id as string, organizationId: r.organization_id as string, organizationName: r.organization_name as string, keptByNfr: r.kept_by === "nfr", brandId: r.brand_id as string, brandName: r.brand_name as string,
     category: r.category as string, synthetic: r.is_synthetic as boolean, name: r.name as string, region: r.region as string, from: r.d_from as string, to: r.d_to as string, status: r.status as string,
     selectedScenario: (r.selected_scenario_id as string) ?? null, version: r.row_version as number };
 }
 
+/** NFR's working plan does not exist for a tenant, also when it is about the tenant's own brand. */
+function hideFromTenant(actor: SessionActor, s: { keptByNfr: boolean }): void {
+  if (actor.role === "tenant" && s.keptByNfr) throw new AppError("not_found");
+}
+
 /** A reader outside the plan's organisation is told "not found": the identifier reveals nothing. */
-async function authorizePlan(q: Db, actor: SessionActor, action: "plan.read" | "plan.manage", s: { id?: string; organizationId: string; prospect: boolean }, ctx: RequestContext): Promise<void> {
+async function authorizePlan(q: Db, actor: SessionActor, action: "plan.read" | "plan.manage", s: { id?: string; organizationId: string; keptByNfr: boolean }, ctx: RequestContext): Promise<void> {
   try {
-    await authorize(q, actor, action, { organizationId: s.organizationId, prospect: s.prospect }, ctx, { type: "plan", id: s.id ?? null });
+    await authorize(q, actor, action, { organizationId: s.organizationId, keptByNfr: s.keptByNfr }, ctx, { type: "plan", id: s.id ?? null });
   } catch (e) {
     if (e instanceof AppError && e.code === "forbidden" && action === "plan.read") throw new AppError("not_found");
     throw e;
@@ -71,22 +77,24 @@ export async function createPlan(actor: SessionActor, input: unknown, ctx: Reque
     }
     const [b] = await tx.query<{ id: string; organization_id: string; lifecycle: string; status: string }>("SELECT b.id, b.organization_id, o.lifecycle, b.status FROM brand b JOIN organization o ON o.id = b.organization_id WHERE b.id = $1", [brandId]);
     if (!b) throw new AppError("not_found");
-    await authorize(tx, actor, "plan.manage", { organizationId: b.organization_id, prospect: b.lifecycle === "prospect" }, ctx, { type: "brand", id: b.id });
+    // The keeper follows from who creates the plan and never changes afterwards.
+    const keptByNfr = actor.role !== "tenant";
+    await authorize(tx, actor, "plan.manage", { organizationId: b.organization_id, keptByNfr }, ctx, { type: "brand", id: b.id });
     if (b.status !== "active") throw new AppError("plan_state", { detail: "brand_archived" });
     const from = v.periodFrom || new Date().toISOString().slice(0, 10);
     const end = new Date(`${from}T00:00:00Z`); end.setUTCFullYear(end.getUTCFullYear() + 1);
     const to = v.periodTo || end.toISOString().slice(0, 10);
     if (to <= from) throw new AppError("invalid_input", { fieldErrors: { periodTo: "validation.requirement_range" } });
-    const [row] = await tx.query<{ id: string }>("INSERT INTO plan (organization_id, brand_id, name, region, period_from, period_to, created_by) VALUES ($1, $2, $3, $4, $5::date, $6::date, $7) RETURNING id",
-      [b.organization_id, b.id, v.name, v.region, from, to, actor.accountId]);
-    await recordAudit(tx, { action: "plan.create", objectType: "plan", objectId: row.id, actor: who(actor), organizationId: b.organization_id, outcome: "success", requestId: ctx.requestId, metadata: { brandId: b.id } });
+    const [row] = await tx.query<{ id: string }>("INSERT INTO plan (organization_id, brand_id, name, region, period_from, period_to, created_by, kept_by) VALUES ($1, $2, $3, $4, $5::date, $6::date, $7, $8) RETURNING id",
+      [b.organization_id, b.id, v.name, v.region, from, to, actor.accountId, keptByNfr ? "nfr" : "tenant"]);
+    await recordAudit(tx, { action: "plan.create", objectType: "plan", objectId: row.id, actor: who(actor), organizationId: b.organization_id, outcome: "success", requestId: ctx.requestId, metadata: { brandId: b.id, keptBy: keptByNfr ? "nfr" : "tenant" } });
     return row;
   });
 }
 
 export type PlanSummary = { id: string; name: string; region: string; brand: { id: string; name: string }; organization: { id: string; name: string }; from: string; to: string; status: string; items: number; scenarios: number; updatedAt: Date };
 
-/** Plans the reader may open: those of the tenant's own organisation, or, for NFR, those of prospects. */
+/** Plans the reader may open: the tenant's own, or, for NFR, the working plans NFR keeps. */
 export async function listPlans(actor: SessionActor, ctx: RequestContext = {}): Promise<PlanSummary[]> {
   const nfr = actor.role === "officer" || actor.role === "manager";
   if (!nfr) await authorize(db, actor, "plan.read", { organizationId: actor.organizationId }, ctx, { type: "plan" });
@@ -94,7 +102,7 @@ export async function listPlans(actor: SessionActor, ctx: RequestContext = {}): 
     `SELECT p.id, p.name, p.region, p.status, p.updated_at, to_char(p.period_from, 'YYYY-MM-DD') AS d_from, to_char(p.period_to, 'YYYY-MM-DD') AS d_to, b.id AS brand_id, b.name AS brand_name, o.id AS organization_id, o.name AS organization_name,
             (SELECT count(*)::int FROM plan_item i WHERE i.plan_id = p.id AND i.status = 'candidate') AS items, (SELECT count(*)::int FROM plan_scenario s WHERE s.plan_id = p.id) AS scenarios
      FROM plan p JOIN brand b ON b.id = p.brand_id JOIN organization o ON o.id = p.organization_id
-     WHERE ${nfr ? "o.lifecycle = 'prospect'" : "p.organization_id = $1"} ORDER BY p.updated_at DESC LIMIT 100`, nfr ? [] : [actor.organizationId]);
+     WHERE ${nfr ? "p.kept_by = 'nfr'" : "p.organization_id = $1 AND p.kept_by = 'tenant'"} ORDER BY p.updated_at DESC LIMIT 100`, nfr ? [] : [actor.organizationId]);
   return rows.map((r) => ({ id: r.id as string, name: r.name as string, region: r.region as string, brand: { id: r.brand_id as string, name: r.brand_name as string }, organization: { id: r.organization_id as string, name: r.organization_name as string },
     from: r.d_from as string, to: r.d_to as string, status: r.status as string, items: r.items as number, scenarios: r.scenarios as number, updatedAt: r.updated_at as Date }));
 }
@@ -216,7 +224,7 @@ async function build(q: Db, actor: SessionActor, s: PlanScope): Promise<PlanView
   });
   // The difference shown is between the two most recent scenarios: what entered and what left when the assumption changed.
   const diff = scenarios.length >= 2 ? { ...scenarioDiff(scenarios[scenarios.length - 2].members, scenarios[scenarios.length - 1].members), base: scenarios[scenarios.length - 2].id, revised: scenarios[scenarios.length - 1].id } : null;
-  const manage = s.status === "draft" && ((actor.role === "tenant" && actor.organizationId === s.organizationId && actor.isPic) || (actor.role === "officer" && s.prospect));
+  const manage = s.status === "draft" && ((actor.role === "tenant" && actor.organizationId === s.organizationId && actor.isPic && !s.keptByNfr) || (actor.role === "officer" && s.keptByNfr));
   return {
     plan: { id: s.id, name: s.name, region: s.region, from: s.from, to: s.to, status: s.status, version: s.version, brand: { id: s.brandId, name: s.brandName, category: s.category }, organization: { id: s.organizationId, name: s.organizationName } },
     items, conflicts, overlaps, alternatives: [...perStation].filter(([, ids]) => ids.length > 1).map(([station, ids]) => ({ station, items: ids })),
@@ -249,7 +257,8 @@ export async function addPlanItems(actor: SessionActor, planId: unknown, input: 
   if ((v.results?.length ?? 0) + (v.units?.length ?? 0) === 0) throw new AppError("invalid_input", { fieldErrors: { results: "validation.required" } });
   const added = await transaction(async (tx) => {
     const s = await planScope(tx, id, true);
-    await authorize(tx, actor, "plan.manage", { organizationId: s.organizationId, prospect: s.prospect }, ctx, { type: "plan", id });
+    hideFromTenant(actor, s);
+    await authorize(tx, actor, "plan.manage", { organizationId: s.organizationId, keptByNfr: s.keptByNfr }, ctx, { type: "plan", id });
     if (s.status !== "draft") throw new AppError("plan_state", { detail: s.status });
     const rows: { unit: string; format: string; result: string | null; origin: PlanItem["origin"] }[] = [];
     if (v.results?.length) {
@@ -294,8 +303,9 @@ async function lockItem(tx: Db, actor: SessionActor, itemId: string, ctx: Reques
   const [item] = await tx.query<Raw>("SELECT * FROM plan_item WHERE id = $1 FOR UPDATE", [itemId]);
   if (!item) throw new AppError("not_found");
   const scope = await planScope(tx, item.plan_id as string, true);
+  hideFromTenant(actor, scope);
   try {
-    await authorize(tx, actor, "plan.manage", { organizationId: scope.organizationId, prospect: scope.prospect }, ctx, { type: "plan_item", id: itemId });
+    await authorize(tx, actor, "plan.manage", { organizationId: scope.organizationId, keptByNfr: scope.keptByNfr }, ctx, { type: "plan_item", id: itemId });
   } catch (e) {
     if (e instanceof AppError && e.code === "forbidden" && actor.organizationId !== scope.organizationId) throw new AppError("not_found");
     throw e;
@@ -354,7 +364,8 @@ export async function savePlanScenario(actor: SessionActor, planId: unknown, inp
   const v = parse(scenarioSchema, input);
   return transaction(async (tx) => {
     const s = await planScope(tx, id, true);
-    await authorize(tx, actor, "plan.manage", { organizationId: s.organizationId, prospect: s.prospect }, ctx, { type: "plan", id });
+    hideFromTenant(actor, s);
+    await authorize(tx, actor, "plan.manage", { organizationId: s.organizationId, keptByNfr: s.keptByNfr }, ctx, { type: "plan", id });
     if (s.status !== "draft") throw new AppError("plan_state", { detail: s.status });
     const items = await itemsOf(tx, id);
     const inCity = (i: PlanItem) => !v.cities || v.cities.includes(i.station.cityKey ?? "") || v.cities.includes(i.station.city);
@@ -375,7 +386,8 @@ export async function selectPlanScenario(actor: SessionActor, planId: unknown, s
   const id = parse(uuid, planId), scenario = parse(uuid, scenarioId);
   await transaction(async (tx) => {
     const s = await planScope(tx, id, true);
-    await authorize(tx, actor, "plan.manage", { organizationId: s.organizationId, prospect: s.prospect }, ctx, { type: "plan", id });
+    hideFromTenant(actor, s);
+    await authorize(tx, actor, "plan.manage", { organizationId: s.organizationId, keptByNfr: s.keptByNfr }, ctx, { type: "plan", id });
     const [row] = await tx.query("SELECT 1 FROM plan_scenario WHERE id = $1 AND plan_id = $2", [scenario, id]);
     if (!row) throw new AppError("not_found");
     await tx.query("UPDATE plan SET selected_scenario_id = $2, updated_at = now(), row_version = row_version + 1 WHERE id = $1", [id, scenario]);

@@ -15,10 +15,12 @@ import { parse, uuid, z } from "../../../shared/validation.ts";
 import { activeParameter } from "../../intelligence/index.ts";
 import { isFinalTariff } from "../../inventory/index.ts";
 import { type RequestContext, type SessionActor } from "../../platform/index.ts";
-import { createAssessment, type FeeScenario, listOpportunityAssessments, type OpportunityAssessmentRow, partialSum, type PartialSum, simulatedFee, yearsOf } from "../../strategy/index.ts";
+import { createAssessment, DEMO_CRITERIA, type FeeScenario, listOpportunityAssessments, type OpportunityAssessmentRow, partialSum, type PartialSum, simulatedFee, yearsOf } from "../../strategy/index.ts";
 import { addEvent, opportunityAccess, opportunityScope } from "./opportunities.ts";
 
 type Raw = Record<string, unknown>;
+/** Criteria of the demo rubric of the opportunity level, in form order. A published rubric may differ; the form then follows the rubric in force. */
+export const DEMO_OPPORTUNITY_CRITERIA = (["x", "y"] as const).flatMap((axis) => DEMO_CRITERIA.opportunity[axis].map((c) => ({ axis, key: c.key, label: c.label, mandatory: c.mandatory })));
 
 export type UnitEconomics = {
   unitId: string; unitCode: string; stationNumber: string; stationName: string; state: string; dealerState: string;

@@ -134,3 +134,46 @@ export function endpoint<P = Record<string, never>>(options: Options, handler: (
 
 /** Reads a string field of the JSON body; anything else becomes undefined and fails validation in the use case. */
 export const text = (body: Record<string, unknown>, name: string): string | undefined => (typeof body[name] === "string" ? (body[name] as string) : undefined);
+
+
+/**
+ * Frame of the few operations whose body is not JSON: the content of a private file. A session is
+ * always required; a write also needs the CSRF token. Errors use the contract's error body.
+ * The handler builds the response itself.
+ */
+export function binaryEndpoint<P = Record<string, never>>(options: { write?: boolean }, handler: (c: { request: Request; params: P; actor: SessionActor; ctx: RequestContext }) => Promise<Response>) {
+  return async (request: Request, context: { params: Promise<P> }): Promise<Response> => {
+    const requestId = crypto.randomUUID();
+    const started = Date.now();
+    const url = new URL(request.url);
+    const jar = await cookies();
+    const cookieLocale = jar.get(LOCALE_COOKIE)?.value;
+    const t = translator(isLocale(cookieLocale) ? cookieLocale : /^en\b/i.test(request.headers.get("accept-language") ?? "") ? "en" : "id");
+    let response: Response;
+    try {
+      const sessionToken = jar.get(KUKI)?.value ?? null;
+      const actor = sessionToken ? await resolveSession(sessionToken) : null;
+      if (!actor || !sessionToken) throw new AppError("unauthenticated");
+      if (options.write && !safeEqual(request.headers.get("x-csrf-token") ?? "", csrfTokenFor(sessionToken))) throw new AppError("csrf");
+      response = await handler({ request, params: await context.params, actor, ctx: { requestId, userAgent: request.headers.get("user-agent") } });
+      response.headers.set("X-Request-Id", requestId);
+    } catch (e) {
+      if (isAppError(e)) response = errorResponse(e.code, e.status, t, requestId, e.fieldErrors);
+      else {
+        log.error("api request failed", { requestId, path: url.pathname, error: e });
+        response = errorResponse("internal", 500, t, requestId);
+      }
+    }
+    log.info("api", { requestId, method: request.method, path: url.pathname, status: response.status, ms: Date.now() - started });
+    return response;
+  };
+}
+
+/** Response that hands out a private file: never cached, never sniffed, never run as a page. */
+export function fileResponse(bytes: Buffer, file: { name: string; mediaType: string }): Response {
+  const ascii = file.name.replace(/[^\x20-\x7e]/g, "_").replace(/["\\]/g, "_");
+  return new Response(new Uint8Array(bytes), { status: 200, headers: {
+    "Content-Type": file.mediaType, "Content-Length": String(bytes.length), "Content-Disposition": `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(file.name)}`,
+    "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'; sandbox",
+  } });
+}

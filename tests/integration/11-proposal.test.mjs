@@ -76,7 +76,8 @@ before(async () => {
   const draft = await partner.saveBriefDraft(t1, format.id, { title: "Kebutuhan Kios Proposal (uji M4)", requirements: [{ criterion: "size_m2", operator: "min", value: { value: 6 }, kind: "mandatory" }] });
   await partner.confirmBrief(t1, draft.id);
   S.briefId = draft.id;
-  await intelligence.runMatching(t1, { brief: S.briefId, mode: "official", units: Object.values(S.unit) });
+  // Each side promotes from its own evaluation: the Officer's proposals rest on NFR's run.
+  for (const actor of [t1, await officer()]) await intelligence.runMatching(actor, { brief: S.briefId, mode: "official", units: Object.values(S.unit) });
   S.oppTwo = await opportunityOf([S.unit.final, S.unit.indicative]);
   S.oppOne = await opportunityOf([S.unit.other]);
   S.oppHeld = await opportunityOf([S.unit.held]);

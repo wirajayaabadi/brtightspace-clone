@@ -52,6 +52,8 @@ before(async () => {
   S.unit.b = await makeUnit("M4-B", { sizeM2: 14, electricityW: 2200, position: "inside" }, 42_000_000);
   S.unit.c = await makeUnit("M4-C", { sizeM2: 10, electricityW: 2200, position: "outside" }, 24_000_000);
   S.unit.dear = await makeUnit("M4-MAHAL", { sizeM2: 12, electricityW: 2200, position: "inside" }, 90_000_000);
+  // Too small for the brief: fails a mandatory requirement that both sides know.
+  S.unit.small = await makeUnit("M4-KECIL", { sizeM2: 4, electricityW: 2200, position: "inside" }, 20_000_000);
   S.unit.late = await makeUnit("M4-BELUM-DINILAI", { sizeM2: 12, electricityW: 2200, position: "inside" }, 30_000_000);
   const t1 = await tenant1();
   const format = await partner.createFormat(t1, BRAND.uji, { name: "Kios Pipeline Uji" });
@@ -67,7 +69,7 @@ test("AC-064, AC-053: an Eligible result and a shortlist entry are candidates, n
   await partner.confirmBrief(t1, S.draftId);
   S.briefId = S.draftId;
   const before = await opportunities();
-  const ref = await intelligence.runMatching(t1, { brief: S.briefId, mode: "official", units: [S.unit.a, S.unit.b, S.unit.c, S.unit.dear, UNIT.X] });
+  const ref = await intelligence.runMatching(t1, { brief: S.briefId, mode: "official", units: [S.unit.a, S.unit.b, S.unit.c, S.unit.dear, S.unit.small, UNIT.X] });
   S.runId = ref.runId;
   const results = new Map((await intelligence.listRunResults(t1, ref.runId, { limit: 100 })).items.map((r) => [r.unit.uuid, r.eligibility]));
   assert.equal(results.get(S.unit.a), "eligible");
@@ -80,10 +82,22 @@ test("AC-064, AC-053: an Eligible result and a shortlist entry are candidates, n
   assert.equal(await opportunities(), before);
   assert.equal(await n("SELECT count(*) AS n FROM opportunity_event"), 0);
 
+  // Each side reads its own evaluation. The tenant-side run applies the tenant's private requirement, so it gives NFR
+  // no candidate and no ground to promote: NFR evaluates the brief itself, without the private requirement.
+  assert.equal((await pipeline.listCandidates(o, { briefId: S.briefId })).length, 0, "a tenant-side run is not read by NFR");
+  S.nfrRunId = (await intelligence.runMatching(o, { brief: S.briefId, mode: "official", units: [S.unit.a, S.unit.b, S.unit.c, S.unit.dear, S.unit.small, UNIT.X] })).runId;
+  assert.notEqual(S.nfrRunId, S.runId);
+  assert.equal(await opportunities(), before);
+
   const candidates = await pipeline.listCandidates(o, { briefId: S.briefId });
   const ids = candidates.map((c) => c.unit.id);
   for (const u of [S.unit.a, S.unit.b, S.unit.c]) assert.ok(ids.includes(u), "eligible unit is a candidate");
-  assert.ok(!ids.includes(S.unit.dear), "an ineligible result is not a candidate");
+  assert.ok(!ids.includes(S.unit.small), "an ineligible result is not a candidate");
+  // The rent limit is the tenant's private requirement. NFR's evaluation leaves it out, so the dear unit is a
+  // candidate for NFR and not for the tenant; NFR learns nothing about the limit from its own list.
+  assert.ok(ids.includes(S.unit.dear), "NFR's side does not apply the private rent limit");
+  const own = (await pipeline.listCandidates(t1, { briefId: S.briefId })).map((c) => c.unit.id);
+  assert.ok(own.includes(S.unit.a) && !own.includes(S.unit.dear) && !own.includes(S.unit.small), "the tenant's side applies its own limit");
   assert.deepEqual(candidates.find((c) => c.unit.id === S.unit.a).holds, []);
   assert.equal(candidates.find((c) => c.unit.id === S.unit.a).annualRent, 30_000_000);
   // The tenant sees the candidates of its own brief; another tenant sees none of them; a dealer and the administrator are refused.
@@ -119,11 +133,14 @@ test("OPP-01: promotion is held while the mandate, the evaluation or a mandatory
       return true;
     });
   };
-  await held([S.unit.c, S.unit.dear], `not_eligible:ineligible@${S.unit.dear}`);
+  await held([S.unit.c, S.unit.small], `not_eligible:ineligible@${S.unit.small}`);
   await held([S.unit.late], `not_evaluated@${S.unit.late}`);
   // Unit X stands on station S2, where nobody holds a mandate.
   await held([UNIT.X], `no_mandate_holder@${UNIT.X}`);
   assert.equal(await auditCount("opportunity.promote", "denied"), 3);
+  // On the tenant's side the dear unit fails the tenant's own rent limit: the tenant cannot state interest in it.
+  await assert.rejects(pipeline.promote(await tenant1(), await promoteInput([S.unit.dear])), (e) => e.code === "opportunity_hold" && String(e.message).includes(`not_eligible:ineligible@${S.unit.dear}`));
+  assert.equal(await opportunities(), count);
   await fieldError(pipeline.promote(o, await promoteInput([S.unit.c], { start: "2030-03-01", end: "2027-03-01" })), "end", "validation.period_order");
   await fieldError(pipeline.promote(o, await promoteInput([S.unit.c], { start: "2020-01-01", end: "2021-01-01" })), "end", "validation.period_past");
   await fieldError(pipeline.promote(o, await promoteInput([])), "units", "validation.required");
@@ -170,6 +187,9 @@ test("OPP-01: each party reads the case in its own scope", async () => {
   const tenant = await pipeline.getOpportunity(t1, S.id);
   assert.equal(tenant.party, "tenant_pic");
   assert.deepEqual(tenant.can, { manage: false, close: true, advance: false, cancel: false });
+  // The stored score is NFR's own evaluation: NFR reads it, the tenant reads that the units are Eligible and no score.
+  assert.ok(nfr.units.every((u) => typeof u.score === "number"));
+  assert.ok(tenant.units.every((u) => u.eligibility === "eligible" && u.score === null));
   // The dealer sees its units, without the matching score of the tenant's brief.
   const dealer = await pipeline.getOpportunity(d1, S.id);
   assert.equal(dealer.party, "dealer");
@@ -309,8 +329,8 @@ test("OPP-01: only real transitions can be recorded by hand, each closing with a
 
 test("OPP-01: a stale evaluation holds promotion until the brief is evaluated again", async () => {
   const o = await officer();
-  await db.query("UPDATE match_run SET stale_reason = 'data_changed', stale_at = now() WHERE id = $1", [S.runId]);
+  await db.query("UPDATE match_run SET stale_reason = 'data_changed', stale_at = now() WHERE id = $1", [S.nfrRunId]);
   await assert.rejects(pipeline.promote(o, await promoteInput([S.unit.a], { start: "2028-01-01", end: "2029-01-01" })), (e) => e.code === "opportunity_hold" && String(e.message).includes("evaluation_stale"));
   assert.equal((await pipeline.listCandidates(o, { briefId: S.briefId })).length, 0);
-  await db.query("UPDATE match_run SET stale_reason = NULL, stale_at = NULL WHERE id = $1", [S.runId]);
+  await db.query("UPDATE match_run SET stale_reason = NULL, stale_at = NULL WHERE id = $1", [S.nfrRunId]);
 });

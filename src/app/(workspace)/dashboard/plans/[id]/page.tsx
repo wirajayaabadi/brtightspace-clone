@@ -35,7 +35,7 @@ export default async function PlanPage({ params }: { params: Promise<{ id: strin
   const stationName = (uuid: string) => { const i = items.find((x) => x.station.uuid === uuid); return i ? `SPBU ${i.station.number}` : "–"; };
   const counted = new Set(totals.counted);
   const excluded = new Map(totals.excluded.map((e) => [e.id, e.because]));
-  const formats = view.can.manage ? (await listReaderBrands(actor, { prospectsOnly: actor.role !== "tenant" })).find((b) => b.id === plan.brand.id)?.formats ?? [] : [];
+  const formats = view.can.manage ? (await listReaderBrands(actor)).find((b) => b.id === plan.brand.id)?.formats ?? [] : [];
   const shortlist = view.can.manage && actor.role === "tenant" ? ((await readable(() => getShortlist(actor, ctx)))?.items ?? []) : [];
   const rent = (i: PlanItem) => (i.annualRent === null ? <Missing t={t} /> : <>{formatCurrency(i.annualRent, t.locale)}{i.rentFinal === false && <span className="text-abu"> ({t("matching.fact_not_final")})</span>}</>);
 

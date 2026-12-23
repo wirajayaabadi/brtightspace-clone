@@ -156,6 +156,21 @@ npm run perf:m3                                # pengukuran kinerja pada databas
   lama tetap di halamannya sendiri.
 - Dokumen: `docs/brightmatch/milestones/M3.md`, `SCORING_METHODOLOGY.md`, `GEOSPATIAL_METHODOLOGY.md`, `API_M3.md`.
 
+## Commercial pipeline dan financial feasibility (M4, Release 1)
+
+- Workspace: `/dashboard/pipeline` (kandidat, daftar dan Kanban peluang), `/dashboard/finance` (simulasi finansial
+  privat tenant dan metrik yang dibagikan), `/dashboard/proposals`, `/dashboard/inbox`.
+- Hasil matching tidak menjadi peluang dengan sendirinya: seseorang mempromosikannya. NFR dan tenant masing-masing
+  hanya membaca evaluasinya sendiri.
+- Masukan finansial tenant privat. NFR membaca metrik yang diizinkan tenant per akun, sampai izin dicabut atau
+  kedaluwarsa. Semua angka berlabel simulasi.
+- Berkas privat (PDF proposal, lampiran pesan) disimpan di `var/files` (`FILE_STORAGE_DIR`) dan hanya dibaca lewat
+  rute aplikasi yang memeriksa hak pada setiap unduhan.
+- Uji demo dua belas langkah: `HANYA=m4 npm run uji-peramban` (sekitar 25 menit).
+- Negosiasi, bidding, reservasi dan kontrak belum ada (M5).
+- Dokumen: `docs/brightmatch/milestones/M4.md`, `FINANCIAL_METHODOLOGY.md`, `DEMO_GUIDE.md`, `RELEASE_1_REVIEW.md`,
+  `API_M4.md`.
+
 ## Susunan kode
 
 Kode baru BrightMatch memakai penamaan Inggris; kode replika yang sudah ada tetap berbahasa Indonesia.

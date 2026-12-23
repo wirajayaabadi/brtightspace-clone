@@ -321,11 +321,21 @@ export type OpportunityAssessmentRow = AssessmentRow & { opportunityId: string; 
  * earlier assessment keeps its rubric version, its scores and the facts it was made on.
  */
 export async function listOpportunityAssessments(actor: SessionActor, opportunityId: unknown, ctx: RequestContext = {}): Promise<OpportunityAssessmentRow[]> {
+  return opportunityRows(actor, parse(uuid, opportunityId), ctx);
+}
+
+/** The newest assessment of every assessed opportunity, for the portfolio overview (OPT-02). */
+export async function listLatestOpportunityAssessments(actor: SessionActor, ctx: RequestContext = {}): Promise<OpportunityAssessmentRow[]> {
+  return opportunityRows(actor, null, ctx);
+}
+
+async function opportunityRows(actor: SessionActor, opportunityId: string | null, ctx: RequestContext): Promise<OpportunityAssessmentRow[]> {
   await authorize(db, actor, "assessment.read", {}, ctx, { type: "assessment" });
   const rows = await db.query<Raw>(
     `SELECT s.id, s.opportunity_ref, s.context, s.note, b.id AS brand_id, b.name AS brand_name, o.name AS organization_name, b.category, s.stage, s.quadrant, s.x_score, s.y_score, s.sensitivity, s.created_at, r.version_no, r.label, a.name AS created_by_name
      FROM assessment s JOIN opportunity op ON op.id = s.opportunity_ref JOIN brand b ON b.id = op.brand_id JOIN organization o ON o.id = s.organization_id JOIN rubric r ON r.id = s.rubric_id LEFT JOIN account a ON a.id = s.created_by
-     WHERE s.level = 'opportunity' AND s.opportunity_ref = $1 ORDER BY s.created_at DESC, s.id LIMIT 100`, [parse(uuid, opportunityId)]);
+     WHERE s.level = 'opportunity' AND ${opportunityId === null ? "$1::uuid IS NULL AND NOT EXISTS (SELECT 1 FROM assessment n WHERE n.level = 'opportunity' AND n.opportunity_ref = s.opportunity_ref AND (n.created_at, n.id) > (s.created_at, s.id))" : "s.opportunity_ref = $1"}
+     ORDER BY s.created_at DESC, s.id LIMIT 100`, [opportunityId]);
   return rows.map((r) => ({ id: r.id as string, brandId: r.brand_id as string, brandName: r.brand_name as string, organizationName: r.organization_name as string, category: r.category as string, stage: r.stage as string,
     quadrant: r.quadrant as Quadrant, x: (r.x_score as number) ?? null, y: (r.y_score as number) ?? null, rubricVersion: r.version_no as number, rubricLabel: r.label as string,
     shifts: ((r.sensitivity as SensitivityRow[]) ?? []).filter((x) => x.shifted).length, createdAt: r.created_at as Date,

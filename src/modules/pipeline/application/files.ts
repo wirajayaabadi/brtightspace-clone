@@ -38,8 +38,9 @@ export const FILE_MEDIA_TYPES: Record<string, (b: Buffer) => boolean> = {
 /** Purposes a person may upload for. The others are written by the system only. */
 export const UPLOAD_PURPOSES = ["message_attachment", "survey_evidence", "opportunity_evidence"] as const;
 
-const storageDir = (): string => path.resolve(process.env.FILE_STORAGE_DIR ?? "var/files");
-const pathOf = (id: string): string => path.join(storageDir(), id.slice(0, 2), id);
+const storageDir = (): string => path.resolve(/* turbopackIgnore: true */ process.env.FILE_STORAGE_DIR ?? "var/files");
+// The folder is chosen at run time. The `turbopackIgnore` marks below tell the bundler not to trace the project for it.
+const pathOf = (id: string): string => path.join(/* turbopackIgnore: true */ storageDir(), id.slice(0, 2), id);
 function writeBytes(id: string, bytes: Buffer): void {
   fs.mkdirSync(path.dirname(pathOf(id)), { recursive: true, mode: 0o700 });
   fs.writeFileSync(pathOf(id), bytes, { mode: 0o600 });
@@ -88,8 +89,8 @@ export async function completeFile(actor: SessionActor, fileId: unknown, ctx: Re
   if (!f || f.owner_account !== actor.accountId) throw new AppError("not_found");
   if (f.state === "ready") return { state: "ready" };
   if (f.state !== "pending") throw new AppError("file_state");
-  if (!fs.existsSync(pathOf(id))) throw new AppError("file_state", { detail: "no_content" });
-  const bytes = fs.readFileSync(pathOf(id));
+  if (!fs.existsSync(/* turbopackIgnore: true */ pathOf(id))) throw new AppError("file_state", { detail: "no_content" });
+  const bytes = fs.readFileSync(/* turbopackIgnore: true */ pathOf(id));
   if (bytes.length !== Number(f.size_bytes)) throw new AppError("file_rejected", { detail: "size_mismatch" });
   await db.query("UPDATE file_object SET state = 'ready', sha256 = $2, completed_at = now() WHERE id = $1 AND state = 'pending'", [id, sha256(bytes)]);
   await recordAudit(db, { action: "file.complete", objectType: "file", objectId: id, actor: { accountId: actor.accountId, role: actor.role }, organizationId: actor.organizationId, outcome: "success", requestId: ctx.requestId, metadata: { purpose: f.purpose as string, size: bytes.length } });
@@ -173,8 +174,8 @@ export async function fileAccess(actor: SessionActor, fileId: unknown, ctx: Requ
 /** The content, for a reader who has the right at this moment. */
 export async function readFile(actor: SessionActor, fileId: unknown, ctx: RequestContext = {}): Promise<{ file: FileMeta; bytes: Buffer }> {
   const file = await decide(actor, fileId, ctx);
-  if (!fs.existsSync(pathOf(file.id))) throw new AppError("file_state", { detail: "content_missing" });
-  const bytes = fs.readFileSync(pathOf(file.id));
+  if (!fs.existsSync(/* turbopackIgnore: true */ pathOf(file.id))) throw new AppError("file_state", { detail: "content_missing" });
+  const bytes = fs.readFileSync(/* turbopackIgnore: true */ pathOf(file.id));
   // What is handed out is what was stored.
   if (sha256(bytes) !== file.sha256) throw new AppError("file_state", { detail: "content_changed" });
   return { file, bytes };

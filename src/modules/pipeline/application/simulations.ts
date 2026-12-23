@@ -357,3 +357,14 @@ export async function exportMetricsCsv(actor: SessionActor, simulationId: unknow
   for (const m of shared.metrics) lines.push([m.key, m.unit, m.value, m.text, m.reason, "simulation"].map(cell).join(","));
   return { filename: `simulation-${shared.simulationId.slice(0, 8)}.csv`, csv: `${lines.join("\n")}\n` };
 }
+
+export type BriefOption = { id: string; title: string; version: number; brandName: string; formatName: string };
+
+/** Confirmed briefs of the caller's organisation: what a simulation can be made for. Tenant only. */
+export async function listSimulationBriefs(actor: SessionActor, ctx: RequestContext = {}): Promise<BriefOption[]> {
+  await authorize(db, actor, "simulation.manage", { organizationId: actor.organizationId }, ctx, { type: "simulation" });
+  const rows = await db.query<Raw>(
+    `SELECT b.id, b.title, b.version_no, f.name AS format_name, br.name AS brand_name FROM brief b JOIN business_format f ON f.id = b.format_id JOIN brand br ON br.id = f.brand_id
+     WHERE br.organization_id = $1 AND b.status = 'confirmed' ORDER BY br.name, f.name`, [actor.organizationId]);
+  return rows.map((r) => ({ id: r.id as string, title: (r.title as string) ?? "", version: r.version_no as number, brandName: r.brand_name as string, formatName: r.format_name as string }));
+}

@@ -1,9 +1,9 @@
 // Menjalankan uji peramban pada instans tersendiri, terpisah dari server dev:
 // database uji (brightspace_test) dikosongkan dan diisi ulang, aplikasi dibangun, lalu
 // `next start` berjalan di port 3223 dengan database uji. Server dev di port 3220 tidak disentuh.
-// Pakai: npm run uji-peramban   (lewati build: LEWATI_BUILD=1; hanya API: npm run test:api; satu berkas saja: HANYA=peramban|m2|m3)
+// Pakai: npm run uji-peramban   (lewati build: LEWATI_BUILD=1; hanya API: npm run test:api; satu berkas saja: HANYA=peramban|m2|m3|m4)
 // PAKAI_DB=1 memakai database uji apa adanya, tanpa mengosongkan: untuk menjalankan satu berkas di atas keadaan
-// yang ditinggalkan berkas sebelumnya (uji M2 dan M3 mengandaikan berkas sebelumnya sudah berjalan).
+// yang ditinggalkan berkas sebelumnya (uji M2, M3 dan M4 mengandaikan berkas sebelumnya sudah berjalan).
 import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
@@ -66,6 +66,11 @@ if (jalan("m2")) {
 if (jalan("m3")) {
   const m3 = spawnSync(process.execPath, [path.join(ROOT, "tests/peramban/uji-m3.mjs")], { cwd: ROOT, stdio: "inherit", env: envUji });
   status ||= m3.status ?? 1;
+}
+// Uji peramban M4 berjalan sesudah M3: skenario demonstrasi Release 1 memakai brief, bobot dan penilaian mitra dari sana.
+if (jalan("m4")) {
+  const m4 = spawnSync(process.execPath, [path.join(ROOT, "tests/peramban/uji-m4.mjs")], { cwd: ROOT, stdio: "inherit", env: envUji });
+  status ||= m4.status ?? 1;
 }
 hentikan();
 process.exit(status);

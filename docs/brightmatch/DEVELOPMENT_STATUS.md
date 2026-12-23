@@ -1,6 +1,8 @@
 # Development Status • Brightspace / BrightMatch
 
-Terakhir diperbarui: 22 Desember 2026 • Fase: M3 selesai dengan catatan, M4 menunggu instruksi dan keputusan • Database development di Supabase cloud sejak 22 Desember 2026 (DEC-391)
+Terakhir diperbarui: 23 Desember 2026 • Fase: M4 selesai dengan catatan, Release 1 ditinjau, M5 menunggu instruksi • Database development di Supabase cloud sejak 22 Desember 2026 (DEC-391)
+
+Hasil M4: **selesai dengan catatan**. 12 dari 17 baris RTM selesai dan lulus, 3 lulus dengan uji peramban belum lengkap (OPP-03, PRP-01, PRP-03), 2 selesai sebagian (ADM-04, GEO-09). G04 dan G08 ditutup dengan asumsi kerja. Alur demonstrasi dua belas langkah berjalan lewat peramban dengan login manual per role. Tiga belas rancangan (DEC-392 sampai DEC-404) menunggu review pemilik produk. **Integrated MVP belum selesai**: M5 dan M6 belum dimulai. Laporan lengkap di [milestones/M4.md](milestones/M4.md) bagian 8, tinjauan di [RELEASE_1_REVIEW.md](RELEASE_1_REVIEW.md), panduan demo di [DEMO_GUIDE.md](DEMO_GUIDE.md), rumus finansial di [FINANCIAL_METHODOLOGY.md](FINANCIAL_METHODOLOGY.md), operasi API di [API_M4.md](API_M4.md).
 
 Setelah M3: pengguna memutuskan memindahkan database development ke Supabase cloud (DEC-391). Pembantu koneksi (TLS wajib, skema khusus `brightspace`), pengaman reset dan alat `npm run db:cloud` sudah ada dan lulus gladi lokal (RUN-20261222-06). Keadaan terakhir (RUN-20261222-06): data sudah disalin ke proyek Supabase pengguna di region Tokyo dan **terverifikasi identik** (64 dari 64 tabel, 1.910.395 baris), PostGIS 3.3.7 aktif di sana. Pengguna memutuskan tetap di Tokyo dan `switch` sudah dijalankan: **aplikasi kini memakai database cloud**, database uji tetap lokal, database lokal `brightspace_dev` menjadi salinan keadaan sebelum pindah. Konsekuensi terukur: 93 ms per kueri, operasi M3 0,3 sampai 0,9 detik, pemuatan pertama 25 sampai 40 detik, matching penuh 14 sampai 20 detik (TD-64, TD-65). PostGIS aktif tetapi belum dipakai kueri (TD-50 menunggu TD-62). Kalimat semula ("belum ada data yang dikirim") berlaku sampai penyalinan itu.
 
@@ -15,6 +17,18 @@ Rekomendasi M0 (riwayat): **CONDITIONALLY READY FOR M1**. Laporan di [milestones
 Dokumen ini adalah potret kondisi proyek. Rencana kerja ada di [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md), assessment di [EXISTING_SYSTEM_ASSESSMENT.md](EXISTING_SYSTEM_ASSESSMENT.md), [FEATURE_INVENTORY.md](FEATURE_INVENTORY.md) dan [DATA_ASSESSMENT.md](DATA_ASSESSMENT.md), keputusan di [DECISIONS.md](DECISIONS.md), bukti uji di [EVIDENCE.md](EVIDENCE.md), dan laporan per milestone di [milestones/](milestones/).
 
 ## 1. Ringkasan
+
+Setelah M4 (23 Desember 2026):
+
+- Modul baru `pipeline`: peluang komersial, simulasi finansial privat, proposal, percakapan dan berkas privat. 15 tabel baru dan satu kolom dalam enam migrasi (0012 sampai 0017). 59 dari 96 operasi `/api/v1`.
+- Workspace baru: Pipeline (daftar dan Kanban), halaman peluang, Kelayakan Finansial, Proposal, Inbox. Portfolio Optimization tingkat peluang aktif.
+- Hasil matching tidak menjadi peluang dengan sendirinya. Setiap sisi (NFR, tenant) hanya membaca evaluasinya sendiri.
+- Simulasi finansial dapat direproduksi: contoh Paket 2 bagian 11 menghasilkan NPV Rp11.908.340, IRR 16,65% dan payback 2,22 tahun pada uji unit, integrasi dan layar.
+- Kerahasiaan: masukan finansial hanya dibaca tenant pemilik; NFR membaca metrik yang diizinkan per akun; dealer dan admin tidak punya jalur; catatan internal tidak ikut pada proposal.
+- Bukti RUN-20261223-01: type check bersih, 112 dari 112 unit test, 112 dari 112 integration test, 24 dari 24 contract test, peramban M1 158, M2 103, M3 152 dan M4 124 pemeriksaan, semuanya lulus.
+- RTM: 76 baris dikerjakan (64 Selesai, 12 Selesai sebagian), 18 Draft. Selesai berarti terimplementasi dan teruji, belum disahkan pemilik produk.
+- Gap: G04 dan G08 ditutup dengan asumsi kerja. G03 diperbarui.
+- Yang belum ada: negosiasi, bidding, reservasi, kontrak, pencatatan outlet, laporan BI, email, worker latar. Itu lingkup M5 dan M6.
 
 Setelah M3 (22 Desember 2026):
 
@@ -70,14 +84,29 @@ Jumlah baris berasal dari `Brightspace_Paket_4_RTM.csv`. K berarti arah produk s
 | M1 | Akses, bilingual, akun, organisasi, kewenangan | 12 | 12 / 0 | 10 / 2 | 2–3 minggu | Selesai dengan catatan 22 Desember 2026. 8 lulus, 4 lulus sebagian |
 | M2 | Commercial master data dan data governance (katalog, alokasi, rekonsiliasi, brief) | 21 | 19 / 2 | 14 / 7 | 2–4 minggu | Selesai dengan catatan 22 Desember 2026. 13 lulus, 2 lulus dengan uji browser belum lengkap, 6 lulus sebagian. Release 0 ditinjau |
 | M3 | Commercial intelligence dan portfolio optimization (GIS, matching, partner assessment, expansion plan) | 26 | 22 / 4 | 16 / 10 | 3–5 minggu | Selesai dengan catatan 22 Desember 2026. 24 lulus, 1 lulus dengan rancangan menunggu pengesahan, 1 lulus sebagian. PostGIS terblokir |
-| M4 | Pipeline, simulasi, proposal, inbox | 17 | 14 / 3 | 8 / 9 | 2–3 minggu | Belum dimulai |
+| M4 | Pipeline, simulasi, proposal, inbox | 17 | 14 / 3 | 8 / 9 | 2–3 minggu | Selesai dengan catatan 23 Desember 2026. 12 lulus, 3 lulus dengan uji peramban belum lengkap, 2 selesai sebagian. Release 1 ditinjau |
 | M5 | Negosiasi, bidding, hold, kontrak, renewal | 12 | 11 / 1 | 6 / 6 | 3–5 minggu | Belum dimulai |
 | M6 | Opening, BI, atribusi, hardening, UAT | 6 | 5 / 1 | 1 / 5 | 2–3 minggu | Belum dimulai |
 | Jumlah | | 94 | 83 / 11 | 55 / 39 | 15–24 minggu | |
 
-Register lain: 10 NFR, 96 contract check (CT), 15 langkah UAT. Setelah M3: 41 CT lulus (21 di antaranya dengan penyimpangan tercatat), 6 tertahan layanan file, 49 Belum diuji. NFR-01 dan NFR-02 diukur secara informal (milestones/M3.md bagian 8), UAT belum dijalankan. Setelah M2 (riwayat): 28 CT lulus (11 di antaranya dengan penyimpangan tercatat), 5 tertahan layanan file, 63 Belum diuji. NFR dan UAT belum diuji secara formal. Setelah M1 (riwayat): 16 CT lulus, 80 Belum diuji.
+Register lain: 10 NFR, 96 contract check (CT), 15 langkah UAT. Setelah M4: 59 CT lulus (35 di antaranya dengan penyimpangan tercatat), 6 tertahan (operasinya belum dibangun, TD-71), 31 Belum diuji. UAT belum dijalankan. Setelah M3 (riwayat): 41 CT lulus (21 di antaranya dengan penyimpangan tercatat), 6 tertahan layanan file, 49 Belum diuji. NFR-01 dan NFR-02 diukur secara informal (milestones/M3.md bagian 8), UAT belum dijalankan. Setelah M2 (riwayat): 28 CT lulus (11 di antaranya dengan penyimpangan tercatat), 5 tertahan layanan file, 63 Belum diuji. NFR dan UAT belum diuji secara formal. Setelah M1 (riwayat): 16 CT lulus, 80 Belum diuji.
 
 ## 3. Kondisi repository saat ini (Existing Behavior)
+
+### 3.000 Setelah M4
+
+Diperiksa 23 Desember 2026. Hanya aspek yang berubah terhadap 3.00.
+
+| Aspek | Kondisi aktual |
+|---|---|
+| Modul | `src/modules/pipeline` ditambahkan. Tujuh modul ada: platform, governance, inventory, partner, intelligence, strategy, pipeline |
+| Database | Migrasi 0012 sampai 0017. Database development di Supabase cloud (skema `brightspace`), database uji lokal |
+| Berkas privat | Disk lokal `var/files` (`FILE_STORAGE_DIR`), dibaca hanya lewat rute aplikasi |
+| Workspace | Halaman baru di bawah `/dashboard/pipeline`, `/dashboard/finance`, `/dashboard/proposals`, `/dashboard/inbox` |
+| API | 18 operasi kontrak baru dan empat rute di luar kontrak |
+| Uji | `HANYA=m4` pada penjalan uji peramban. Uji peramban M4 memakan sekitar 25 menit |
+| Worker dan email | Belum ada. Pemberitahuan hanya di dalam aplikasi |
+| Git | Repository lokal tanpa remote. Pekerjaan M4 di-commit lokal |
 
 ### 3.00 Setelah M3
 
@@ -235,6 +264,18 @@ Tidak ditemukan konflik antara 24 business rule dalam instruksi pengguna dan Pak
 
 Hanya hal yang material. Pilihan teknis rutin dicatat sebagai asumsi kerja di DECISIONS.md dan akan dipakai kecuali dikoreksi.
 
+Setelah M4. Semua nomor pada tabel M1 sampai M3 yang belum dijawab tetap berlaku:
+
+| No. | Yang dibutuhkan | Dibutuhkan sebelum | Kondisi saat ini dan rekomendasi |
+|---|---|---|---|
+| 21 | Rumus simulasi finansial, daftar masukan dan kriteria kelayakan bawaan (DEC-395, G04). | Angka dipakai di luar demo | Rumus `fin-v1` berjalan dan terdokumentasi. Sahkan atau revisi bersama pihak keuangan. |
+| 22 | Aturan izin finansial: per metrik, per akun, paling lama 365 hari (DEC-396, DEC-311). | Pilot | Sudah berjalan. Sahkan atau revisi. |
+| 23 | Peran dealer pada peluang: mengonfirmasi unit, tidak membuat peluang (DEC-393). | M5 | Sudah berjalan. Kontrak API menyebut dealer pada pembuatan peluang. |
+| 24 | Setiap sisi hanya membaca evaluasinya sendiri; tenant tidak melihat skor sisi NFR (DEC-403). | M5 | Sudah berjalan sebagai pengaman kerahasiaan. |
+| 25 | Rencana kerja NFR untuk mitra aktif (DEC-404, merevisi sebagian DEC-386). | M5 | Sudah berjalan karena diminta skenario demo. |
+| 26 | Penyimpanan berkas privat dan kebijakan email (DEC-397, TD-66, TD-67). | M6 | Disk lokal dan notifikasi di dalam aplikasi. |
+| 27 | Penyimpangan kontrak API M4 nomor 27 sampai 36 (`API_M4.md`). | M6 | Putuskan: ubah kontrak atau ubah perilaku. |
+
 Setelah M3. Nomor 8 sampai 13 pada tabel M2 dan nomor 1 sampai 4 dan 7 pada tabel M1 belum dijawab dan tetap berlaku:
 
 | No. | Yang dibutuhkan | Dibutuhkan sebelum | Kondisi saat ini dan rekomendasi |
@@ -295,7 +336,14 @@ Sebelum M1 (riwayat). Nomor 1 dan 2 terjawab oleh otorisasi M1 (DEC-338, DEC-343
 
 ## 9. Langkah berikutnya
 
-M3 selesai dengan catatan. M4 tidak dimulai sebelum ada instruksi. Urutan yang direkomendasikan:
+M4 selesai dengan catatan dan Release 1 sudah ditinjau. M5 tidak dimulai sebelum ada instruksi. Urutan yang direkomendasikan:
+
+1. Pengguna meninjau `RELEASE_1_REVIEW.md` dan `milestones/M4.md` bagian 8, lalu memutuskan nomor 21 sampai 27 pada bagian 7.
+2. Demo dijalankan mengikuti `DEMO_GUIDE.md` pada server dev, lalu UAT U04 sampai U06 dan U09.
+3. TD-62 diputuskan (PostGIS untuk database uji), kinerja pada database cloud diukur (TD-64, TD-75).
+4. Slice pertama M5 sesuai `milestones/M5.md`.
+
+Riwayat (setelah M3). M3 selesai dengan catatan. M4 tidak dimulai sebelum ada instruksi. Urutan yang direkomendasikan saat itu:
 
 1. Pengguna meninjau `milestones/M3.md` bagian 8 dan dua dokumen metodologi, lalu memutuskan nomor 15 sampai 20 pada bagian 7.
 2. Database development sudah dipindah ke Supabase cloud (DEC-391, selesai 22 Desember 2026). Berikutnya: TD-64 butir 1 sampai 3 (mengurangi bolak-balik kueri), lalu TD-62 diputuskan dan TD-50 dikerjakan serta dibandingkan dengan uji oracle. Butir semula ("PostGIS dipasang, perlu izin") digantikan oleh jalur ini.
@@ -335,3 +383,4 @@ Rincian persiapan ada di IMPLEMENTATION_PLAN.md bagian 10.
 | 2026-12-22 | M3 selesai dengan catatan: ringkasan, status milestone, kondisi repository 3.00, keputusan nomor 15 sampai 20 dan langkah berikutnya ditambahkan. Isi sebelum M3 dipertahankan sebagai riwayat. |
 | 2026-12-22 | Setelah M3: keputusan pindah ke Supabase cloud (DEC-391), keputusan nomor 21 dan 22, langkah berikutnya nomor 2 diperbarui. Nomor 15 dipertahankan sebagai riwayat. |
 | 2026-12-22 | `switch` dijalankan: aplikasi memakai database cloud di Tokyo. Nomor 21 terjawab. TD-64 dan TD-65 mencatat dampak kinerja. |
+| 2026-12-23 | M4 selesai dengan catatan dan Release 1 ditinjau: ringkasan, status milestone, kondisi repository 3.000, keputusan nomor 21 sampai 27 dan langkah berikutnya ditambahkan. Isi sebelum M4 dipertahankan sebagai riwayat. |

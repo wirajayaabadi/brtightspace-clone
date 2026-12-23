@@ -137,11 +137,14 @@ test("AC-054, AC-058: a brand nobody has signed in for is assessed as Preliminar
     for (const call of [() => strategy.getAssessment(actor, created.id), () => strategy.listAssessments(actor), () => strategy.listRubrics(actor),
       () => strategy.createAssessment(actor, { target: S.prospectBrand, level: "partner", factors: factors(...EXAMPLE), horizonMonths: 36 })]) await rejectsWith(call(), "forbidden");
   }
-  // Commercial Opportunity and Commercial Offer need the pipeline and offers of later milestones: refused, not improvised.
-  for (const level of ["opportunity", "offer"]) {
+  // Commercial Offer needs the offers of a later milestone: refused, not improvised.
+  for (const level of ["offer"]) {
     await assert.rejects(strategy.createAssessment(o, { target: S.prospectBrand, level, factors: [], horizonMonths: 12 }), (e) => e.code === "level_unavailable" && e.message === level);
     await rejectsWith(strategy.publishRubric(m, { level, matrixX: strategy.DEMO_MATRIX, matrixY: strategy.DEMO_MATRIX, reason: REASON }), "level_unavailable");
   }
+  // Since M4 the Commercial Opportunity level exists (OPT-02, tests/integration/13-optimization.test.mjs). Its target is an
+  // opportunity handed in by the pipeline: a brand is not a target of that level, and the level is not reachable by the bare call.
+  await fieldError(strategy.createAssessment(o, { target: S.prospectBrand, level: "opportunity", factors: [], horizonMonths: 12 }), "target", "validation.target");
   await fieldError(strategy.createAssessment(o, { target: "00000000-0000-4000-8000-00000000ffff", level: "partner", factors: factors(...EXAMPLE), horizonMonths: 36 }), "target", "validation.target");
   await fieldError(strategy.createAssessment(o, { target: S.prospectBrand, level: "partner", factors: factors(...EXAMPLE), horizonMonths: 0 }), "horizonMonths", "validation.horizon");
 });
@@ -322,7 +325,9 @@ test("AC-061: the plans of two brands are separate; a location moves from the sh
   // The organisation has more than one brand: the plan must say whose it is.
   await fieldError(strategy.createPlan(t1, { name: "Ekspansi tanpa brand", region: "Kota Simulasi" }), "brand", "validation.required");
   await fieldError(strategy.createPlan(t1, { brand: BRAND.uji, name: "Periode terbalik", region: "Kota Simulasi", periodFrom: "2027-06-01", periodTo: "2027-01-01" }), "periodTo", "validation.requirement_range");
-  for (const actor of [t2, o, m, await dealer1(), await admin()]) await rejectsWith(strategy.createPlan(actor, { brand: BRAND.uji, name: "Rencana selundupan", region: "Kota Simulasi" }), "forbidden");
+  // An Officer is no longer on this list: since M4 an Officer may prepare NFR's own working plan for a partner
+  // with an account (migration 0017). That plan is separate from the tenant's and is checked at the end of this test.
+  for (const actor of [t2, m, await dealer1(), await admin()]) await rejectsWith(strategy.createPlan(actor, { brand: BRAND.uji, name: "Rencana selundupan", region: "Kota Simulasi" }), "forbidden");
   const planA = (await strategy.createPlan(t1, { brand: BRAND.uji, name: "Ekspansi Brand Uji 2027", region: "Kota Simulasi" })).id;
   const planB = (await strategy.createPlan(t1, { brand: BRAND.express, name: "Ekspansi Brand Uji Express 2027", region: "Kota Simulasi" })).id;
   S.planA = planA;
@@ -391,6 +396,26 @@ test("AC-061: the plans of two brands are separate; a location moves from the sh
   assert.ok((await strategy.listPlans(o)).some((p) => p.id === kept));
   await rejectsWith(strategy.getPlan(t1, kept), "not_found");
   await rejectsWith(strategy.addPlanItems(m, kept, { units: [{ unit: real.id, format: S.prospectFormat }] }), "forbidden");
+
+  // NFR's working plan for a partner that has an account (M4 demonstration step 7). It is NFR's document:
+  // the tenant neither lists nor opens it, cannot change it, and its own plans stay closed to NFR.
+  const working = (await strategy.createPlan(o, { brand: BRAND.express, name: "Rencana kerja NFR 2027", region: "Jakarta Selatan" })).id;
+  const [stored] = await db.query("SELECT kept_by, organization_id FROM plan WHERE id = $1", [working]);
+  assert.deepEqual([stored.kept_by, stored.organization_id], ["nfr", t1.organizationId]);
+  // It takes results of NFR's own run, never those of the tenant's run.
+  await fieldError(strategy.addPlanItems(o, working, { results: [foreign.id] }), "results", "validation.plan_result");
+  const workingPlan = (await strategy.addPlanItems(o, working, { results: [nfrResult.id] })).plan;
+  assert.deepEqual([workingPlan.items.length, workingPlan.can.manage, (await strategy.getPlan(m, working)).can.manage, Array.isArray(workingPlan.feeSimulations)], [1, true, false, true]);
+  assert.ok((await strategy.listPlans(o)).some((p) => p.id === working) && (await strategy.listPlans(m)).some((p) => p.id === working));
+  assert.ok(!(await strategy.listPlans(t1)).some((p) => p.id === working), "NFR's working plan is not on the tenant's list");
+  await rejectsWith(strategy.getPlan(t1, working), "not_found");
+  await rejectsWith(strategy.addPlanItems(t1, working, { units: [{ unit: S.unit.cheap, format: S.other.formatId }] }), "not_found");
+  await rejectsWith(strategy.removePlanItem(t1, workingPlan.items[0].id), "not_found");
+  await rejectsWith(strategy.createPlan(m, { brand: BRAND.express, name: "Rencana manajer", region: "Jakarta" }), "forbidden");
+  // The tenant's own plans did not move and stay closed to NFR.
+  assert.deepEqual((await strategy.listPlans(t1)).map((p) => p.id).sort(), [planA, planB].sort());
+  for (const actor of [o, m]) await rejectsWith(strategy.getPlan(actor, planB), "not_found");
+  assert.deepEqual((await db.query("SELECT kept_by FROM plan WHERE id = ANY($1::uuid[]) ORDER BY kept_by", [[planA, planB, kept]])).map((r) => r.kept_by), ["nfr", "tenant", "tenant"]);
 });
 
 test("AC-062: candidates that share floor are marked as exclusive and the totals count only what can run together", async () => {

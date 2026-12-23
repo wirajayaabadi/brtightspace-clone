@@ -358,7 +358,7 @@ export async function listProposals(actor: SessionActor, filter: { opportunityId
  * Sends a draft (POST /proposals/{id}/send). Everything happens in one transaction or not at all.
  * Sending a version that was already sent returns the same answer and repeats nothing (BR-072).
  */
-export async function sendProposal(actor: SessionActor, proposalId: unknown, ctx: RequestContext = {}): Promise<{ state: ProposalState; sentAt: Date; repeated: boolean }> {
+export async function sendProposal(actor: SessionActor, proposalId: unknown, ctx: RequestContext = {}, expectedVersion?: number): Promise<{ state: ProposalState; sentAt: Date; repeated: boolean }> {
   const id = parse(uuid, proposalId);
   await authorize(db, actor, "proposal.manage", {}, ctx, { type: "proposal", id });
   // Built before the transaction: the readings around the stations are read-only and may take a moment.
@@ -368,6 +368,8 @@ export async function sendProposal(actor: SessionActor, proposalId: unknown, ctx
     const p = await head(tx, id, true);
     if ((p.status === "sent" || p.status === "superseded") && p.sentAt) return { state: p.status, sentAt: p.sentAt, repeated: true };
     if (p.status !== "draft" || !preview) throw new AppError("proposal_state", { detail: p.status });
+    // The sender saw another version of the draft than the one that would go out.
+    if (expectedVersion !== undefined && expectedVersion !== p.rowVersion) throw new AppError("version_mismatch");
     if (p.rowVersion !== draft.rowVersion) throw new AppError("conflict", { detail: "changed_while_sending" });
     const list = await items(tx, id);
     const blockers = sendBlockers(p, list);

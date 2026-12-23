@@ -22,6 +22,9 @@ Salin folder docs/brightmatch ke repository yang disetujui setelah membandingkan
 - Brightspace_Paket_4.md memuat strategi, fixture, gate dan roadmap.
 - SCORING_METHODOLOGY.md memuat rumus, parameter dan keterbatasan Best Use, matching, Portfolio Optimization dan rencana ekspansi (sejak M3).
 - GEOSPATIAL_METHODOLOGY.md memuat sumber, radius, pita jarak, estimasi penduduk, cakupan dan mesin spasial (sejak M3).
+- FINANCIAL_METHODOLOGY.md memuat masukan, rumus, nilai yang tidak terdefinisi, reproduksi dan aturan kerahasiaan simulasi finansial (sejak M4).
+- DEMO_GUIDE.md memuat alur demonstrasi Release 1 dua belas langkah dengan akun sintetis (sejak M4).
+- RELEASE_0_REVIEW.md dan RELEASE_1_REVIEW.md memuat tinjauan rilis. Release 1 adalah preview, bukan Integrated MVP.
 - DEVELOPMENT_STATUS.md adalah titik mulai untuk kondisi terkini. Laporan per milestone ada di milestones/.
 
 Jika ada konflik, catat dalam DECISIONS.md. Keputusan terbaru yang dikonfirmasi pengguna menjadi acuan sesuai lingkupnya. Persetujuan desain aplikasi tidak memberikan izin akses ke data atau sistem Pertamina.

@@ -75,6 +75,8 @@ export type Target = {
   mandateActive?: boolean;
   /** For partner objects: the organisation is a prospect kept by NFR, nobody has signed in for it yet. */
   prospect?: boolean;
+  /** For expansion plans: the plan is NFR's own working plan (true) or the tenant's (false). */
+  keptByNfr?: boolean;
 };
 
 export type Decision = { allowed: boolean; reason: string };
@@ -272,15 +274,16 @@ export function decide(actor: Actor | null, action: Action, target: Target = {})
       if (role !== "manager") return deny("manager_only");
       return ownObject ? deny("self_review") : allow("independent_reviewer");
 
-    // ---- Expansion plans belong to the tenant. An Officer keeps the plan of a prospect until the company takes over.
+    // ---- Expansion plans have one keeper. A tenant's plan is private to its organisation. A plan an Officer
+    // prepares for a partner is NFR's working plan: the tenant does not read it, it reaches the tenant as a proposal.
     case "plan.manage":
-      if (role === "tenant" && sameOrganization && actor.isPic) return allow("pic_of_organization");
-      return role === "officer" && target.prospect === true ? allow("prospect_kept_by_nfr") : deny("not_pic_of_organization");
+      if (role === "tenant") return sameOrganization && actor.isPic && target.keptByNfr !== true ? allow("pic_of_organization") : deny("not_pic_of_organization");
+      return role === "officer" && target.keptByNfr === true ? allow("kept_by_nfr") : deny("not_pic_of_organization");
 
     case "plan.read":
-      // A plan may carry the tenant's own budget assumptions (business rule 15): NFR reads only the plan of a prospect it keeps.
-      if (role === "tenant" && sameOrganization) return allow("member");
-      return nfr && target.prospect === true ? allow("prospect_kept_by_nfr") : deny("private_to_organization");
+      // A tenant's plan may carry its own budget assumptions (business rule 15): NFR reads only the plans it keeps itself.
+      if (role === "tenant") return sameOrganization && target.keptByNfr !== true ? allow("member") : deny("private_to_keeper");
+      return nfr && target.keptByNfr === true ? allow("kept_by_nfr") : deny("private_to_organization");
 
     // ---- Private files. What a file may be read by is decided from the object it belongs to, at each download (G08).
     case "file.upload":

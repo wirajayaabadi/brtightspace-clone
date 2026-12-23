@@ -80,7 +80,7 @@ export default async function AssessmentPage({ params }: { params: Promise<{ id:
               </tbody>
             </table>
           </div>
-          {view.can.edit && (
+          {view.can.edit && view.level === "partner" && (
             <div className="mt-3 max-w-4xl">
               <SpecForm action={saveFactors} hidden={{ assessmentId: view.id, version: view.version }} idPrefix="factors" summary={t("portfolio.edit_factors")} submitLabel={t("common.save")} columns={2} intro={t.dynamic(view.stage === "validated" ? "portfolio.edit_text_validated" : "portfolio.edit_text")}
                 fields={factorFields(criteria, t, (a, key) => view.factors.find((f) => f.axis === a && f.criterion === key))} />

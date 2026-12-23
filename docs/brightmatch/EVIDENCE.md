@@ -348,3 +348,66 @@ Lanjutan RUN-20261222-06 setelah keputusan pengguna "tetap di Tokyo, jalankan sw
 - Pembacaan: kueri tunggal di server kini cepat (kepadatan tempat 102 ms di server setelah hangat), tetapi setiap bolak-balik ke Tokyo memakan sekitar 93 ms, sehingga operasi dengan tiga sampai delapan kueri berurutan memakan 0,3 sampai 0,9 detik. Dua operasi berat (pemuatan pertama dan penyimpanan hasil matching) memakan 14 sampai 25 detik. Angka antar-eksekusi berfluktuasi; satu kali ukur per kolom.
 - Efek samping pengukuran: dua run what-if tersimpan di database cloud (satu per eksekusi `perf:m3`). Sejak `switch`, database lokal `brightspace_dev` tidak lagi diperbarui dan menjadi salinan keadaan sebelum pindah.
 - Yang tidak dijalankan: halaman workspace lewat browser pada database cloud. Rangkaian uji tidak dijalankan terhadap cloud (sengaja: tetap lokal). Kueri PostGIS (TD-50).
+
+### RUN-20261223-01 • Verifikasi akhir M4 dan Release 1
+
+- Run ID, waktu dan zona waktu: RUN-20261223-01, 23 Desember 2026, WIB (UTC+7). Eksekusi terakhir setelah perubahan kode terakhir.
+- Environment, revisi aplikasi dan versi kontrak: salinan lokal macOS, Node 24.4.1, Next.js 16.5.3. Uji berjalan pada database uji lokal `brightspace_test` (PostgreSQL 17.5, 127.0.0.1:55432, tanpa PostGIS). Database development berada di Supabase cloud dan tidak dipakai oleh uji. Revisi git lokal: commit M4 di atas 876ae9d (baris ini dicatat pada commit yang sama). Kontrak OpenAPI 0.9.0, tidak diubah.
+- ID FR, BR, story, AC, TC atau CT, UAT atau NFR: 17 baris RTM M4 (AC-042, AC-052, AC-053, AC-055, AC-064 sampai AC-075, AC-094). CT-052 sampai CT-066 dan CT-080 sampai CT-082. Gap G03, G04, G08.
+- Aktor, scope dan versi fixture: developer. Fixture `synthetic-fixture-v1` dengan enam akun sintetis (Officer, Manager, dua tenant, dua dealer) dan satu admin. Parameter, bobot, rubrik dan skenario fee versi demo. Tidak ada data nyata tenant, kontrak atau finansial.
+- Precondition, tindakan, hasil yang diharapkan: migrasi 0001 sampai 0017 terpasang pada database uji yang dibangun ulang tiap eksekusi. Uji API dan peramban memakai build produksi di port 3223. Uji peramban M4 menjalankan skenario dua belas langkah M4.7 dengan login manual per role.
+
+| Pemeriksaan | Hasil aktual | Status |
+|---|---|---|
+| `npx tsc --noEmit` | exit code 0 | Lulus |
+| `npm test` (unit) | 112 test, 112 lulus, 0 gagal. Termasuk `m4-domain` (rumus finansial, lifecycle) dan `m4-proposal` (PDF, tampilan penerima, lapisan, penanda tinjau) | Lulus |
+| `npm run test:integration` | 112 test, 112 lulus (10 autentikasi, 9 organisasi, 11 migrasi, 15 inventori, 8 mitra, 10 geo, 11 matching, 8 strategy, 8 pipeline, 6 finance, 8 proposal, 6 messaging, 2 optimization) | Lulus |
+| Build produksi (`next build` di dalam `npm run uji-peramban`) | berhasil, tanpa peringatan penelusuran berkas | Lulus |
+| `npm run test:api` (kontrak) | 24 test, 24 lulus, 59 operasi tercakup, schema divalidasi terhadap OpenAPI | Lulus |
+| Uji browser M1 dan regresi marketplace (`tests/peramban/uji.mjs`) | 158 lolos, 0 gagal, tanpa error console | Lulus |
+| Uji browser M2 (`tests/peramban/uji-m2.mjs`) | 103 lolos, 0 gagal, tanpa error console | Lulus |
+| Uji browser M3 (`tests/peramban/uji-m3.mjs`) | 152 lolos, 0 gagal, tanpa error console | Lulus |
+| Uji browser M4 (`tests/peramban/uji-m4.mjs`), demo dua belas langkah | 124 lolos, 0 gagal, tanpa error console | Lulus |
+| `npm run db:migrate` pada database development (cloud) | 0012 sampai 0017 terpasang, tanpa perubahan pada tabel lama selain kolom `plan.kept_by` | Tercatat |
+
+Oracle finansial (contoh Paket 2 bagian 11; dihitung ulang oleh uji unit, uji integrasi dan dibaca dari layar oleh uji peramban):
+
+| Butir | Nilai yang diharapkan | Hasil | Status |
+|---|---|---|---|
+| Omzet per tahun | 100 × Rp20.000 × 300 = Rp600.000.000 | sama | Lulus |
+| Arus kas per tahun | Rp45.000.000 | sama | Lulus |
+| NPV dasar, 3 tahun, 10% | Rp11.908.340 | sama | Lulus |
+| IRR dasar | 16,65% | sama | Lulus |
+| Payback | 2,22 tahun | sama | Lulus |
+| Omzet titik impas | Rp500.000.000 | sama | Lulus |
+| Downside, arus kas Rp18.000.000 | NPV −Rp55,24 juta, IRR dan payback tidak terdefinisi dengan alasan | sama | Lulus |
+| Masukan kosong | Tidak dihitung sebagai nol; metrik membawa alasan | sama | Lulus |
+
+Acceptance criteria M4:
+
+| AC | Fitur | Bukti | Status |
+|---|---|---|---|
+| AC-067 | FIN-01 | Integrasi dua skenario privat. CT-056. E2E langkah 10 | Lulus |
+| AC-068 | FIN-02 | Unit dan integrasi oracle di atas. E2E angka layar | Lulus |
+| AC-069 | FIN-03 | Integrasi izin status saja. CT-057, CT-059. E2E Officer, Manager, dealer, admin | Lulus |
+| AC-070 | FIN-04 | Integrasi pencabutan dan kedaluwarsa, termasuk ekspor. CT-058. E2E | Lulus |
+| AC-052 | MAT-09 | Unit penanda tinjau. Integrasi tarif baru menandai proposal | Lulus |
+| AC-053 | MAT-10 | Integrasi shortlist tidak membuat peluang. CT-053. E2E | Lulus |
+| AC-074 | MSG-01 | Integrasi thread hanya bagi peserta. CT-064, CT-065. E2E | Lulus |
+| AC-075 | MSG-02 | Integrasi pesan setuju tidak mengubah status. CT-066. E2E | Lulus |
+| AC-064 | OPP-01 | Integrasi kandidat sampai promosi sah. CT-052, CT-054. E2E langkah 5 | Lulus |
+| AC-065 | OPP-02 | Integrasi urutan unit terbalik. E2E pencegahan duplikat | Lulus |
+| AC-066 | OPP-03 | Integrasi penolakan dealer. CT-055. E2E hanya konfirmasi | Lulus sebagian |
+| AC-055 | OPT-02 | Integrasi sewa dealer dan kontribusi Grup terpisah. E2E langkah 6 | Lulus |
+| AC-071 | PRP-01 | Integrasi dua lokasi, final dan indikatif. CT-061. E2E satu lokasi | Lulus sebagian |
+| AC-072 | PRP-02 | Unit tampilan penerima. Integrasi kirim sekali. CT-060, CT-062. E2E | Lulus |
+| AC-094 | ADM-04 | Integrasi unit dalam peninjauan menahan, isu selesai menandai. Tanpa tugas | Lulus sebagian |
+| AC-042 | GEO-09 | Unit dan integrasi lapisan yang diizinkan. Area tersimpan belum | Lulus sebagian |
+| AC-073 | PRP-03 | Integrasi tolak satu lokasi dan revisi. CT-063. E2E hanya terima | Lulus sebagian |
+
+- Hasil aktual dan bukti tersamarkan: keluaran uji tidak memuat password, token atau hash. Laporan tidak memuat nama tenant nyata, nilai kontrak atau input finansial privat; angka finansial pada laporan adalah contoh hitung Paket 2. Potret layar hasil uji berada di `tests/peramban/potret/` (berkas `m4-*.png`) dan hanya memuat data sintetis.
+- Status, defect, severity dan pemilik: tidak ada S0 atau S1 terbuka. Satu cacat kerahasiaan S1 ditemukan oleh uji peramban dan diperbaiki sebelum penutupan (kandidat NFR membaca run sisi tenant, DEC-403). Empat cacat lain diperbaiki (daftar di `RELEASE_1_REVIEW.md` bagian 8). Utang baru TD-66 sampai TD-76. Pemilik developer.
+- Hasil retest, regresi terkait dan bukti rollback: uji peramban M4 selama pengerjaan: berhenti di langkah 5 (20 lolos), lalu 119 lolos dan 5 gagal, lalu 124 dari 124. Pada rangkaian penuh terakhir (API, M1, M2, M3, M4 berurutan pada satu build) API, M1, M2 dan M3 lulus seluruhnya dan M4 123 dari 124: pemeriksaan langkah 7 membuka halaman rencana sebelum butirnya selesai tersimpan (butir itu ada di database setelahnya). Waktu tunggu pada uji diperbaiki, lalu uji M4 dijalankan ulang pada build yang sama: 124 dari 124. Angka M4 pada tabel di atas berasal dari eksekusi ulang itu. Setelah perbaikan DEC-403, 24 uji integrasi yang memakai run sisi tenant untuk promosi NFR disesuaikan agar setiap sisi menjalankan evaluasinya sendiri. Satu pernyataan uji M3 diubah karena aturannya berubah (Officer kini boleh membuat rencana kerja NFR, DEC-404). Seluruh suite dijalankan ulang setelah perubahan terakhir.
+- Yang tidak dijalankan: alur demo pada database development cloud. UAT U04 sampai U06, U09 dan U10. Pengukuran NFR formal dan uji beban. Tinjauan keamanan independen. PostGIS (DEC-372, TD-62). `npm audit` dan `npm outdated`.
+- Reviewer dan tanggal penerimaan: belum ditinjau.
+

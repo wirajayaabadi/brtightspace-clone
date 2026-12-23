@@ -46,6 +46,8 @@ export type FinanceInputs = {
 
 export const REQUIRED_INPUTS = ["initialInvestment", "dailyTransactions", "averageTransactionValue", "operatingDays", "cogsRate", "operatingExpenses", "rent", "managementFee", "horizonYears", "discountRate"] as const;
 export const ADVANCED_INPUTS = ["workingCapital", "salesGrowthRate", "costGrowthRate", "taxRate", "salvageValue", "additionalInvestment"] as const;
+/** The advanced boxes of the form: the optional items, and the year of the additional investment that goes with it. */
+export const ADVANCED_FIELDS = [...ADVANCED_INPUTS, "additionalInvestmentYear"] as const;
 export type InputKey = keyof FinanceInputs;
 
 /** Limits of each input. Outside them the input is refused, not clipped. */

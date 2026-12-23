@@ -103,11 +103,19 @@ export type Candidate = {
   holds: string[];
 };
 
+/** SQL: the matching run was asked for by NFR (true) or by the tenant (false). */
+const RUN_IS_NFR = "COALESCE(r.requested_role IN ('officer', 'manager'), false)";
+
 /**
  * Candidates: Eligible results of the current official evaluation of each confirmed brief that
  * nobody has promoted. They are read from the matching results every time; nothing is stored, and
  * nothing here is an opportunity (BR-064). A tenant sees the candidates of its own briefs.
+ *
+ * Each side reads its own evaluation only: a tenant-side run applies the tenant's private
+ * requirement and is never read by NFR, and an NFR-side run is NFR's own exploration. Only ranked
+ * results are listed: an Eligible result without a score has no rank.
  */
+
 export async function listCandidates(actor: SessionActor, options: { briefId?: string; limit?: number } = {}, ctx: RequestContext = {}): Promise<Candidate[]> {
   if (!isNfr(actor)) await authorize(db, actor, "opportunity.create", { organizationId: actor.organizationId }, ctx, { type: "opportunity" });
   const perBrief = Math.min(Math.max(options.limit ?? 10, 1), 50);
@@ -116,20 +124,20 @@ export async function listCandidates(actor: SessionActor, options: { briefId?: s
        SELECT DISTINCT ON (r.brief_id) r.id, r.brief_id, r.format_id, r.brand_id, r.organization_id
        FROM match_run r JOIN brief b ON b.id = r.brief_id AND b.status = 'confirmed' AND b.version_no = r.brief_version
        WHERE r.mode = 'official' AND r.status = 'completed' AND r.stale_at IS NULL
-         AND ($1::uuid IS NULL OR r.organization_id = $1) AND ($2::uuid IS NULL OR r.brief_id = $2)
+         AND ($1::uuid IS NULL OR r.organization_id = $1) AND ($2::uuid IS NULL OR r.brief_id = $2) AND ${RUN_IS_NFR} = $4
        ORDER BY r.brief_id, r.completed_at DESC)
      SELECT m.id AS result_id, m.score, m.rank, c.id AS run_id, c.brief_id, o.id AS organization_id, o.name AS organization_name, br.id AS brand_id, br.name AS brand_name, f.id AS format_id, f.name AS format_name,
             u.id AS unit_id, u.space_code, u.label, u.size_m2::float8 AS size_m2, u.is_synthetic, u.lifecycle, u.reconciliation_hold, u.availability,
             s.id AS station_id, s.number, s.name AS station_name, s.city, t.mode AS tariff_mode, t.annual_amount::float8 AS annual_amount,
             EXISTS (SELECT 1 FROM mandate md JOIN membership mb ON mb.id = md.membership_id WHERE md.station_id = s.id AND ${MANDATE_OPEN}) AS mandate_open
-     FROM current_run c JOIN match_result m ON m.run_id = c.id AND m.eligibility = 'eligible' AND (m.rank IS NULL OR m.rank <= $3)
+     FROM current_run c JOIN match_result m ON m.run_id = c.id AND m.eligibility = 'eligible' AND m.rank <= $3
      JOIN unit u ON u.id = m.unit_id JOIN station s ON s.id = m.station_id
      JOIN organization o ON o.id = c.organization_id JOIN brand br ON br.id = c.brand_id JOIN business_format f ON f.id = c.format_id
      LEFT JOIN tariff t ON t.unit_id = u.id AND t.effective_to IS NULL
      WHERE NOT EXISTS (SELECT 1 FROM opportunity_unit ou JOIN opportunity op ON op.id = ou.opportunity_id
                        WHERE ou.unit_id = m.unit_id AND op.format_id = c.format_id AND op.status NOT IN ('won', 'lost', 'cancelled') AND ou.state = 'active')
      ORDER BY o.name, br.name, f.name, m.rank NULLS LAST, u.space_code LIMIT 300`,
-    [isNfr(actor) ? null : actor.organizationId, options.briefId ?? null, perBrief]);
+    [isNfr(actor) ? null : actor.organizationId, options.briefId ?? null, perBrief, isNfr(actor)]);
   return rows.map((r) => ({
     resultId: r.result_id as string, runId: r.run_id as string, briefId: r.brief_id as string, score: r.score as number | null, rank: r.rank as number | null,
     organization: { id: r.organization_id as string, name: r.organization_name as string }, brand: { id: r.brand_id as string, name: r.brand_name as string }, format: { id: r.format_id as string, name: r.format_name as string },
@@ -201,9 +209,9 @@ export async function promote(actor: SessionActor, input: unknown, ctx: RequestC
               EXISTS (SELECT 1 FROM allocation al WHERE al.unit_id = u.id AND al.active AND al.kind = 'contract' AND al.span && daterange($2::date, $3::date)) AS committed,
               m.id AS result_id, m.eligibility, m.score, (run.stale_at IS NOT NULL) AS stale
        FROM unit u LEFT JOIN tariff t ON t.unit_id = u.id AND t.effective_to IS NULL
-       LEFT JOIN LATERAL (SELECT r.id, r.stale_at FROM match_run r WHERE r.brief_id = $4 AND r.brief_version = $5 AND r.mode = 'official' AND r.status = 'completed' ORDER BY r.completed_at DESC LIMIT 1) run ON true
+       LEFT JOIN LATERAL (SELECT r.id, r.stale_at FROM match_run r WHERE r.brief_id = $4 AND r.brief_version = $5 AND r.mode = 'official' AND r.status = 'completed' AND ${RUN_IS_NFR} = $6 ORDER BY r.completed_at DESC LIMIT 1) run ON true
        LEFT JOIN match_result m ON m.run_id = run.id AND m.unit_id = u.id
-       WHERE u.id = ANY($1::uuid[]) ORDER BY u.id FOR SHARE OF u`, [units, v.start, v.end, v.brief, b.version_no]);
+       WHERE u.id = ANY($1::uuid[]) ORDER BY u.id FOR SHARE OF u`, [units, v.start, v.end, v.brief, b.version_no, isNfr(actor)]);
     if (facts.length !== units.length) throw new AppError("invalid_input", { fieldErrors: { units: "validation.unit_unknown" } });
     const holds = facts.flatMap((u) => promotionHolds({ unitId: u.id as string, lifecycle: u.lifecycle as string, onHold: u.reconciliation_hold as boolean, availability: u.availability as string,
       mandateOpen: u.mandate_open as boolean, eligibility: (u.eligibility as string) ?? null, resultStale: u.stale === true, committed: u.committed as boolean }).map((h) => `${h}@${u.id}`));
@@ -341,7 +349,8 @@ export async function getOpportunity(actor: SessionActor, opportunityId: unknown
   const [brief] = await db.query<Raw>("SELECT b.id, b.version_no, b.title, b.status FROM brief b WHERE b.id = $1", [s.briefId]);
   const unitRows = await db.query<Raw>(
     `SELECT ou.*, u.space_code, u.label, u.size_m2::float8 AS size_m2, u.row_version AS unit_now, u.reconciliation_hold, u.lifecycle, s.number, s.name AS station_name, s.city, s.latitude, s.longitude,
-            t.id AS tariff_now, t.mode AS mode_now, t.annual_amount::float8 AS rent_now
+            t.id AS tariff_now, t.mode AS mode_now, t.annual_amount::float8 AS rent_now,
+            (SELECT ${RUN_IS_NFR} FROM match_result m JOIN match_run r ON r.id = m.run_id WHERE m.id = ou.result_id) AS result_is_nfr
      FROM opportunity_unit ou JOIN unit u ON u.id = ou.unit_id JOIN station s ON s.id = ou.station_id LEFT JOIN tariff t ON t.unit_id = u.id AND t.effective_to IS NULL
      WHERE ou.opportunity_id = $1 ORDER BY ou.position, u.space_code`, [id]);
   const visible = unitRows.filter((u) => !access.stations || access.stations.includes(u.station_id as string));
@@ -354,8 +363,11 @@ export async function getOpportunity(actor: SessionActor, opportunityId: unknown
       unitId: u.unit_id as string, code: u.space_code as string, label: (u.label as string) ?? null, sizeM2: u.size_m2 as number | null,
       station: { id: u.station_id as string, number: u.number as string, name: u.station_name as string, city: (u.city as string) ?? null, lat: u.latitude as number | null, lng: u.longitude as number | null },
       state: u.state as OpportunityUnit["state"], dealerState: u.dealer_state as OpportunityUnit["dealerState"], dealerReason: (u.dealer_reason as string) ?? null, dealerAt: (u.dealer_at as Date) ?? null,
-      // The matching score is NFR's and the tenant's reading of the brief; a dealer is not shown it.
-      eligibility: access.party === "dealer" ? null : (u.eligibility as string) ?? null, score: access.party === "dealer" ? null : (u.score as number | null),
+      // The matching result is a reading of the brief: a dealer is not shown it. Promotion requires Eligible, so
+      // both other parties see that. The score belongs to the side whose evaluation it was: a tenant-side score
+      // rests on the tenant's private requirement and is not shown to NFR, and NFR's score is not shown to the tenant.
+      eligibility: access.party === "dealer" ? null : (u.eligibility as string) ?? null,
+      score: access.party === "dealer" || u.result_is_nfr === null || (u.result_is_nfr === true) !== nfr ? null : (u.score as number | null),
       annualRent: u.annual_rent === null ? null : Number(u.annual_rent), rentFinal: u.tariff_mode ? isFinalTariff(u.tariff_mode as never) : null, changed,
       mayDecide: access.party === "dealer" && isOpen(s.status) && u.state === "active" && u.dealer_state === "pending",
     };

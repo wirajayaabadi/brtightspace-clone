@@ -80,3 +80,16 @@ test("navigation: every workspace menu entry opens a page the role may open", ()
     for (const href of ["/explore", "/map/lahan", "/mitra"]) assert.ok(items.some((i) => i.href === href), `${role}: marketplace link ${href}`);
   }
 });
+
+test("expansion plans have one keeper: a tenant's plan is closed to NFR, NFR's working plan is closed to the tenant (EXP-01, DEC-404)", () => {
+  const pic = actor("tenant"), member = actor("tenant", { isPic: false });
+  const own = { organizationId: ORG_A, keptByNfr: false }, working = { organizationId: ORG_A, keptByNfr: true };
+  // The tenant's own plan: its PIC manages, its members read, nobody else.
+  assert.deepEqual([can(pic, "plan.manage", own), can(member, "plan.manage", own), can(member, "plan.read", own)], [true, false, true]);
+  for (const role of ["officer", "manager", "dealer", "admin"]) for (const action of ["plan.manage", "plan.read"]) assert.equal(can(actor(role), action, own), false, `${role} ${action} on a tenant plan`);
+  assert.equal(can(actor("tenant", { organizationId: ORG_B }), "plan.read", own), false);
+  // NFR's working plan about the same organisation: the Officer manages, NFR reads, the tenant does neither.
+  assert.deepEqual([can(actor("officer"), "plan.manage", working), can(actor("manager"), "plan.manage", working), can(actor("officer"), "plan.read", working), can(actor("manager"), "plan.read", working)], [true, false, true, true]);
+  for (const a of [pic, member]) for (const action of ["plan.manage", "plan.read"]) assert.equal(can(a, action, working), false, `tenant ${action} on NFR's working plan`);
+  for (const role of ["dealer", "admin"]) assert.equal(can(actor(role), "plan.read", working), false);
+});

@@ -9,20 +9,21 @@ import { requestContext, requireRole } from "@/lib/auth";
 import { getT } from "@/lib/i18n";
 import { listReaderBrands } from "@/modules/intelligence/index";
 import { PAGE_ROLES } from "@/modules/platform/index";
-import { AVAILABLE_LEVELS, LEVELS, listAssessments, listRubrics } from "@/modules/strategy/index";
+import { AVAILABLE_LEVELS, LEVELS, listAssessments, listLatestOpportunityAssessments, listRubrics } from "@/modules/strategy/index";
 import { formatDate, formatNumber } from "@/shared/i18n/index";
 
 /**
  * Portfolio Optimization (OPT-01, OPT-04 .. OPT-06): NFR's own prioritisation of partners on two
  * axes, Economic Contribution and Partnership Viability, weighted by AHP. It is separate from the
- * Matching Score, which says how well one location fits one brief. Of the three levels only
- * Strategic Partner has its inputs available now; the other two are named and switched off.
+ * Matching Score, which says how well one location fits one brief. Strategic Partner assessments
+ * are made here; Commercial Opportunity assessments (OPT-02) are made on the opportunity's page and
+ * listed here; the offer level is named and switched off.
  */
 export default async function PortfolioPage() {
   const actor = await requireRole([...PAGE_ROLES["/dashboard/portfolio"]], "/dashboard/portfolio");
   const t = await getT();
   const ctx = await requestContext();
-  const [rows, rubrics, brands] = await Promise.all([listAssessments(actor, { latestPerBrand: true }, ctx), listRubrics(actor, ctx), listReaderBrands(actor)]);
+  const [rows, rubrics, brands, opportunityRows] = await Promise.all([listAssessments(actor, { latestPerBrand: true }, ctx), listRubrics(actor, ctx), listReaderBrands(actor), listLatestOpportunityAssessments(actor, ctx)]);
   const rubric = rubrics.rubrics.find((r) => r.level === "partner" && r.status === "active");
   const points = rows.map((r, i) => ({ n: i + 1, label: r.brandName, x: r.quadrant === "withheld" ? null : r.x, y: r.quadrant === "withheld" ? null : r.y, validated: r.stage === "validated" }));
   const n = (v: number | null) => (v === null ? <Missing t={t} /> : formatNumber(v, t.locale, 2));
@@ -64,6 +65,27 @@ export default async function PortfolioPage() {
                   </tbody>
                 </table>
               </div>
+            </div>
+          )}
+        </Card>
+
+        <Card title={t("portfolio.opportunity_title", { count: opportunityRows.length })} description={t("portfolio.opportunity_text")}>
+          {opportunityRows.length === 0 ? <EmptyState icon="kanban" title={t("portfolio.opportunity_empty")}>{t("portfolio.opportunity_empty_text")} <Link href="/dashboard/pipeline" className="font-semibold text-tautan hover:underline">{t("workspace.nav.pipeline")}</Link></EmptyState> : (
+            <div className="relative overflow-x-auto">
+              <table className="w-full min-w-[640px] border-collapse" data-opportunity-assessments>
+                <thead><tr><th className={tableHead}>{t("portfolio.col_opportunity")}</th><th className={tableHead}>X</th><th className={tableHead}>Y</th><th className={tableHead}>{t("portfolio.col_quadrant")}</th><th className={tableHead}>{t("portfolio.col_stage")}</th><th className={tableHead}></th></tr></thead>
+                <tbody>
+                  {opportunityRows.map((r) => (
+                    <tr key={r.id} data-opportunity-assessment={r.opportunityId} data-quadrant={r.quadrant}>
+                      <td className={tableCell}><span className="font-semibold">{r.brandName}</span><span className="block text-xs text-abu">{r.organizationName} • {formatDate(r.createdAt, t.locale)} • {t("portfolio.rubric_line", { version: r.rubricVersion })}</span></td>
+                      <td className={tableCell}>{n(r.x)}</td><td className={tableCell}>{n(r.y)}</td>
+                      <td className={tableCell}><PortfolioQuadrant quadrant={r.quadrant} t={t} /></td>
+                      <td className={tableCell}><StageBadge stage={r.stage} t={t} /></td>
+                      <td className={tableCell}><Link href={`/dashboard/pipeline/${r.opportunityId}`} className="font-semibold text-tautan hover:underline">{t("portfolio.opportunity_open")}</Link></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
           )}
         </Card>

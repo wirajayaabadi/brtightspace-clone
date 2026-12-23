@@ -36,6 +36,12 @@ export function workspaceNavigation(actor: Actor): NavItem[] {
   if (nfr) items.push({ key: "portfolio", href: "/dashboard/portfolio", icon: "bar-chart-steps", section: "workspace" });
   // Commercial pipeline (M4): opportunities for every party of a case.
   if (actor.role !== "admin") items.push({ key: "pipeline", href: "/dashboard/pipeline", icon: "kanban", section: "workspace" });
+  // Feasibility is the tenant's private work; NFR sees what was shared with it. Proposals are between NFR and the tenant.
+  if (actor.role === "tenant" || nfr) {
+    items.push({ key: "finance", href: "/dashboard/finance", icon: "calculator", section: "workspace" });
+    items.push({ key: "proposals", href: "/dashboard/proposals", icon: "file-earmark-richtext", section: "workspace" });
+  }
+  if (actor.role !== "admin") items.push({ key: "inbox", href: "/dashboard/inbox", icon: "chat-dots", section: "workspace" });
   items.push({ key: "notifications", href: "/dashboard/notifications", icon: "bell", section: "workspace" });
 
   if (can(actor, "claim.review")) items.push({ key: "reviews", href: "/dashboard/reviews", icon: "clipboard-check", section: "governance" });
@@ -69,6 +75,9 @@ export const PAGE_ROLES: Record<string, readonly Actor["role"][]> = {
   "/dashboard/plans": ["tenant", "officer", "manager"],
   "/dashboard/portfolio": ["officer", "manager"],
   "/dashboard/pipeline": ["tenant", "dealer", "officer", "manager"],
+  "/dashboard/finance": ["tenant", "officer", "manager"],
+  "/dashboard/proposals": ["tenant", "officer", "manager"],
+  "/dashboard/inbox": ["tenant", "dealer", "officer", "manager"],
   "/dashboard/analysis": ["officer", "manager"],
   "/dashboard/admin": ["admin"],
   "/dashboard/audit": ["admin", "manager"],

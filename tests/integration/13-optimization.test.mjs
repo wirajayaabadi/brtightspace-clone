@@ -38,7 +38,7 @@ before(async () => {
   const format = await partner.createFormat(t1, BRAND.uji, { name: "Kios Optimasi Uji" });
   const draft = await partner.saveBriefDraft(t1, format.id, { title: "Kebutuhan Kios Optimasi (uji M4)", requirements: [{ criterion: "size_m2", operator: "min", value: { value: 6 }, kind: "mandatory" }] });
   await partner.confirmBrief(t1, draft.id);
-  await intelligence.runMatching(t1, { brief: draft.id, mode: "official", units: Object.values(S.unit) });
+  await intelligence.runMatching(o, { brief: draft.id, mode: "official", units: Object.values(S.unit) });
   S.opp = (await pipeline.promote(o, { brief: draft.id, units: Object.values(S.unit), start: "2027-06-01", end: "2030-06-01", owner: o.accountId, action: "Nilai peluang pada tingkat Commercial Opportunity" })).id;
 });
 

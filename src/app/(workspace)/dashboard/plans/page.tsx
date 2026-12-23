@@ -12,8 +12,8 @@ import { formatDate } from "@/shared/i18n/index";
 
 /**
  * Expansion plans (EXP-01): one plan per brand and region, holding candidate locations for a
- * period. A plan belongs to the tenant; an Officer keeps the plan of a prospect that has no
- * account yet. NFR does not read the plans of active tenants.
+ * period. A tenant's plan is private to its organisation. An Officer prepares NFR's own working
+ * plan for a partner: NFR reads it, the tenant does not, and it reaches the tenant as a proposal.
  */
 export default async function PlansPage() {
   const actor = await requireRole([...PAGE_ROLES["/dashboard/plans"]], "/dashboard/plans");
@@ -21,7 +21,7 @@ export default async function PlansPage() {
   const plans = (await readable(async () => listPlans(actor, await requestContext()))) ?? [];
   const tenant = actor.role === "tenant";
   const mayCreate = (tenant && actor.isPic) || actor.role === "officer";
-  const brands = mayCreate ? await listReaderBrands(actor, { prospectsOnly: !tenant }) : [];
+  const brands = mayCreate ? await listReaderBrands(actor) : [];
   return (
     <div data-plans>
       <PageHeader title={t("workspace.nav.plans")} description={t.dynamic(tenant ? "plans.intro_tenant" : "plans.intro_nfr")} />

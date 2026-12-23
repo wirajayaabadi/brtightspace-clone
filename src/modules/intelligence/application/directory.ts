@@ -56,7 +56,7 @@ export type ReaderBrand = { id: string; name: string; category: string; organiza
 
 /**
  * Active brands the reader works with: the tenant's own; for NFR every partner's brand
- * (`prospectsOnly` narrows to prospects, the only ones NFR may plan for).
+ * (`prospectsOnly` narrows to prospects nobody has signed in for yet).
  */
 export async function listReaderBrands(actor: SessionActor, options: { prospectsOnly?: boolean; q?: string } = {}): Promise<ReaderBrand[]> {
   if (actor.role !== "tenant" && !isNfr(actor)) throw new AppError("forbidden");

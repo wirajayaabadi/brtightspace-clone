@@ -2,6 +2,43 @@
 
 Perubahan dicatat per tanggal, yang terbaru di atas. Setiap entri menyebut milestone, ID requirement bila ada, dan bukti di EVIDENCE.md. Perubahan yang belum diuji ditandai demikian.
 
+## 2026-12-23 • M4 • Commercial pipeline dan financial feasibility (Release 1)
+
+Bukti RUN-20261223-01. M4 selesai dengan catatan. Release 1 ditinjau di `RELEASE_1_REVIEW.md`. Integrated MVP belum selesai: M5 dan M6 belum dimulai.
+
+### Ditambahkan
+
+- Modul `src/modules/pipeline`: peluang komersial dari kandidat lewat promosi oleh orang, pemilik, sumber lead, tindak lanjut, survei lokasi, linimasa, transisi beralasan, pencegahan duplikat, konfirmasi unit oleh dealer (MAT-10, OPP-01 sampai OPP-03).
+- Simulasi finansial privat dengan rumus `fin-v1`: proyeksi, arus kas, titik impas, payback, NPV, IRR, skenario, sensitivitas, ringkasan kelayakan. Izin per metrik, pencabutan, riwayat akses, ekspor CSV (FIN-01 sampai FIN-04, G04).
+- Proposal satu atau beberapa lokasi: pratinjau penerima, riwayat versi, PDF, pengiriman, jawaban per lokasi, revisi, penanda tinjau ulang (PRP-01 sampai PRP-03, MAT-09, sebagian ADM-04 dan GEO-09).
+- Layanan berkas privat tanpa tautan pembawa hak (G08) dan penulis PDF internal `src/shared/pdf.ts`.
+- Inbox dan percakapan per peluang dengan status baca dan lampiran (MSG-01, MSG-02).
+- Penilaian Portfolio Optimization tingkat peluang dengan sewa dealer dan estimasi kontribusi Grup terpisah (OPT-02).
+- Rencana kerja NFR untuk mitra aktif, terpisah dari rencana privat tenant (`plan.kept_by`, DEC-404).
+- Halaman workspace Pipeline (daftar dan Kanban), Kelayakan Finansial, Proposal dan Inbox, dalam dua bahasa.
+- 18 operasi kontrak `/api/v1` dan empat rute di luar kontrak (`API_M4.md`). 59 dari 96 operasi tersedia.
+- Migrasi 0012 sampai 0017.
+- Dokumen `FINANCIAL_METHODOLOGY.md`, `DEMO_GUIDE.md`, `RELEASE_1_REVIEW.md`, `API_M4.md`.
+- Uji: unit `m4-domain` dan `m4-proposal`, integrasi 09 sampai 13, lima uji kontrak M4, uji peramban dua belas langkah `uji-m4.mjs`.
+
+### Diubah
+
+- `policy.ts`: tindakan pipeline, simulasi, proposal dan berkas; aturan pengelola rencana.
+- `plans.ts`, halaman rencana dan teksnya: Officer menyusun rencana kerja NFR untuk mitra mana pun yang aktif.
+- Portfolio Optimization: tingkat Commercial Opportunity aktif dan penilaian terbaru tiap peluang ditautkan.
+- Navigasi workspace: menu Pipeline, Proposal, Kelayakan Finansial dan Inbox menurut role.
+
+### Diperbaiki
+
+- Kandidat dan promosi NFR tidak lagi membaca run sisi tenant; hanya hasil berperingkat yang menjadi kandidat (DEC-403).
+- Halaman simulasi dan inbox tidak lagi melebar pada layar 375 px.
+- Teks bantuan finansial disamakan dengan rumus; isian tahun investasi tambahan ditambahkan.
+- Peringatan build tentang penelusuran berkas dinamis pada layanan berkas.
+
+### Diketahui belum ada
+
+- Email, gambar peta pada PDF, status Selected, Reserved dan Won, tugas tinjau ulang proposal, operasi yang dulu tertahan layanan berkas (TD-66 sampai TD-76).
+
 ## 2026-12-22 • Setelah M3 • Persiapan pindah database ke Supabase cloud
 
 Atas instruksi pengguna (DEC-391). Data sudah disalin ke proyek Supabase pengguna dan terverifikasi identik, PostGIS 3.3.7 aktif di sana. Pengguna memutuskan tetap di region Tokyo; `switch` dijalankan dan aplikasi memakai database cloud. Tabel `poi` disusun ulang menurut indeks spasial di cloud (TD-65). Dampak kinerja tercatat di TD-64. Bukti di RUN-20261222-06.

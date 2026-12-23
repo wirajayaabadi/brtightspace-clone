@@ -316,9 +316,10 @@ test("a status change keeps old and new value; a late-recorded correction stays 
   assert.deepEqual([verified.verification, verified.verifiedAt instanceof Date], ["verified", true]);
   // Since M3 the schema holds computed analysis results (Matching Score, the two Portfolio Optimization axes) and one
   // attribute copied from the place source (its own confidence that a place exists, used only as an inclusion filter).
+  // Since M4 an opportunity keeps, per unit, a copy of the Matching Score it was promoted with (opportunity_unit.score).
   // None of them rates the quality of catalogue data. Any other such column still fails here.
   const columns = (await db.query("SELECT table_name || '.' || column_name AS c FROM information_schema.columns WHERE table_schema = 'public' AND column_name ~ '(confidence|score)' ORDER BY 1")).map((r) => r.c);
-  assert.deepEqual(columns, ["assessment.x_score", "assessment.y_score", "match_result.score", "poi.confidence"], "no data confidence score exists; analysis results are the only score columns");
+  assert.deepEqual(columns, ["assessment.x_score", "assessment.y_score", "match_result.score", "opportunity_unit.score", "poi.confidence"], "no data confidence score exists; analysis results are the only score columns");
 });
 
 test("a repeated code is resolved by a person: retire one, keep the space, lift the hold", async () => {

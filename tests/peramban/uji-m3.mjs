@@ -430,7 +430,8 @@ await b.potretPenuh(`${KELUAR}/m3-hasil-nfr.png`, 6000);
 
 await b.ke(ASAL + "/dashboard/portfolio", 2500);
 const tingkat = await b.nilai(`Object.fromEntries([...document.querySelectorAll("[data-levels] [data-level]")].map(e => [e.dataset.level, e.dataset.available]))`);
-cek("Portfolio Optimization: tiga tingkat disebut, hanya Strategic Partner yang aktif pada M3", Object.keys(tingkat).length === 3 && tingkat.partner === "true" && Object.entries(tingkat).filter(([k]) => k !== "partner").every(([, v]) => v === "false"), JSON.stringify(tingkat));
+// Sejak M4 tingkat Commercial Opportunity ikut aktif (OPT-02); penilaiannya dibuat dari halaman peluang. Tingkat penawaran belum.
+cek("Portfolio Optimization: tiga tingkat disebut, Strategic Partner dan Commercial Opportunity aktif, tingkat penawaran belum", Object.keys(tingkat).length === 3 && tingkat.partner === "true" && tingkat.opportunity === "true" && tingkat.offer === "false", JSON.stringify(tingkat));
 cek("Portfolio Optimization: dinyatakan terpisah dari Matching Score", await b.nilai(teks(kamus["portfolio.not_matching_score"])));
 await halamanBersih("Portfolio Optimization");
 // Masukan contoh hitung Paket 4: X = 80, 65, 90 dan Y = 100, 50, 0 dengan bobot 4/7, 2/7, 1/7.
