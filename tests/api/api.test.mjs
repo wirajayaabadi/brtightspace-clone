@@ -1,4 +1,4 @@
-// Contract checks for the M1, M2, M3 and M4 operations of /api/v1, over HTTP against the test instance.
+// Contract checks for the M1 to M5 operations of /api/v1, over HTTP against the test instance.
 // Started by tests/peramban/jalankan.mjs (npm run test:api). Synthetic accounts only; passwords are never printed.
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
@@ -7,6 +7,8 @@ import path from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { BRAND, CELL, FORMAT, UNIT } from "../../scripts/db/seed.mjs";
+import { PASSWORD as FIXTURE_PASSWORD } from "../integration/helpers.mjs";
+import { briefFor, caseOf, makeUnit, pdfBytes, reservedCase, smallMarketGroup, verifiedTenant } from "../integration/m5-helpers.mjs";
 import { listSandboxMail } from "../../src/modules/platform/index.ts";
 import { closePool, db } from "../../src/shared/db.ts";
 
@@ -560,7 +562,8 @@ test("M3 portfolio: consistency is computed, an inconsistent rubric is held; an 
   const notReciprocal = await call("POST", "/rubrics", { session: manager, body: rubric([[1, 2], [2, 1]]) });
   assertError(notReciprocal, 422, "matrix_invalid");
   assert.deepEqual(notReciprocal.body.fields.sort(), ["matrixX", "matrixY"]);
-  assertError(await call("POST", "/rubrics", { session: manager, body: rubric(consistent, "offer") }), 409, "level_unavailable");
+  // Since M5 every level has its objects (the offer level: OPT-03). A level that does not exist is no level.
+  assertError(await call("POST", "/rubrics", { session: manager, body: rubric(consistent, "kontrak") }), 422, "invalid_input");
 
   const active = await call("POST", "/rubrics", { session: manager, body: rubric(consistent) });
   assert.equal(active.status, 201);
@@ -724,11 +727,11 @@ test("M4 opportunities: a person promotes, the same combination is not opened tw
   assertError(await call("GET", one, { session: other }), 404, "not_found");
   assertError(await call("GET", one, { session: admin }), 404, "not_found");
 
-  // Transitions by hand: never without the version, never to a state that needs a later milestone, never without a reason.
+  // Transitions by hand: never without the version, never to a state that follows a contract (M5), never without a reason.
   const move = `/opportunities/${second.body.opportunity}/transitions`;
   const current = async () => match("opportunity", second.body.opportunity);
   assert.equal((await call("POST", move, { session: officer, body: { target: "cancelled", reason: "Uji kontrak" } })).status, 400);
-  assertError(await call("POST", move, { session: officer, body: { target: "won", reason: "Uji kontrak: belum tersedia" }, headers: await current() }), 503, "not_available");
+  assertError(await call("POST", move, { session: officer, body: { target: "won", reason: "Uji kontrak: tidak dicatat manual" }, headers: await current() }), 409, "transition_invalid");
   assertError(await call("POST", move, { session: officer, body: { target: "negotiating", reason: "Uji kontrak: belum ada proposal" }, headers: await current() }), 409, "transition_invalid");
   assertError(await call("POST", move, { session: officer, body: { target: "cancelled" }, headers: await current() }), 422, "invalid_input");
   assertError(await call("POST", move, { session: officer, body: { target: "cancelled", reasonCode: "strategy_change", reason: "Uji kontrak: kebutuhan berubah" }, headers: { "If-Match": '"999"' } }), 412, "version_mismatch");
@@ -917,6 +920,448 @@ test("M4 portfolio: an opportunity is assessed with the dealer's rent and the Gr
   assert.equal((await call("GET", `/assessments/${made.body.assessment}`, { session: officer })).status, 200);
 });
 
+// ---------------------------------------------------------------------------------------------- M5
+// Commercial transactions over HTTP. The deeper rules (50 concurrent pairs, rollback, expiry) are proven on the
+// use cases in tests/integration/14 to 18; here every operation of the contract is called with its headers,
+// its refusals and its response schema.
+const M5 = {};
+const inHours = (h) => new Date(Date.now() + h * 3_600_000).toISOString();
+const isoDay = (d) => d.toISOString().slice(0, 10);
+const opportunityState = async (id) => (await db.query("SELECT status FROM opportunity WHERE id = $1", [id]))[0].status;
+const doubleBooked = async () => (await db.query("SELECT count(*)::int AS n FROM allocation a JOIN allocation b ON a.cell_id = b.cell_id AND a.id < b.id AND a.span && b.span WHERE a.active AND b.active"))[0].n;
+const json = (r) => JSON.parse(r.bytes.toString("utf8"));
+const ANY = { "If-Match": '"1"' };
+const STALE = { "If-Match": '"999"' };
+
+/** A synthetic PDF uploaded the way a client does it: announce, send the content, confirm. Returns the file id. */
+async function uploadPdf(session, purpose, name, text) {
+  const bytes = pdfBytes(text);
+  const file = await call("POST", "/files", { session, body: { name, mediaType: "application/pdf", size: bytes.length, purpose } });
+  assert.equal(file.status, 201, JSON.stringify(file.body));
+  assert.equal((await raw("PUT", file.body.uploadUrl, { session, bytes })).status, 204);
+  assert.deepEqual((await call("POST", `/files/${file.body.file}/complete`, { session })).body, { state: "ready" });
+  return file.body.file;
+}
+
+/** Two tenant organisations from different companies, verified through the real claim review, and two units on S1. */
+async function m5Fixture() {
+  if (M5.A) return M5;
+  await smallMarketGroup();
+  const A = await verifiedTenant("PT Penyewa API A (simulasi)");
+  const B = await verifiedTenant("PT Penyewa API B (simulasi)");
+  const bid = await makeUnit(S1, "API-BID", 48 * M), lease = await makeUnit(S1, "API-CTR", 48 * M);
+  const brief = { A: (await briefFor(A.actor, A.brandId, "Gerai API A", [bid, lease])).briefId, B: (await briefFor(B.actor, B.brandId, "Gerai API B", [bid])).briefId };
+  Object.assign(M5, { A, B, a: await signIn(A.email, FIXTURE_PASSWORD), b: await signIn(B.email, FIXTURE_PASSWORD), unit: { bid, lease }, brief });
+  return M5;
+}
+
+test("M5 negotiation: every answer is a new version, a replaced version cannot be accepted, a refused counter-offer ends the offer (CT-073 .. CT-075, CT-077; NEG-01, AC-076)", async () => {
+  const { officer, tenant, other, dealer, admin } = M4;
+  const manager = await signIn("manager.uji@brightspace.test");
+  const opportunity = M4.opportunity;
+  const period = "2027-07-01/2030-07-01";
+  const first = { opportunity, rent: 36 * M, period, paymentSchedule: "annual_upfront" };
+  const versionRow = async (id) => (await db.query("SELECT version_no, state, annual_rent::float8 AS rent, payment_schedule FROM offer_version WHERE id = $1", [id]))[0];
+  assert.equal(await opportunityState(opportunity), "negotiating");
+
+  assertError(await call("POST", "/offers", { body: first }), 401, "unauthenticated");
+  for (const outsider of [other, admin]) assertError(await call("POST", "/offers", { session: outsider, body: first }), 404, "not_found");
+  const malformed = await call("POST", "/offers", { session: dealer, body: { ...first, period: "2027-07-01" } });
+  assertError(malformed, 422, "invalid_input");
+  assert.deepEqual(malformed.body.fields, ["period"]);
+  // Nothing is assumed about a term the request leaves out.
+  const noSchedule = await call("POST", "/offers", { session: dealer, body: { opportunity, rent: 36 * M, period } });
+  assertError(noSchedule, 422, "invalid_input");
+  assert.deepEqual(noSchedule.body.fields, ["paymentSchedule"]);
+
+  // Duplicate request: the same key replays the first answer, another body under that key is a conflict.
+  const idem = key();
+  const made = await call("POST", "/offers", { session: dealer, body: first, idempotencyKey: idem });
+  assert.equal(made.status, 201, JSON.stringify(made.body));
+  const replay = await call("POST", "/offers", { session: dealer, body: first, idempotencyKey: idem });
+  assert.deepEqual([replay.status, replay.body, replay.headers.get("idempotent-replay")], [201, made.body, "true"]);
+  assertError(await call("POST", "/offers", { session: dealer, body: { ...first, rent: 37 * M }, idempotencyKey: idem }), 409, "conflict");
+  assert.equal((await db.query("SELECT count(*)::int AS n FROM offer WHERE opportunity_id = $1", [opportunity]))[0].n, 1);
+  const v1 = made.body.offerVersion;
+
+  // The tenant answers: same offer, version 2. What the request leaves out is carried over from the version it answers.
+  const counter = await call("POST", "/offers", { session: tenant, body: { opportunity, parent: v1, rent: 30 * M, period } });
+  assert.deepEqual([counter.status, counter.body.offer], [201, made.body.offer]);
+  const v2 = counter.body.offerVersion;
+  assert.deepEqual(await versionRow(v2), { version_no: 2, state: "current", rent: 30 * M, payment_schedule: "annual_upfront" });
+  assert.equal((await versionRow(v1)).state, "superseded");
+
+  const decide = (v) => `/offer-versions/${v}/approvals`;
+  const current = async () => match("offer", made.body.offer);
+  assertError(await call("POST", decide(v2), { body: { decision: "accept" } }), 401, "unauthenticated");
+  assert.equal((await call("POST", decide(v2), { session: dealer, body: { decision: "accept" } })).status, 400);
+  // AC-076: the version that was replaced can no longer be accepted.
+  assertError(await call("POST", decide(v1), { session: tenant, body: { decision: "accept" }, headers: await current() }), 409, "offer_version_stale");
+  // NFR is no party to the rent: neither an Officer nor a Manager approves. An outsider is told the version does not exist.
+  for (const nfr of [officer, manager]) assertError(await call("POST", decide(v2), { session: nfr, body: { decision: "accept" }, headers: await current() }), 403, "forbidden");
+  for (const outsider of [other, admin]) assertError(await call("POST", decide(v2), { session: outsider, body: { decision: "accept" }, headers: await current() }), 404, "not_found");
+  assertError(await call("POST", decide(v2), { session: dealer, body: { decision: "accept" }, headers: STALE }), 412, "version_mismatch");
+  assert.equal((await versionRow(v2)).state, "current");
+
+  // A refused counter-offer: a reason is required, and the offer is closed for good.
+  assertError(await call("POST", decide(v2), { session: dealer, body: { decision: "reject" }, headers: await current() }), 422, "invalid_input");
+  const refused = await call("POST", decide(v2), { session: dealer, body: { decision: "reject", reason: "Di bawah tarif yang dapat kami terima." }, headers: await current() });
+  assert.deepEqual([refused.status, refused.body], [200, { state: "rejected" }]);
+  assertError(await call("POST", decide(v2), { session: tenant, body: { decision: "accept" }, headers: await current() }), 409, "offer_state");
+  assert.equal(await opportunityState(opportunity), "negotiating");
+
+  // A new offer starts from version 1. Its author revises it: If-Match is required and an older state is refused.
+  const second = await call("POST", "/offers", { session: dealer, body: { ...first, rent: 33 * M } });
+  assert.equal(second.status, 201, JSON.stringify(second.body));
+  const revise = `/offers/${second.body.offer}/revisions`;
+  const now = async () => match("offer", second.body.offer);
+  assert.equal((await call("POST", revise, { session: dealer, body: { rent: 34 * M, period } })).status, 400);
+  assertError(await call("POST", revise, { session: dealer, body: { rent: 34 * M, period }, headers: STALE }), 412, "version_mismatch");
+  assertError(await call("POST", revise, { session: other, body: { rent: 34 * M, period }, headers: await now() }), 404, "not_found");
+  const revised = await call("POST", revise, { session: dealer, body: { rent: 34 * M, period }, headers: await now() });
+  assert.equal(revised.status, 201, JSON.stringify(revised.body));
+  assert.deepEqual(await versionRow(revised.body.offerVersion), { version_no: 2, state: "current", rent: 34 * M, payment_schedule: "annual_upfront" });
+
+  // Withdrawal: only the author of the version in force, with a reason.
+  const withdraw = `/offer-versions/${revised.body.offerVersion}/withdraw`;
+  assertError(await call("POST", withdraw, { session: tenant, body: { reason: "Bukan penulis versi ini" }, headers: await now() }), 403, "forbidden");
+  assertError(await call("POST", withdraw, { session: dealer, body: { reason: "x" }, headers: await now() }), 422, "invalid_input");
+  const withdrawn = await call("POST", withdraw, { session: dealer, body: { reason: "Tarif akan dihitung ulang." }, headers: await now() });
+  assert.deepEqual([withdrawn.status, withdrawn.body], [200, { state: "withdrawn" }]);
+
+  // Agreement: the tenant's PIC accepts the version in force and the case becomes Selected. Selected holds nothing.
+  const third = await call("POST", "/offers", { session: dealer, body: { ...first, rent: 35 * M } });
+  assert.equal(third.status, 201, JSON.stringify(third.body));
+  const agreed = await call("POST", decide(third.body.offerVersion), { session: tenant, body: { decision: "accept" }, headers: await match("offer", third.body.offer) });
+  assert.deepEqual([agreed.status, agreed.body], [200, { state: "agreed" }]);
+  assert.equal(await opportunityState(opportunity), "selected");
+  assert.equal((await db.query("SELECT count(*)::int AS n FROM reservation WHERE opportunity_id = $1", [opportunity]))[0].n, 0);
+  Object.assign(M5, { agreedVersion: third.body.offerVersion, replacedVersion: v1 });
+});
+
+test("M5 reservations: an agreement holds every unit or none, a repeated request never makes a second hold, a release frees the space at once (CT-078, CT-079; AST-05, AST-06, AC-021)", async () => {
+  const { officer, tenant, other, dealer, admin } = M4;
+  const opportunity = M4.opportunity;
+  const body = { versionId: M5.agreedVersion };
+  const holds = async () => (await db.query("SELECT count(*)::int AS n FROM reservation WHERE opportunity_id = $1 AND status = 'held'", [opportunity]))[0].n;
+  const heldCells = async (ref) => (await db.query("SELECT count(*)::int AS n FROM allocation WHERE commitment_ref = $1 AND active", [ref]))[0].n;
+
+  assertError(await call("POST", "/reservations", { body }), 401, "unauthenticated");
+  // A version that is not the agreement in force of any case: replaced long ago, or made up.
+  for (const versionId of [M5.replacedVersion, crypto.randomUUID()]) assertError(await call("POST", "/reservations", { session: tenant, body: { versionId } }), 404, "not_found");
+  for (const outsider of [other, admin]) assert.ok([403, 404].includes((await call("POST", "/reservations", { session: outsider, body })).status));
+  assert.equal(await holds(), 0);
+
+  const idem = key();
+  const made = await call("POST", "/reservations", { session: tenant, body, idempotencyKey: idem });
+  assert.equal(made.status, 201, JSON.stringify(made.body));
+  const row = (await db.query("SELECT hold_hours, hold_expires_at, parameter_ref FROM reservation WHERE id = $1", [made.body.reservation]))[0];
+  // The duration comes from the published parameter and is kept with the hold.
+  assert.deepEqual([made.body.expires, row.hold_hours > 0, typeof row.parameter_ref], [row.hold_expires_at.toISOString(), true, "string"]);
+  assert.ok(await heldCells(made.body.reservation) > 0);
+  // Duplicate transaction request: the same key replays the answer, and a new request by another party meets the hold that exists.
+  const replay = await call("POST", "/reservations", { session: tenant, body, idempotencyKey: idem });
+  assert.deepEqual([replay.status, replay.body, replay.headers.get("idempotent-replay")], [201, made.body, "true"]);
+  const again = await call("POST", "/reservations", { session: dealer, body });
+  assert.deepEqual([again.status, again.body], [201, made.body]);
+  assert.deepEqual([await holds(), await opportunityState(opportunity), await doubleBooked()], [1, "reserved", 0]);
+
+  const release = `/reservations/${made.body.reservation}/release`;
+  const current = async () => match("reservation", made.body.reservation);
+  const reason = "Uji kontrak: jadwal pembukaan berubah.";
+  assertError(await call("POST", release, { body: { reason } }), 401, "unauthenticated");
+  assert.equal((await call("POST", release, { session: tenant, body: { reason } })).status, 400);
+  assertError(await call("POST", release, { session: tenant, body: { reason }, headers: STALE }), 412, "version_mismatch");
+  for (const outsider of [other, admin]) assert.ok([403, 404].includes((await call("POST", release, { session: outsider, body: { reason }, headers: await current() })).status));
+  assertError(await call("POST", release, { session: tenant, body: { reason: "" }, headers: await current() }), 422, "invalid_input");
+  assert.equal(await holds(), 1);
+  const released = await call("POST", release, { session: tenant, body: { reason }, headers: await current() });
+  assert.deepEqual([released.status, released.body], [200, { state: "released" }]);
+  assert.deepEqual([await holds(), await heldCells(made.body.reservation), await opportunityState(opportunity)], [0, 0, "selected"]);
+  assertError(await call("POST", release, { session: tenant, body: { reason }, headers: await current() }), 409, "reservation_state");
+
+  // The space is free again: a new hold is a new reservation, this time asked for by NFR.
+  const second = await call("POST", "/reservations", { session: officer, body });
+  assert.equal(second.status, 201, JSON.stringify(second.body));
+  assert.notEqual(second.body.reservation, made.body.reservation);
+  assert.deepEqual([await holds(), await opportunityState(opportunity), await doubleBooked()], [1, "reserved", 0]);
+});
+
+test("M5 bidding: tenants of two organisations bid sealed, the server clock decides what is late, the mandate holder selects, and nobody moves up when the winner steps back (CT-067 .. CT-072, CT-076; NEG-02 .. NEG-05, AC-077 .. AC-080, G05)", async () => {
+  const { officer, tenant: uninvited, dealer, admin } = M4;
+  const manager = await signIn("manager.uji@brightspace.test");
+  const { A, B, a, b, unit, brief } = await m5Fixture();
+  const span = { start: "2027-07-01", end: "2030-07-01" }, period = "2027-07-01/2030-07-01";
+  const oppA = await caseOf(A.actor, brief.A, [unit.bid], span, "confirmed");
+  const oppB = await caseOf(B.actor, brief.B, [unit.bid], span, "confirmed");
+  const before = await opportunityState(oppA);
+  const terms = { title: "Putaran uji kontrak API", paymentSchedule: "annual_upfront", selectionCriteria: "Sewa per tahun tertinggi di antara bid yang sah." };
+  const prepare = { units: [unit.bid], ...span, deadline: inHours(48), terms };
+  const refusals = async (id, reason) => (await db.query("SELECT count(*)::int AS n FROM bid_refusal WHERE round_id = $1 AND reason = $2", [id, reason]))[0].n;
+
+  assertError(await call("POST", "/rounds", { body: prepare }), 401, "unauthenticated");
+  for (const outsider of [a, admin]) assertError(await call("POST", "/rounds", { session: outsider, body: prepare }), 403, "forbidden");
+  assertError(await call("POST", "/rounds", { session: dealer, body: { ...prepare, terms: {} } }), 422, "invalid_input");
+  const idem = key();
+  const made = await call("POST", "/rounds", { session: dealer, body: prepare, idempotencyKey: idem });
+  assert.deepEqual([made.status, made.body.state], [201, "draft"], JSON.stringify(made.body));
+  const replay = await call("POST", "/rounds", { session: dealer, body: prepare, idempotencyKey: idem });
+  assert.deepEqual([replay.body, replay.headers.get("idempotent-replay")], [made.body, "true"]);
+  assert.equal((await db.query("SELECT count(*)::int AS n FROM bid_round WHERE title = $1", [terms.title]))[0].n, 1);
+  const id = made.body.round, one = `/rounds/${id}`, offers = `${one}/offers`;
+  const current = async () => match("bid_round", id);
+
+  const read = await call("GET", one, { session: dealer });
+  assert.deepEqual([read.status, read.body.state, read.body.terms, Date.parse(read.body.deadline) > Date.now()], [200, "draft", id, true]);
+  assertError(await call("GET", one), 401, "unauthenticated");
+  // A draft does not exist for a tenant.
+  assertError(await call("GET", one, { session: a }), 404, "not_found");
+
+  // Participants: through the opportunity each of them follows, named together with its organisation.
+  const invitations = `${one}/invitations`;
+  const invite = (opportunity, tenant) => ({ opportunity, tenant: tenant.actor.organizationId });
+  assertError(await call("POST", invitations, { body: invite(oppA, A) }), 401, "unauthenticated");
+  assert.equal((await call("POST", invitations, { session: dealer, body: invite(oppA, A) })).status, 400);
+  assertError(await call("POST", invitations, { session: dealer, body: invite(oppA, A), headers: STALE }), 412, "version_mismatch");
+  const wrong = await call("POST", invitations, { session: dealer, body: invite(oppA, B), headers: await current() });
+  assertError(wrong, 422, "invalid_input");
+  assert.deepEqual(wrong.body.fields, ["tenant"]);
+  assert.equal((await call("POST", invitations, { session: dealer, body: invite(oppA, A), headers: await current() })).status, 201);
+  // One participant is no competition: the round does not open.
+  assertError(await call("POST", `${one}/open`, { session: dealer, headers: await current() }), 409, "round_state");
+  assert.equal((await call("POST", invitations, { session: officer, body: invite(oppB, B), headers: await current() })).status, 201);
+  assertError(await call("POST", `${one}/open`, { session: dealer, headers: STALE }), 412, "version_mismatch");
+  assert.equal((await call("POST", `${one}/open`, { session: dealer })).status, 400);
+  const opened = await call("POST", `${one}/open`, { session: dealer, headers: await current() });
+  assert.deepEqual([opened.status, opened.body], [200, { state: "open" }]);
+  assert.equal((await call("GET", one, { session: a })).body.state, "open");
+
+  // AC-077 unauthorized bidding: knowing the round is not an invitation, and the attempt is kept.
+  assertError(await call("GET", one, { session: uninvited }), 404, "not_found");
+  assertError(await call("POST", "/offers", { session: uninvited, body: { opportunity: M4.opportunity, round: id, rent: 99 * M, period } }), 403, "not_invited");
+  assert.equal(await refusals(id, "not_invited"), 1);
+  for (const notBidder of [dealer, officer]) assert.ok([403, 404].includes((await call("POST", "/offers", { session: notBidder, body: { opportunity: oppA, round: id, rent: 99 * M, period } })).status));
+
+  // Sealed bids of two organisations. A revision is a new version of the same bid.
+  const bidA = await call("POST", "/offers", { session: a, body: { opportunity: oppA, round: id, rent: 50 * M, period } });
+  const bidB = await call("POST", "/offers", { session: b, body: { opportunity: oppB, round: id, rent: 60 * M, period } });
+  assert.deepEqual([bidA.status, bidB.status], [201, 201], JSON.stringify([bidA.body, bidB.body]));
+  const revise = `/offers/${bidA.body.offer}/revisions`;
+  assertError(await call("POST", revise, { session: a, body: { rent: 55 * M, period }, headers: STALE }), 412, "version_mismatch");
+  const revised = await call("POST", revise, { session: a, body: { rent: 55 * M, period }, headers: await match("offer", bidA.body.offer) });
+  assert.equal(revised.status, 201, JSON.stringify(revised.body));
+  assert.notEqual(revised.body.offerVersion, bidA.body.offerVersion);
+
+  // Confidential bid isolation. Another participant can neither revise nor withdraw a bid that is not its own, and reads no amount but its own.
+  assertError(await call("POST", revise, { session: b, body: { rent: 1 * M, period }, headers: await match("offer", bidA.body.offer) }), 404, "not_found");
+  assertError(await call("POST", `/offer-versions/${revised.body.offerVersion}/withdraw`, { session: b, body: { reason: "Bukan bid kami" }, headers: ANY }), 404, "not_found");
+  assert.deepEqual((await db.query("SELECT v.annual_rent::float8 AS rent FROM offer_version v WHERE v.offer_id = $1 AND v.state = 'current'", [bidB.body.offer])).map((r) => r.rent), [60 * M]);
+  // Before the deadline nobody on the organiser's side reads an amount either.
+  for (const evaluator of [dealer, officer, manager]) assertError(await call("GET", offers, { session: evaluator }), 409, "round_state");
+  const own = await call("GET", offers, { session: a });
+  assert.deepEqual(own.body.items.map((i) => i.rent).sort(), [50 * M, 55 * M]);
+  const ownB = await call("GET", offers, { session: b });
+  assert.deepEqual(ownB.body.items.map((i) => i.rent), [60 * M]);
+  assert.doesNotMatch(JSON.stringify(ownB.body), /5[05]000000/);
+  assertError(await call("GET", offers, { session: uninvited }), 404, "not_found");
+  assertError(await call("GET", offers), 401, "unauthenticated");
+
+  // Test only: the deadline is reached now. Every check compares it with the clock of the database server.
+  await db.query("UPDATE bid_round SET opens_at = now() - interval '1 hour', deadline = clock_timestamp() WHERE id = $1", [id]);
+  // AC-078 late bid: refused whatever the client says, and recorded.
+  assertError(await call("POST", revise, { session: a, body: { rent: 70 * M, period }, headers: await match("offer", bidA.body.offer) }), 409, "bid_late");
+  assertError(await call("POST", "/offers", { session: b, body: { opportunity: oppB, round: id, rent: 80 * M, period } }), 409, "bid_late");
+  assert.equal(await refusals(id, "late"), 2);
+
+  // After the deadline the evaluators read the comparison. A participant still reads its own bid only.
+  const comparison = await call("GET", offers, { session: dealer });
+  assert.deepEqual(comparison.body.items.map((i) => [i.offerVersion, i.rent]), [[bidB.body.offerVersion, 60 * M], [revised.body.offerVersion, 55 * M]]);
+  assert.equal((await call("GET", offers, { session: officer })).status, 200);
+  assert.deepEqual((await call("GET", offers, { session: a })).body.items.map((i) => i.rent).sort(), [50 * M, 55 * M]);
+  const evaluated = await raw("POST", `${one}/evaluate`, { session: officer, body: {} });
+  assert.deepEqual([evaluated.status, json(evaluated).outcome, json(evaluated).recommended], [200, "winner", bidB.body.offerVersion]);
+  // A recommendation selects nobody.
+  assert.equal((await db.query("SELECT count(*)::int AS n FROM award WHERE round_id = $1", [id]))[0].n, 0);
+
+  // Selection: by the mandate holder only, under the mandate in force, with a reason and the version of the round.
+  const award = `/offer-versions/${bidB.body.offerVersion}/award`;
+  const reason = "Sewa tertinggi di antara bid yang sah, sesuai kriteria yang diumumkan.";
+  const mandate = (await db.query("SELECT md.id FROM mandate md JOIN membership mb ON mb.id = md.membership_id WHERE md.station_id = $1 AND md.revoked_at IS NULL AND mb.ends_at IS NULL", [S1]))[0].id;
+  assertError(await call("POST", award, { body: { reason, mandate } }), 401, "unauthenticated");
+  assert.equal((await call("POST", award, { session: dealer, body: { reason, mandate } })).status, 400);
+  // Unauthorized approval: an Officer prepares and never selects, a Manager holds no mandate here, a participant selects nobody.
+  for (const notSelector of [officer, manager, a]) assertError(await call("POST", award, { session: notSelector, body: { reason, mandate }, headers: await current() }), 403, "forbidden");
+  assertError(await call("POST", award, { session: dealer, body: { reason, mandate: crypto.randomUUID() }, headers: await current() }), 403, "mandate_invalid");
+  assertError(await call("POST", award, { session: dealer, body: { reason, mandate }, headers: STALE }), 412, "version_mismatch");
+  assert.equal((await db.query("SELECT count(*)::int AS n FROM award WHERE round_id = $1", [id]))[0].n, 0);
+  const awarded = await call("POST", award, { session: dealer, body: { reason, mandate }, headers: await current() });
+  assert.deepEqual([awarded.status, awarded.body.state], [201, "selected"], JSON.stringify(awarded.body));
+  assert.equal((await db.query("SELECT mandate_id FROM award WHERE id = $1", [awarded.body.award]))[0].mandate_id, mandate);
+
+  // The selected tenant accepts this version. Another participant accepts nothing and learns nothing.
+  const accept = `/offer-versions/${bidB.body.offerVersion}/approvals`;
+  assertError(await call("POST", accept, { session: a, body: { decision: "accept" }, headers: ANY }), 404, "not_found");
+  assertError(await call("POST", `/offer-versions/${revised.body.offerVersion}/approvals`, { session: a, body: { decision: "accept" }, headers: ANY }), 409, "award_state");
+  const accepted = await call("POST", accept, { session: b, body: { decision: "accept" }, headers: ANY });
+  assert.deepEqual([accepted.status, accepted.body], [200, { state: "accepted" }]);
+  assert.deepEqual([await opportunityState(oppB), await opportunityState(oppA)], ["selected", before]);
+
+  // AC-080, G05 winner withdrawal: the winner steps back with a reason, and nobody moves up in its place.
+  const stepBack = await call("POST", `/offer-versions/${bidB.body.offerVersion}/withdraw`, { session: b, body: { reason: "Rencana ekspansi ditunda oleh direksi." }, headers: ANY });
+  assert.deepEqual([stepBack.status, stepBack.body], [200, { state: "withdrawn" }]);
+  assert.equal((await db.query("SELECT count(*)::int AS n FROM award WHERE round_id = $1 AND status IN ('selected', 'accepted')", [id]))[0].n, 0);
+  assert.notEqual(await opportunityState(oppB), "selected");
+  assert.equal(await opportunityState(oppA), before);
+  assert.equal(await doubleBooked(), 0);
+
+  // Cancellation by the organiser, with a reason. The bids of a cancelled round stay sealed for good.
+  const close = `${one}/close`;
+  const why = "Objek ditarik: rencana renovasi SPBU berubah.";
+  assert.equal((await call("POST", close, { session: dealer, body: { reason: why } })).status, 400);
+  assertError(await call("POST", close, { session: a, body: { reason: why }, headers: await current() }), 403, "forbidden");
+  assertError(await call("POST", close, { session: dealer, body: { reason: "x" }, headers: await current() }), 422, "invalid_input");
+  assertError(await call("POST", close, { session: dealer, body: { reason: why }, headers: STALE }), 412, "version_mismatch");
+  const closed = await call("POST", close, { session: dealer, body: { reason: why }, headers: await current() });
+  assert.deepEqual([closed.status, closed.body], [200, { state: "cancelled" }]);
+  assertError(await call("GET", offers, { session: dealer }), 409, "round_state");
+  assert.equal((await call("GET", one, { session: dealer })).body.state, "cancelled");
+});
+
+test("M5 contracts: drafted from the hold, approved by three sides on one document version, signed into an allocation, activated, renewed and ended (CT-083 .. CT-088, CT-090, CT-091; CTR-01 .. CTR-04, AC-081 .. AC-084, G06, G08)", async () => {
+  const { officer, dealer, admin, tenant: stranger } = M4;
+  const manager = await signIn("manager.uji@brightspace.test");
+  const { A, a, unit, brief } = await m5Fixture();
+  const clock = new Date(), today = isoDay(clock);
+  const month = (years) => `${clock.getUTCFullYear() + years}-${String(clock.getUTCMonth() + 1).padStart(2, "0")}-01`;
+  // A period that has already started, so that the signed contract can become active today.
+  const span = { start: month(0), end: month(2) };
+  const held = await reservedCase(A.actor, brief.A, { [unit.lease]: 60 * M }, span);
+
+  const templates = await call("GET", "/templates", { session: officer });
+  assert.deepEqual([templates.status, templates.body.items.length >= 1], [200, true]);
+  assertError(await call("GET", "/templates"), 401, "unauthenticated");
+  for (const notNfr of [a, dealer, admin]) assertError(await call("GET", "/templates", { session: notNfr }), 403, "forbidden");
+
+  const draft = { reservation: held.reservationId, template: templates.body.items[0].id, effective: span.start };
+  assertError(await call("POST", "/contracts", { body: draft }), 401, "unauthenticated");
+  for (const notNfr of [a, dealer]) assertError(await call("POST", "/contracts", { session: notNfr, body: draft }), 403, "forbidden");
+  // The terms are the agreed ones: another effective date is not a detail of the document.
+  const moved = await call("POST", "/contracts", { session: officer, body: { ...draft, effective: month(1) } });
+  assertError(moved, 422, "invalid_input");
+  assert.deepEqual(moved.body.fields, ["effective"]);
+  const unknown = await call("POST", "/contracts", { session: officer, body: { ...draft, template: crypto.randomUUID() } });
+  assertError(unknown, 422, "invalid_input");
+  assert.deepEqual(unknown.body.fields, ["template"]);
+  assertError(await call("POST", "/contracts", { session: officer, body: { ...draft, reservation: crypto.randomUUID() } }), 404, "not_found");
+  const idem = key();
+  const made = await call("POST", "/contracts", { session: officer, body: draft, idempotencyKey: idem });
+  assert.deepEqual([made.status, made.body.state], [201, "draft"], JSON.stringify(made.body));
+  // Duplicate transaction request: the key replays the answer, and a second contract for the same agreement is refused.
+  const replay = await call("POST", "/contracts", { session: officer, body: draft, idempotencyKey: idem });
+  assert.deepEqual([replay.body, replay.headers.get("idempotent-replay")], [made.body, "true"]);
+  assert.equal((await call("POST", "/contracts", { session: officer, body: draft })).status, 409);
+  assert.equal((await db.query("SELECT count(*)::int AS n FROM contract WHERE opportunity_id = $1", [held.id]))[0].n, 1);
+  const id = made.body.contract, one = `/contracts/${id}`;
+  const current = async () => match("contract", id);
+  const row = async () => (await db.query("SELECT status, allocation_state, current_document_id FROM contract WHERE id = $1", [id]))[0];
+
+  assert.equal(json(await raw("POST", `${one}/submit`, { session: officer, body: {} })).state, "in_review");
+  // Reading: NFR, the tenant organisation of the contract and the dealer that holds the mandate of its station. Nobody else.
+  for (const party of [officer, a, dealer]) {
+    const r = await call("GET", one, { session: party });
+    assert.deepEqual([r.status, r.body.id, r.body.state, r.body.effective, r.body.documents.length], [200, id, "in_review", span.start, 1]);
+  }
+  assertError(await call("GET", one), 401, "unauthenticated");
+  for (const outsider of [stranger, admin]) assertError(await call("GET", one, { session: outsider }), 404, "not_found");
+
+  // Approval: on exactly the document version under review, with the version of the contract.
+  const document = (await row()).current_document_id;
+  const decide = async (session, body = {}, headers) => call("POST", `${one}/approvals`, { session, body: { document, decision: "accept", ...body }, headers: headers ?? (await current()) });
+  assertError(await call("POST", `${one}/approvals`, { body: { document, decision: "accept" } }), 401, "unauthenticated");
+  assert.equal((await call("POST", `${one}/approvals`, { session: a, body: { document, decision: "accept" } })).status, 400);
+  // Unauthorized approval: an Officer never approves; an outsider approves nothing.
+  assertError(await decide(officer), 403, "forbidden");
+  for (const outsider of [stranger, admin]) assert.ok([403, 404].includes((await decide(outsider)).status));
+  assertError(await decide(a, {}, STALE), 412, "version_mismatch");
+  assert.equal((await db.query("SELECT count(*)::int AS n FROM contract_approval WHERE contract_id = $1", [id]))[0].n, 0);
+  assert.deepEqual((await decide(a)).body, { state: "in_review" });
+  assert.deepEqual((await decide(dealer)).body, { state: "in_review" });
+
+  // Signature: only NFR, only with the version of the contract, and never before the third approval.
+  const signedCopy = await uploadPdf(officer, "contract_signed", "kontrak-bertanda-tangan.pdf", `salinan bertanda tangan sintetis ${id}`);
+  const signature = { kind: "signed", file: signedCopy, document, signedOn: today };
+  const documents = (session, body, headers) => call("POST", `${one}/documents`, { session, body, headers });
+  assertError(await documents(officer, signature, await current()), 409, "contract_not_approved");
+  assert.deepEqual((await decide(manager)).body, { state: "approved" });
+  assertError(await call("POST", `${one}/documents`, { body: signature }), 401, "unauthenticated");
+  assert.equal((await documents(officer, signature)).status, 400);
+  assertError(await documents(a, signature, await current()), 403, "forbidden");
+  assertError(await documents(officer, signature, STALE), 412, "version_mismatch");
+  const otherKind = await documents(officer, { ...signature, kind: "final" }, await current());
+  assertError(otherKind, 422, "invalid_input");
+  assert.deepEqual(otherKind.body.fields, ["kind"]);
+  // Contract activation failure: an approved contract is not a signed one.
+  const activate = (session, evidence, headers) => call("POST", `${one}/activate`, { session, body: evidence ? { evidence } : {}, headers });
+  assertError(await activate(officer, document, await current()), 409, "contract_state");
+  assert.deepEqual([(await row()).status, await opportunityState(held.id)], ["approved", "reserved"]);
+
+  const signed = await documents(officer, signature, await current());
+  assert.equal(signed.status, 201, JSON.stringify(signed.body));
+  // G06: in the same commit the hold became the allocation of the contract and the case became Won. At no moment two commitments, or none.
+  assert.deepEqual([(await row()).status, (await row()).allocation_state, await opportunityState(held.id)], ["signed", "secured", "won"]);
+  assert.equal((await db.query("SELECT status FROM reservation WHERE id = $1", [held.reservationId]))[0].status, "converted");
+  assert.deepEqual(await db.query("SELECT DISTINCT commitment_kind, commitment_ref FROM allocation WHERE active AND unit_id = $1", [unit.lease]), [{ commitment_kind: "contract", commitment_ref: id }]);
+  assert.equal(await doubleBooked(), 0);
+  const afterSignature = await call("GET", one, { session: a });
+  assert.deepEqual([afterSignature.body.state, afterSignature.body.documents.includes(signed.body.document)], ["signed", true]);
+  // G08: the signed copy is read by the parties through the application, never by a stranger.
+  assert.equal((await call("GET", `/files/${signedCopy}/access`, { session: a })).status, 200);
+  for (const outsider of [stranger, admin]) assertError(await call("GET", `/files/${signedCopy}/access`, { session: outsider }), 404, "not_found");
+
+  // Activation: the signed copy is named as evidence. Signed is not active, and active is not an open outlet.
+  assert.equal((await activate(officer, signed.body.document)).status, 400);
+  const noEvidence = await activate(officer, undefined, await current());
+  assertError(noEvidence, 422, "invalid_input");
+  assert.deepEqual(noEvidence.body.fields, ["evidence"]);
+  assertError(await activate(officer, document, await current()), 422, "invalid_input");
+  assertError(await activate(a, signed.body.document, await current()), 403, "forbidden");
+  assertError(await activate(officer, signed.body.document, STALE), 412, "version_mismatch");
+  const activated = await activate(officer, signed.body.document, await current());
+  assert.deepEqual([activated.status, activated.body], [200, { state: "active" }]);
+  assert.equal((await db.query("SELECT operational_on FROM contract WHERE id = $1", [id]))[0].operational_on, null);
+
+  // Renewal: a new contract for the adjacent period. The earlier contract, its rent and its allocation stay as they are.
+  const renew = (session, body, headers) => call("POST", `${one}/renewals`, { session, body, headers });
+  const next = { start: span.end, end: month(3) };
+  assert.equal((await renew(officer, next)).status, 400);
+  const gap = await renew(officer, { ...next, start: month(1) }, await current());
+  assertError(gap, 422, "invalid_input");
+  assert.deepEqual(gap.body.fields, ["start"]);
+  assertError(await renew(a, next, await current()), 403, "forbidden");
+  assertError(await renew(officer, next, STALE), 412, "version_mismatch");
+  const renewal = await renew(officer, next, await current());
+  assert.deepEqual([renewal.status, renewal.body], [201, { opportunity: held.id }], JSON.stringify(renewal.body));
+  const listed = json(await raw("GET", `/contracts?opportunity=${held.id}`, { session: officer }));
+  assert.deepEqual(listed.items.map((c) => [c.state, c.effective, c.end]).sort(), [["active", span.start, span.end], ["draft", span.end, month(3)]]);
+  assert.deepEqual(await db.query("SELECT DISTINCT commitment_kind, commitment_ref FROM allocation WHERE active AND unit_id = $1", [unit.lease]), [{ commitment_kind: "contract", commitment_ref: id }]);
+
+  // Ending before the agreed end: a Manager, with a reason, a date and the evidence kept with the contract.
+  const evidence = await uploadPdf(manager, "contract_document", "surat-pengakhiran.pdf", `surat pengakhiran sintetis ${id}`);
+  const ending = { date: today, reason: "Uji kontrak: pengakhiran atas kesepakatan para pihak.", evidence };
+  const end = (session, body, headers) => call("POST", `${one}/end`, { session, body, headers });
+  assertError(await call("POST", `${one}/end`, { body: ending }), 401, "unauthenticated");
+  assert.equal((await end(manager, ending)).status, 400);
+  for (const notManager of [officer, a, dealer]) assertError(await end(notManager, ending, await current()), 403, "forbidden");
+  assertError(await end(manager, ending, STALE), 412, "version_mismatch");
+  assertError(await end(manager, { ...ending, reason: "" }, await current()), 422, "invalid_input");
+  assert.equal((await row()).status, "active");
+  const ended = await end(manager, ending, await current());
+  assert.deepEqual([ended.status, ended.body], [200, { state: "terminated" }], JSON.stringify(ended.body));
+  assert.deepEqual((await db.query("SELECT object_type, object_id FROM file_object WHERE id = $1", [evidence]))[0], { object_type: "contract", object_id: id });
+  assertError(await end(manager, { ...ending, evidence: undefined }, await current()), 409, "contract_state");
+  assert.equal(await doubleBooked(), 0);
+});
+
 test("no response carries a password, a hash or a token digest", async () => {
   const admin = await signIn("admin.uji@brightspace.test");
   for (const r of [await call("GET", "/me", { session: admin }), await call("GET", "/stations?number=99000", { session: admin })]) {
@@ -924,15 +1369,18 @@ test("no response carries a password, a hash or a token digest", async () => {
   }
 });
 
-test("every implemented M1, M2, M3 and M4 operation returned a success response that matches its OpenAPI schema", () => {
+test("every implemented M1 to M5 operation returned a success response that matches its OpenAPI schema", () => {
   assert.deepEqual([...validated].sort(), [
-    "GET /assessments/{id}", "GET /files/{id}/access", "GET /issues", "GET /jobs/{id}", "GET /matching/runs/{id}/results", "GET /me", "GET /opportunities", "GET /opportunities/{id}", "GET /organizations", "GET /plans/{id}",
-    "GET /proposals/{id}", "GET /simulations/{id}/metrics", "GET /stations", "GET /stations/{id}",
-    "GET /stations/{id}/best-use", "GET /stations/{id}/catchment", "GET /threads/{id}/messages", "GET /units", "GET /units/{id}", "PATCH /me/profile",
+    "GET /assessments/{id}", "GET /contracts/{id}", "GET /files/{id}/access", "GET /issues", "GET /jobs/{id}", "GET /matching/runs/{id}/results", "GET /me", "GET /opportunities", "GET /opportunities/{id}", "GET /organizations", "GET /plans/{id}",
+    "GET /proposals/{id}", "GET /rounds/{id}", "GET /rounds/{id}/offers", "GET /simulations/{id}/metrics", "GET /stations", "GET /stations/{id}",
+    "GET /stations/{id}/best-use", "GET /stations/{id}/catchment", "GET /templates", "GET /threads/{id}/messages", "GET /units", "GET /units/{id}", "PATCH /me/profile",
     "POST /accounts/{id}/status", "POST /assessments", "POST /auth/activate", "POST /auth/login", "POST /auth/logout", "POST /auth/recovery", "POST /auth/reset",
-    "POST /brands/{id}/formats", "POST /brands/{id}/reviews", "POST /briefs/{id}/confirm", "POST /claims", "POST /claims/{id}/review", "POST /consents/{id}/revoke", "POST /files", "POST /files/{id}/complete",
-    "POST /formats/{id}/briefs", "POST /invitations", "POST /matches/{id}/feedback", "POST /matching/runs", "POST /opportunities", "POST /opportunities/{id}/transitions", "POST /organizations/{id}/pic-transfers", "POST /partners", "POST /partners/{id}/brands",
-    "POST /pic-transfers/{id}/approve", "POST /plans", "POST /plans/{id}/items", "POST /proposals", "POST /proposals/{id}/responses", "POST /proposals/{id}/send", "POST /registrations", "POST /rubrics",
+    "POST /brands/{id}/formats", "POST /brands/{id}/reviews", "POST /briefs/{id}/confirm", "POST /claims", "POST /claims/{id}/review", "POST /consents/{id}/revoke",
+    "POST /contracts", "POST /contracts/{id}/activate", "POST /contracts/{id}/approvals", "POST /contracts/{id}/documents", "POST /contracts/{id}/end", "POST /contracts/{id}/renewals", "POST /files", "POST /files/{id}/complete",
+    "POST /formats/{id}/briefs", "POST /invitations", "POST /matches/{id}/feedback", "POST /matching/runs", "POST /offer-versions/{id}/approvals", "POST /offer-versions/{id}/award", "POST /offer-versions/{id}/withdraw",
+    "POST /offers", "POST /offers/{id}/revisions", "POST /opportunities", "POST /opportunities/{id}/transitions", "POST /organizations/{id}/pic-transfers", "POST /partners", "POST /partners/{id}/brands",
+    "POST /pic-transfers/{id}/approve", "POST /plans", "POST /plans/{id}/items", "POST /proposals", "POST /proposals/{id}/responses", "POST /proposals/{id}/send", "POST /registrations",
+    "POST /reservations", "POST /reservations/{id}/release", "POST /rounds", "POST /rounds/{id}/close", "POST /rounds/{id}/invitations", "POST /rounds/{id}/open", "POST /rubrics",
     "POST /simulations", "POST /simulations/{id}/consents", "POST /stations/{id}/units", "POST /threads", "POST /threads/{id}/messages", "POST /units/{id}/tariffs", "POST /weight-sets",
   ]);
 });

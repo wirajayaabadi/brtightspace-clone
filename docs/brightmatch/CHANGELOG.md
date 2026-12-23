@@ -2,6 +2,43 @@
 
 Perubahan dicatat per tanggal, yang terbaru di atas. Setiap entri menyebut milestone, ID requirement bila ada, dan bukti di EVIDENCE.md. Perubahan yang belum diuji ditandai demikian.
 
+## 2026-12-23 • M5 • Commercial Transactions
+
+Bukti RUN-20261223-07. Laporan di `milestones/M5.md` bagian 8. Dikerjakan dan diuji pada database lokal. Belum di-commit, belum di-push, dan migrasi 0018 sampai 0021 belum dipasang pada database cloud.
+
+### Ditambahkan
+
+- Direct Negotiation (NEG-01): penawaran awal, counter offer dan revisi sebagai versi, masa berlaku, persetujuan dan penolakan, penarikan, perbandingan versi, riwayat versi dan persetujuan. Persetujuan hanya atas versi yang berlaku, dijaga aplikasi dan trigger database.
+- Invitation-Based Bidding (NEG-02 sampai NEG-05): putaran, undangan, bid tertutup atas tarif sewa, tenggat menurut jam server, evaluasi, rekomendasi, penetapan oleh pemegang mandat, penerimaan pemenang, pengunduran diri, bid tunggal, seri, tanpa bid sah, pembatalan. Open Bidding tidak dibangun.
+- Commercial Offer Optimization (OPT-03): tingkat penawaran pada Portfolio Optimization, penilaian per versi penawaran, perbandingan dengan alasan rekomendasi. Sewa tertinggi tidak otomatis direkomendasikan.
+- Reservation Management (AST-05, AST-06): penahanan dari kesepakatan lengkap, lama dari parameter `transaction`, kedaluwarsa, pelepasan, pemeriksaan bentrokan pada Physical Cell, idempotency, banyak unit semua atau tidak sama sekali.
+- Contract Management (CTR-01 sampai CTR-04): templat, naskah PDF, versi dokumen, tiga persetujuan, tanda tangan yang mengubah penahanan menjadi alokasi kontrak dalam satu transaksi, aktivasi, kedaluwarsa, pengakhiran, renewal, riwayat, lima tonggak terpisah.
+- Document Security: dokumen kontrak privat dengan hak baca per permintaan, validasi berkas, versi dan riwayat akses.
+- Migrasi 0018 sampai 0021 (17 tabel). 21 operasi kontrak API dan empat operasi di luar kontrak; 80 dari 96 operasi tersedia.
+- Halaman workspace Bidding undangan dan Kontrak, serta bagian negosiasi, reservasi dan perbandingan penawaran pada halaman peluang. Teks dua bahasa pada `id-m5.ts` dan `en-m5.ts`.
+- Uji: 26 uji unit, 37 uji integrasi (termasuk 50 pasangan reservasi serentak), empat uji API, uji peramban M5.
+- Dokumen: `API_M5.md`, `ERD_M5.md` (dibangkitkan `scripts/docs/erd-m5.py`), `Brightspace_Paket_3_OpenAPI_M5_addendum.yaml`.
+
+### Diubah
+
+- Menutup, membatalkan atau mengubah unit sebuah peluang kini juga mengakhiri penawaran, penahanan dan kontrak yang sedang disusun atasnya dalam commit yang sama. Peluang dengan kontrak bertanda tangan tidak dapat ditutup dari pipeline.
+- Status Selected, Reserved dan Won kini dicapai lewat kesepakatan, reservasi dan tanda tangan, tidak lewat transisi manual.
+- `npm run db:expiries` dan tombol pemeriksaan pada halaman kualitas data juga menjalankan pemeriksaan berkala transaksi (putaran, penahanan, kontrak).
+- Halaman Portfolio Optimization: tingkat Commercial Offer aktif; dua teks yang masih menyebut tingkat itu menunggu data diperbarui.
+- Batas ukuran permintaan server action 11 MB untuk unggahan dokumen. `SpecForm` mendukung isian berkas dan tanggal-waktu.
+- Uji peramban M3 menyatakan prasyarat parameter pasarnya sendiri; uji peramban M4 menunggu fakta tersimpan sebelum membuka ulang halaman.
+
+### Diperbaiki sebelum penutupan
+
+- Revisi bid dengan id bid milik peserta lain kini dijawab 404. Sebelumnya permintaan itu jatuh ke bid si pemanggil sendiri.
+- Halaman peluang tidak lagi melebar pada layar 375 px.
+
+### Diketahui
+
+- G05, G06 dan G08 ditutup dengan asumsi kerja DEC-407 sampai DEC-417 yang menunggu review. Parameter transaksi berlabel demo.
+- Utang baru TD-78 sampai TD-87. Yang paling penting: dokumen kontrak pada disk lokal tidak bertahan pada deployment serverless (TD-81).
+- Realisasi pendapatan dan pembukaan outlet lewat API menunggu M6.
+
 ## 2026-12-23 • Setelah M4 • Data uji coba untuk mentor (DEC-406)
 
 Bukti RUN-20261223-06.

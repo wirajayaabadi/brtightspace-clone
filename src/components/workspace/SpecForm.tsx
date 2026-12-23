@@ -11,7 +11,9 @@ type Option = { value: string; label: string };
 /** One control of a form, described as data so that a page can declare a form without a new client component. */
 export type FieldSpec = {
   name: string; label: string; hint?: string; required?: boolean;
-  kind?: "text" | "number" | "date" | "textarea" | "select" | "check" | "checks";
+  kind?: "text" | "number" | "date" | "datetime" | "textarea" | "select" | "check" | "checks" | "file";
+  /** For `file`: the media types the control offers. The server checks the content again. */
+  accept?: string;
   /** Current value. For `checks`: the values ticked. */
   value?: string; values?: string[];
   options?: Option[]; placeholder?: string; minLength?: number; maxLength?: number; rows?: number;
@@ -52,6 +54,14 @@ export function SpecForm({ action, fields, hidden, submitLabel, idPrefix, summar
               {error && <p id={`${id}-error`} className="mt-1 text-sm text-bahaya" role="alert">{error}</p>}
             </div>
           );
+          if (f.kind === "file") return (
+            <div key={f.name} className={cx("mb-4", span)}>
+              <label htmlFor={id} className="mb-1.5 block text-sm font-semibold text-malam">{f.label}</label>
+              <input id={id} name={f.name} type="file" accept={f.accept} required={f.required} className="block text-sm" aria-describedby={error ? `${id}-error` : undefined} />
+              {f.hint && <p className="mt-1 text-xs text-abu">{f.hint}</p>}
+              {error && <p id={`${id}-error`} className="mt-1 text-sm text-bahaya" role="alert">{error}</p>}
+            </div>
+          );
           if (f.kind === "checks") return (
             <fieldset key={f.name} className={cx("mb-4", span)}>
               <legend className="mb-1.5 text-sm font-semibold text-malam">{f.label}</legend>
@@ -67,7 +77,7 @@ export function SpecForm({ action, fields, hidden, submitLabel, idPrefix, summar
             </fieldset>
           );
           return <Field key={f.name} id={id} name={f.name} label={f.label} hint={f.hint} error={error} className={span} required={f.required} minLength={f.minLength} maxLength={f.maxLength}
-            type={f.kind === "date" ? "date" : "text"} inputMode={f.kind === "number" ? "decimal" : undefined} placeholder={f.placeholder} defaultValue={value} />;
+            type={f.kind === "date" ? "date" : f.kind === "datetime" ? "datetime-local" : "text"} inputMode={f.kind === "number" ? "decimal" : undefined} placeholder={f.placeholder} defaultValue={value} />;
         })}
       </div>
       <SubmitButton pendingLabel={t("common.saving")} variant={variant} className={summary ? "px-3 py-1.5 text-sm" : undefined}>{submitLabel}</SubmitButton>

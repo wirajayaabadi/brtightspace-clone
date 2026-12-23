@@ -15,6 +15,7 @@ import { ACTIVITY_KINDS, CANCEL_REASONS, getOpportunity, listOwners, LOST_REASON
 import { PAGE_ROLES } from "@/modules/platform/index";
 import { formatCurrency, formatDate, formatDateTime, formatNumber } from "@/shared/i18n/index";
 import { OpportunityLinks } from "./links";
+import { OpportunityTransactions } from "./transactions";
 
 /**
  * One commercial opportunity (OPP-01 .. OPP-03): its units and the dealer's word on each, the
@@ -97,6 +98,7 @@ export default async function OpportunityPage({ params }: { params: Promise<{ id
           </div>
         </Card>
 
+        <OpportunityTransactions actor={actor} view={view} t={t} ctx={ctx} />
         <OpportunityLinks actor={actor} view={view} t={t} ctx={ctx} />
 
         {!dealer && (

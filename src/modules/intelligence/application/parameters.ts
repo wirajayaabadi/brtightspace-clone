@@ -28,6 +28,9 @@ export type GeoParameters = {
   archetypeRadius: 500 | 1000 | 3000 | 5000;
 };
 
+/** Numbers of the transaction rules (M5). Mirrors pipeline/domain/negotiation.ts; kept structural so this module does not depend on pipeline. */
+export type TransactionParameter = { holdHours: number; offerValidityDays: number; offerValidityMaxDays: number; bidMinOpenHours: number; tieBreak: "additional_round" | "earliest_bid" };
+
 export type ParameterValues = {
   market: MarketParameters;
   archetype: ArchetypeParameters;
@@ -35,9 +38,10 @@ export type ParameterValues = {
   format_bands: { bands: FormatBand[] };
   fee_scenarios: { scenarios: FeeScenarioParameter[] };
   geo: GeoParameters;
+  transaction: TransactionParameter;
 };
 export type ParameterKey = keyof ParameterValues;
-export const PARAMETER_KEYS: ParameterKey[] = ["market", "archetype", "matching_rubric", "format_bands", "fee_scenarios", "geo"];
+export const PARAMETER_KEYS: ParameterKey[] = ["market", "archetype", "matching_rubric", "format_bands", "fee_scenarios", "geo", "transaction"];
 export const isParameterKey = (v: unknown): v is ParameterKey => typeof v === "string" && (PARAMETER_KEYS as string[]).includes(v);
 
 /**
@@ -51,6 +55,8 @@ export const DEMO_PARAMETERS: ParameterValues = {
   format_bands: { bands: DEMO_FORMAT_BANDS },
   fee_scenarios: { scenarios: [{ key: "fixed-6m", label: "Simulasi A • fee tetap Rp6 juta per unit per tahun (angka contoh Paket 4)", basis: "fixed_per_unit_year", amount: 6_000_000 }] },
   geo: { minConfidence: 0.5, analysisRadius: 1000, archetypeRadius: 1000 },
+  // Proposals DEC-309 and DEC-310: hold of 72 hours, sealed bids, an extra round on a tie. Not approved policy.
+  transaction: { holdHours: 72, offerValidityDays: 14, offerValidityMaxDays: 90, bidMinOpenHours: 24, tieBreak: "additional_round" },
 };
 const DEMO_REASON = "Nilai contoh dari dokumentasi (status usulan). Bukan kebijakan resmi; berlaku sampai NFR menerbitkan versi yang disetujui.";
 
@@ -61,6 +67,7 @@ const SCHEMAS: { [K in ParameterKey]: z.ZodType<ParameterValues[K]> } = {
   matching_rubric: z.object({ spaceFullFitRatio: number.min(1).max(100), spaceFloorRatio: number.gt(1).max(1000), spaceFloorScore: number.min(0).max(100) }),
   format_bands: z.object({ bands: z.array(z.object({ key: z.string().min(1).max(40), minM2: number.min(0), maxM2: number.gt(0).nullable() })).min(1).max(12) }),
   fee_scenarios: z.object({ scenarios: z.array(z.object({ key: z.string().regex(/^[a-z0-9-]{2,40}$/, "validation.invalid"), label: z.string().trim().min(3).max(160), basis: z.enum(["fixed_per_unit_year", "share_of_rent"]), amount: number.min(0) })).min(1).max(12) }),
+  transaction: z.object({ holdHours: number.int().min(1).max(720), offerValidityDays: number.int().min(1).max(365), offerValidityMaxDays: number.int().min(1).max(365), bidMinOpenHours: number.min(0).max(720), tieBreak: z.enum(["additional_round", "earliest_bid"]) }),
   geo: z.object({ minConfidence: number.min(0).max(1), analysisRadius: z.union([z.literal(500), z.literal(1000), z.literal(3000), z.literal(5000)]), archetypeRadius: z.union([z.literal(500), z.literal(1000), z.literal(3000), z.literal(5000)]) }),
 };
 
@@ -72,6 +79,7 @@ function problemOf<K extends ParameterKey>(key: K, v: ParameterValues[K]): strin
     if (new Set(list.map((s) => s.key)).size !== list.length) return "validation.duplicate";
     return list.some((s) => s.basis === "share_of_rent" && s.amount > 1) ? "validation.fee_share" : null;
   }
+  if (key === "transaction") { const t = v as TransactionParameter; return t.offerValidityDays <= t.offerValidityMaxDays ? null : "validation.requirement_range"; }
   if (key === "format_bands") return (v as ParameterValues["format_bands"]).bands.some((b) => b.maxM2 !== null && b.maxM2 <= b.minM2) ? "validation.requirement_range" : null;
   return null;
 }

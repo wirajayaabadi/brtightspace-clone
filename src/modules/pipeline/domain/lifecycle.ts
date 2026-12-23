@@ -5,9 +5,10 @@
  * Cancelled reachable from every open state. A candidate is not a stored opportunity: it is a
  * matching result that nobody has promoted yet. Promotion creates the opportunity as Qualified.
  *
- * M4 builds the steps up to Negotiating. Selected, Reserved and Won need a recorded choice of the
- * mandate holder, an allocation and a contract (M5): until those exist the transitions are refused,
- * never faked by a status change.
+ * M4 built the steps up to Negotiating. Since M5 the last three states are reached by the thing
+ * they stand for and by nothing else: Selected by an offer version both parties approved (or an
+ * accepted award), Reserved by a hold in the allocation ledger, Won by a signed contract whose
+ * contractual allocation was recorded in the same commit. None of them can be set by hand.
  */
 import crypto from "node:crypto";
 
@@ -44,7 +45,7 @@ export type TransitionCheck = { allowed: true; reasonCodes: readonly string[] | 
  *
  * - `proposed` is reached only by sending a proposal: there is no hand-made "proposed".
  * - `negotiating` is reached when the tenant accepts to discuss, or NFR records that it did.
- * - `selected`, `reserved` and `won` are not available before negotiation, allocation and contract exist.
+ * - `selected`, `reserved` and `won` are never recorded by hand: they follow an agreed offer, a reservation and a signed contract.
  * - `lost` is recorded by NFR or by the tenant itself; `cancelled` by NFR only.
  */
 export function manualTransition(from: string, to: string, party: Party): TransitionCheck {
@@ -60,11 +61,11 @@ export function manualTransition(from: string, to: string, party: Party): Transi
       if (from !== "proposed") return { allowed: false, problem: "needs_sent_proposal" };
       return party === "nfr" || party === "tenant_pic" ? { allowed: true, reasonCodes: null } : { allowed: false, problem: "not_a_party_to_decide" };
     case "selected":
-      return { allowed: false, problem: "needs_mandate_holder_choice" };
+      return { allowed: false, problem: "needs_agreed_offer" };
     case "reserved":
-      return { allowed: false, problem: "needs_allocation" };
+      return { allowed: false, problem: "needs_reservation" };
     case "won":
-      return { allowed: false, problem: "needs_contract" };
+      return { allowed: false, problem: "needs_signed_contract" };
     case "lost":
       return party === "nfr" || party === "tenant_pic" ? { allowed: true, reasonCodes: LOST_REASONS } : { allowed: false, problem: "not_a_party_to_decide" };
     case "cancelled":
@@ -72,8 +73,8 @@ export function manualTransition(from: string, to: string, party: Party): Transi
   }
 }
 
-/** Problems that are a missing later milestone, not a wrong request. */
-export const NOT_YET_AVAILABLE: readonly string[] = ["needs_mandate_holder_choice", "needs_allocation", "needs_contract"];
+/** Problems that are a missing later milestone, not a wrong request. Empty since M5: every state has its use case. */
+export const NOT_YET_AVAILABLE: readonly string[] = [];
 
 /**
  * Identity of "the same combination": business format, period and the set of units, whatever the

@@ -511,3 +511,31 @@ Acceptance criteria M4:
 - Yang tidak dijalankan: pemeriksaan tampilan di deployment Vercel dan di Microsoft Excel.
 - Reviewer dan tanggal penerimaan: belum ditinjau.
 
+### RUN-20261223-07 • M5 Commercial Transactions
+
+- Run ID, waktu dan zona waktu: RUN-20261223-07, 23 Desember 2026, WIB (UTC+7).
+- Environment, revisi aplikasi dan versi kontrak: mesin pengembang, Node 24.4.1, build produksi Next 16.5.3 di port 3223. Database uji lokal `brightspace_test` pada klaster 127.0.0.1:55432, dibangun ulang oleh penjalan uji dengan migrasi 0001 sampai 0021. Database cloud dan deployment Vercel tidak dipakai. Revisi git lokal: perubahan yang belum di-commit di atas `dfc6be7`. Kontrak OpenAPI 0.9.0.
+- ID FR, BR, story, AC, TC atau CT, UAT atau NFR: AST-05, AST-06, CTR-01 sampai CTR-04, NEG-01 sampai NEG-05, OPT-03. AC-021, AC-022, AC-056, AC-076 sampai AC-084. CT-067 sampai CT-079, CT-083 sampai CT-088, CT-090, CT-091. G05, G06, G08.
+- Aktor, scope dan versi fixture: akun sintetis keempat role dan admin dari fixture uji. Bidding memakai dua organisasi tenant berbeda dan satu tenant tanpa undangan. Semua organisasi, SPBU, unit dan angka pada uji ini sintetis dan berlabel simulasi.
+
+| Pemeriksaan | Hasil aktual | Status |
+|---|---|---|
+| `npx tsc --noEmit -p .` | exit code 0 | Lulus |
+| `npm test` (unit) | 149 uji, 149 lulus, 0 gagal (26 uji M5) | Lulus |
+| `npm run test:integration` | 149 uji, 149 lulus, 0 gagal (37 uji M5); dijalankan ulang setelah rangkaian penuh ketiga | Lulus |
+| Integrasi 17, AC-022: 50 pasangan reservasi serentak atas unit yang beririsan | 50 pasangan, A menang 42 kali dan C menang 8 kali, 0 alokasi ganda (jalan sebelumnya: A 46, C 4, 0 alokasi ganda) | Lulus |
+| Integrasi 18: tanda tangan yang gagal di tengah transaksi | Tidak ada baris yang tersimpan; penahanan tetap berstatus `held` | Lulus |
+| `npm run test:api` (kontrak, di dalam rangkaian penuh) | 28 uji, 28 lulus, 0 gagal; 80 operasi kontrak | Lulus |
+| Rangkaian penuh pertama `npm run uji-peramban` | API 28 dari 28; peramban M1 158 dari 158, M2 103 dari 103, M5 106 dari 106. M3 150 lulus dan 2 gagal; M4 berhenti di langkah 8 | Gagal, diperbaiki |
+| Sebab kegagalan M3 (1): "data tidak cukup" | Uji API M5 menerbitkan kelompok pembanding minimal tiga SPBU pada database yang sama. Uji M3 kini menerbitkan kembali nilai bawaan sebagai prasyaratnya | Uji diperbaiki |
+| Sebab kegagalan M3 (2): "tingkat penawaran belum aktif" | Harapan lama. Tingkat Commercial Offer aktif sejak M5 (OPT-03). Harapan uji dan dua teks halaman Portfolio diperbarui | Uji dan teks diperbarui |
+| Sebab kegagalan M4 langkah 8 | Halaman proposal dibuka ulang sebelum simpanannya selesai; pengiriman lalu ditolak sebagai versi lama, sesuai rancangan. Uji kini menunggu fakta tersimpan di database | Uji diperbaiki |
+| Rangkaian penuh kedua, setelah perbaikan di atas | API 28 dari 28. Uji peramban M1 berhenti setelah 99 pemeriksaan lulus: pembantu login menunggu dialog dengan jeda tetap 300 ms dan isian belum ada (`Illegal invocation`). Kelemahan uji lama, tidak menyangkut kode M5. Rangkaian dihentikan | Gagal, uji diperbaiki |
+| Rangkaian penuh ketiga, setelah pembantu login M1 menunggu dialog benar-benar terbuka | exit code 0. API 28 dari 28; peramban M1 158 lulus, M2 103 lulus, M3 153 lulus, M4 124 lulus, M5 106 lulus; 0 gagal di semua bagian | Lulus |
+| Error console pada uji peramban | "GALAT KONSOL: tidak ada" pada kelima bagian (M1 sampai M5) rangkaian penuh ketiga | Lulus |
+| Pemeriksaan ledger pada akhir uji peramban M5 | Tidak ada dua alokasi aktif pada sel yang sama dengan periode beririsan | Lulus |
+| Tangkapan layar halaman kontrak dan putaran bidding | Diperiksa secara visual; tata letak dan isi sesuai | Lulus |
+
+- Temuan keamanan selama pengerjaan: revisi bid dengan id bid milik peserta lain semula jatuh ke bid si pemanggil sendiri (201). Ditutup sebelum uji API ditulis; kini 404. Bid organisasi lain tidak pernah berubah.
+- Yang tidak dijalankan: uji pada database cloud dan pada deployment Vercel; UAT U07 dan U11 sampai U15; pengukuran formal NFR-04, NFR-05 dan NFR-09; pengunduran diri pemenang, seri, bid tunggal dan tanda tangan tanpa alokasi lewat layar (diuji pada integrasi dan API).
+- Reviewer dan tanggal penerimaan: belum ditinjau.

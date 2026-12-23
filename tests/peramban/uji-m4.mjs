@@ -91,6 +91,13 @@ const unduh = (jalur) => diminta.add(ASAL + jalur) && b.nilai(`fetch(${JSON.stri
 const rapat = (s) => s.replace(/\s+/g, "");
 const hari = (n) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
 const jumlah = async (sql, nilai = []) => Number((await db.query(sql, nilai))[0].n);
+/**
+ * Menunggu sampai fakta tersimpan di database, paling lama `ms`. Dipakai sebelum halaman dibuka ulang setelah sebuah
+ * tindakan server: berhasil() hanya melihat elemen berperan status, dan halaman yang memuat keterangan tetap sudah
+ * memilikinya sebelum tindakan selesai. Pada rangkaian penuh M5 hal itu membuat halaman proposal dibuka sebelum
+ * simpanannya selesai, lalu pengiriman ditolak sebagai versi lama (penolakan itu sendiri benar).
+ */
+const tungguTersimpan = async (sql, nilai = [], ms = 15000) => { const t = Date.now(); while (Date.now() - t < ms) { if ((await jumlah(sql, nilai)) > 0) return true; await new Promise((r) => setTimeout(r, 250)); } return false; };
 
 // Acuan: pelaku yang sama dengan sesi peramban, dibaca lewat lapisan aplikasi.
 const tenant1 = await actorOf(TENANT1), officer = await actorOf(OFFICER), manager = await actorOf(MANAGER);
@@ -142,7 +149,7 @@ await b.ke(`${ASAL}/dashboard/units/${unitDemo.id}`, 2200);
 if (await ada("#unit-verify-note")) {
   await setel("#unit-verify-note", "Demo M4: ukuran, listrik dan ketersediaan unit sudah diperiksa di lokasi.");
   await kirimForm("#unit-verify-note");
-  await berhasil();
+  await tungguTersimpan("SELECT count(*) AS n FROM unit WHERE id = $1 AND verification = 'verified'", [unitDemo.id]);
   await b.ke(`${ASAL}/dashboard/units/${unitDemo.id}`, 2200);
 }
 const [unitA] = await db.query("SELECT space_code AS code, verification, availability, lifecycle FROM unit WHERE id = $1", [unitDemo.id]);
@@ -228,9 +235,10 @@ cek("langkah 6: Manager menilai peluang, hasilnya masuk riwayat dengan versi rub
 const nilaiPertama = await data("[data-assessments] [data-assessment]", "assessment");
 await b.ke(ASAL + jalurPeluang, 2500);
 await setel(`[id="assess-x.economic_contribution"]`, "40");
+const penilaianSebelum = await jumlah("SELECT count(*) AS n FROM assessment");
 for (const [nama, v] of Object.entries(nilaiFaktor).slice(1)) await setel(`[id="assess-${nama}"]`, v);
 await kirimForm("#assess-note");
-await berhasil(12000);
+await tungguTersimpan("SELECT (count(*) > $1)::int AS n FROM assessment", [penilaianSebelum]);
 await b.ke(ASAL + jalurPeluang, 2500);
 const riwayat = await b.nilai(`[...document.querySelectorAll("[data-assessments] [data-assessment]")].map(e => e.dataset.assessment + ":" + e.dataset.rubricVersion)`);
 cek("riwayat penilaian: penilaian ulang menambah versi, penilaian lama tidak ditimpa", riwayat.length === 2 && riwayat[1].startsWith(nilaiPertama) && (await jumlah("SELECT count(*) AS n FROM assessment WHERE opportunity_ref = $1", [idPeluang])) === 2, JSON.stringify(riwayat));
@@ -294,8 +302,9 @@ await b.nilai(`document.querySelectorAll('[data-edit-form] input[name=layers]').
 await setel("#proposal-assessment", RAHASIA.penilaian);
 await setel("#proposal-confidentialFee", RAHASIA.fee);
 await setel("#proposal-notes", RAHASIA.catatan);
+const barisProposal = await jumlah("SELECT row_version AS n FROM proposal WHERE id = $1", [idProposal]);
 await kirimForm("#proposal-title");
-cek("langkah 8: isi komersial proposal dapat diubah dan tersimpan", await berhasil(12000), await pesanGalat());
+cek("langkah 8: isi komersial proposal dapat diubah dan tersimpan", (await tungguTersimpan("SELECT count(*) AS n FROM proposal WHERE id = $1 AND row_version > $2", [idProposal, barisProposal])) && (await berhasil(12000)), await pesanGalat());
 await b.ke(ASAL + jalurProposal, 2500);
 const pratinjau = await b.nilai(`document.querySelector("[data-recipient-view]")?.innerText ?? ""`);
 cek("pratinjau penerima: memuat isi komersial dan lokasi, tanpa satu pun catatan internal", pratinjau.includes("Brand Uji adalah merek F&B") && pratinjau.includes(unitPilihan.code) && Object.values(RAHASIA).every((r) => !pratinjau.includes(r)), pratinjau.slice(0, 160));
@@ -481,7 +490,7 @@ await b.ke(ASAL + jalurSim, 2500);
 const akses = await b.nilai(`[...document.querySelectorAll("[data-access-history] [data-access]")].map(r => r.dataset.access + ":" + r.innerText.replace(/\\s+/g, " "))`);
 cek("riwayat akses: tenant melihat siapa yang membuka hasilnya, yang diizinkan dan yang ditolak", akses.some((a) => a.startsWith("granted") && a.includes(officer.name)) && akses.some((a) => a.startsWith("denied")), JSON.stringify(akses.slice(0, 6)));
 const [izinNpv] = await db.query("SELECT c.id FROM consent c WHERE c.simulation_id = $1 AND c.metric_id = $2 AND c.revoked_at IS NULL", [idSim, idMetrik.npv]).catch(() => []);
-if (izinNpv) { await setel(`[id="revoke-${izinNpv.id}-reason"]`, "Demo M4: angka NPV ditarik sampai asumsi diperbarui."); await kirimForm(`[id="revoke-${izinNpv.id}-reason"]`); await berhasil(12000); }
+if (izinNpv) { await setel(`[id="revoke-${izinNpv.id}-reason"]`, "Demo M4: angka NPV ditarik sampai asumsi diperbarui."); await kirimForm(`[id="revoke-${izinNpv.id}-reason"]`); await tungguTersimpan("SELECT count(*) AS n FROM consent WHERE id = $1 AND revoked_at IS NOT NULL", [izinNpv.id]); }
 await b.ke(ASAL + jalurSim, 2500);
 cek("pencabutan izin: izin NPV berstatus dicabut, izin status kelayakan tetap aktif", (await data('[data-consents] [data-consent="npv"]', "consentState")) === "revoked" && (await data('[data-consents] [data-consent="viability_status"]', "consentState")) === "active", JSON.stringify([izinNpv?.id ? "ada" : "tidak ada", await pesanGalat()]));
 await b.potretPenuh(`${KELUAR}/m4-10-izin-dan-akses.png`, 12000);

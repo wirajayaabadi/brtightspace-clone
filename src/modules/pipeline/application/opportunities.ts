@@ -18,6 +18,7 @@ import {
   ACTIVITY_KINDS, CANCEL_REASONS, closureAfterUnits, combinationKey, isOpen, LEAD_SOURCES, LOST_REASONS, manualTransition, NOT_YET_AVAILABLE,
   type OpportunityState, type Party, promotionHolds, SURVEY_FINDINGS, SURVEY_RATINGS, SURVEY_RESULTS,
 } from "../domain/lifecycle.ts";
+import { endHold, hasBindingContract, voidContracts, voidOffers } from "./commercial-state.ts";
 
 type Raw = Record<string, unknown>;
 const who = (a: SessionActor) => ({ accountId: a.accountId, role: a.role });
@@ -25,7 +26,7 @@ const isNfr = (a: SessionActor): boolean => a.role === "officer" || a.role === "
 const day = /^\d{4}-\d{2}-\d{2}$/;
 const date = z.string({ error: "validation.date" }).regex(day, "validation.date");
 const today = (): string => new Date().toISOString().slice(0, 10);
-const MANDATE_OPEN = "md.action = 'station.manage' AND md.revoked_at IS NULL AND md.starts_at <= now() AND (md.ends_at IS NULL OR md.ends_at > now()) AND mb.ends_at IS NULL";
+export const MANDATE_OPEN = "md.action = 'station.manage' AND md.revoked_at IS NULL AND md.starts_at <= now() AND (md.ends_at IS NULL OR md.ends_at > now()) AND mb.ends_at IS NULL";
 export const OPPORTUNITY_UNIT_LIMIT = 12;
 
 // ------------------------------------------------------------------ scope
@@ -82,7 +83,7 @@ export async function addEvent(tx: Db, e: {
 }
 
 /** Accounts to tell about a case: the owner, the tenant's PIC and, per station, the dealer that holds the mandate. */
-async function partiesOf(q: Db, opportunityId: string): Promise<{ owner: string; tenantPic: string | null; dealers: { accountId: string; stationId: string }[] }> {
+export async function partiesOf(q: Db, opportunityId: string): Promise<{ owner: string; tenantPic: string | null; dealers: { accountId: string; stationId: string }[] }> {
   const [o] = await q.query<{ owner_account: string; pic: string | null }>(
     `SELECT o.owner_account, (SELECT mb.account_id FROM membership mb WHERE mb.organization_id = o.organization_id AND mb.is_pic AND mb.ends_at IS NULL) AS pic FROM opportunity o WHERE o.id = $1`, [opportunityId]);
   const dealers = await q.query<{ account_id: string; station_id: string }>(
@@ -425,8 +426,17 @@ async function bump(tx: Tx, s: OpportunityScope, expectedVersion: number | undef
 
 /** Closes a case inside a running transaction. Used by the manual transition and when the last unit is refused. */
 async function closeCase(tx: Tx, s: OpportunityScope, actor: SessionActor | null, to: "lost" | "cancelled", code: string, reason: string, expectedVersion?: number): Promise<number> {
+  // A signed contract binds: it is ended first, by the person allowed to end a contract. Closing the case does not undo it.
+  if (await hasBindingContract(tx, s.id)) throw new AppError("contract_state", { detail: "binding_contract" });
   const version = await bump(tx, s, expectedVersion, "status = $2, closed_reason_code = $3, closed_reason = $4, closed_by = $5, closed_at = now()", [to, code, reason, actor?.accountId ?? null]);
   await addEvent(tx, { opportunityId: s.id, kind: "transition", actor, from: s.status, to, reasonCode: code, reason });
+  // A closed case leaves no offer that somebody could still approve.
+  if ((await voidOffers(tx, s.id, `opportunity_${to}`)) > 0) await addEvent(tx, { opportunityId: s.id, kind: "offer_void", actor, reasonCode: `opportunity_${to}` });
+  // Nor a hold: the space of a closed case is free again in the same commit.
+  const held = await endHold(tx, s.id, "released", `opportunity_${to}`, actor?.accountId ?? null);
+  if (held) await addEvent(tx, { opportunityId: s.id, kind: "reservation_released", actor, reasonCode: `opportunity_${to}`, payload: { reservation: held } });
+  // Nor a contract in the making.
+  if ((await voidContracts(tx, s.id, `opportunity_${to}`, actor ? { accountId: actor.accountId, role: actor.role } : null)) > 0) await addEvent(tx, { opportunityId: s.id, kind: "contract_cancelled", actor, reasonCode: `opportunity_${to}` });
   return version;
 }
 
@@ -514,6 +524,7 @@ export async function decideUnit(actor: SessionActor, opportunityId: unknown, un
       await addEvent(tx, { opportunityId: id, kind: "unit_declined", actor, unitId: unit, reason: v.reason });
       // Follow-up that was planned for this unit stops with it.
       await tx.query("UPDATE opportunity_activity SET status = 'cancelled', outcome = coalesce(outcome, 'unit_declined'), row_version = row_version + 1 WHERE opportunity_id = $1 AND unit_id = $2 AND status = 'open'", [id, unit]);
+      await unitSetChanged(tx, id, actor);
     }
     await tx.query("UPDATE opportunity SET updated_at = now(), row_version = row_version + 1 WHERE id = $1", [id]);
     let state = s.status;
@@ -529,6 +540,23 @@ export async function decideUnit(actor: SessionActor, opportunityId: unknown, un
 }
 
 /**
+ * The set of units changed while terms were on the table: an offer priced the old set, so it ends
+ * and a case that was already Selected or Reserved goes back to Negotiating, its hold released. Nothing is carried to the new set.
+ */
+async function unitSetChanged(tx: Tx, opportunityId: string, actor: SessionActor | null): Promise<void> {
+  if (await hasBindingContract(tx, opportunityId)) throw new AppError("contract_state", { detail: "binding_contract" });
+  if ((await voidOffers(tx, opportunityId, "unit_set_changed")) === 0) return;
+  if ((await voidContracts(tx, opportunityId, "unit_set_changed", actor ? { accountId: actor.accountId, role: actor.role } : null)) > 0) await addEvent(tx, { opportunityId, kind: "contract_cancelled", actor, reasonCode: "unit_set_changed" });
+  await addEvent(tx, { opportunityId, kind: "offer_void", actor, reasonCode: "unit_set_changed" });
+  // A hold was made for the old set too: it ends with the agreement it stood on.
+  const held = await endHold(tx, opportunityId, "released", "unit_set_changed", actor?.accountId ?? null);
+  if (held) await addEvent(tx, { opportunityId, kind: "reservation_released", actor, reasonCode: "unit_set_changed", payload: { reservation: held } });
+  const [before] = await tx.query<{ status: string }>("SELECT status FROM opportunity WHERE id = $1 FOR UPDATE", [opportunityId]);
+  const back = await tx.query("UPDATE opportunity SET status = 'negotiating', updated_at = now(), row_version = row_version + 1 WHERE id = $1 AND status IN ('selected', 'reserved') RETURNING id", [opportunityId]);
+  if (back.length > 0) await addEvent(tx, { opportunityId, kind: "transition", actor, from: before.status, to: "negotiating", reasonCode: "unit_set_changed" });
+}
+
+/**
  * Takes one unit out because the tenant refused that location. The other units and their history
  * stay (BR-073). Called by the proposal response; a case with no unit left is closed as lost.
  */
@@ -539,6 +567,7 @@ export async function rejectUnit(tx: Tx, opportunityId: string, unitId: string, 
   if (!u) return s.status;
   await addEvent(tx, { opportunityId, kind: "unit_rejected", actor, unitId, reason });
   await tx.query("UPDATE opportunity_activity SET status = 'cancelled', outcome = coalesce(outcome, 'unit_rejected'), row_version = row_version + 1 WHERE opportunity_id = $1 AND unit_id = $2 AND status = 'open'", [opportunityId, unitId]);
+  await unitSetChanged(tx, opportunityId, actor);
   const left = closureAfterUnits((await tx.query<{ state: string }>("SELECT state FROM opportunity_unit WHERE opportunity_id = $1", [opportunityId])).map((r) => r.state));
   if (left !== "open") { await closeCase(tx, s, actor, "lost", left, reason); return "lost"; }
   await tx.query("UPDATE opportunity SET updated_at = now(), row_version = row_version + 1 WHERE id = $1", [opportunityId]);

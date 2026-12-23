@@ -23,7 +23,7 @@ Seluruh bagian ini berasal dari Paket 3 (DEC-312 sampai DEC-318, masih usulan) k
 | Domain | `src/modules/<domain>` berisi aturan, use case dan adapter. Delapan domain: platform, inventory, partner, intelligence, strategy, pipeline, transaction, monitoring. | Folder baru. `src/lib` existing tetap dipakai halaman lama sampai dipindah bertahap. |
 | Shared | Konsep lintas modul: actor, period, money, error, policy. | Baru. |
 | Data | PostgreSQL. PostGIS untuk analisis spasial. Migrasi berversi. | PostgreSQL 17 pada cluster proyek sejak M1 (DEC-338), 11 migrasi setelah M3. PostGIS belum terpasang: M3 memakai indeks GiST bawaan dan geodesi di aplikasi (DEC-372). |
-| Worker | Proses kedua dari repository yang sama, mengambil job dengan lease. | Belum ada. Impor dan matching berjalan di dalam permintaan atau dari baris perintah (DEC-381, TD-51). Direncanakan pada M5. |
+| Worker | Proses kedua dari repository yang sama, mengambil job dengan lease. | Belum ada. Impor dan matching berjalan di dalam permintaan atau dari baris perintah (DEC-381, TD-51). Direncanakan pada M5. Tidak dibangun pada M5: pemeriksaan berkala transaksi berjalan lewat `npm run db:expiries` dan saat data dibaca (TD-45, kini bertarget M6). |
 | File | Penyimpanan privat dengan pemeriksaan hak per permintaan. | Belum ada. Dibutuhkan mulai M4. |
 | API | `/api/v1` sesuai OpenAPI v0.9.0, 96 operasi. | 16 operasi tersedia sejak M1 (`API_M1.md`). Sisanya dibangun per slice bersama contract check terkait. |
 
@@ -367,3 +367,4 @@ Story RTM pertama yang dibawa ke Definition of Ready: CORE-01 (BR-001, AC-001, k
 | 2026-12-22 | M1 selesai. Status blok M1 dan tabel arsitektur diperbarui. Rencana M2 sampai M6 tidak diubah. |
 | 2026-12-22 | M2: judul bagian M2 diberi status dan rujukan hasil. Rencana tidak diubah. |
 | 2026-12-22 | M3: judul bagian M3 diberi status dan rujukan hasil. Baris Data dan Worker pada tabel arsitektur diperbarui. Rencana M4 sampai M6 tidak diubah. |
+| 2026-12-23 | M5: baris Worker pada tabel arsitektur diperbarui (worker tidak dibangun pada M5). Hasil M5 ada di `milestones/M5.md` bagian 8. Rencana M6 tidak diubah. |

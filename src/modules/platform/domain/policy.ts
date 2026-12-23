@@ -47,6 +47,10 @@ export const ACTIONS = [
   // commercial pipeline, private financial feasibility, proposals, messaging (M4)
   "file.upload", "opportunity.create", "opportunity.read", "opportunity.manage", "opportunity.close", "opportunity.advance", "opportunity.unit.decide",
   "simulation.manage", "simulation.share", "simulation.read_shared", "proposal.manage", "proposal.read", "proposal.respond", "thread.participate",
+  // commercial transactions: negotiation, bidding, reservation, contract (M5)
+  "offer.read", "offer.propose", "offer.decide", "round.manage", "round.read", "round.evaluate",
+  "reservation.read", "reservation.create", "reservation.release",
+  "contract.read", "contract.draft", "contract.approve", "contract.record_signature", "contract.activate", "contract.end", "contract.renew", "template.read", "template.manage",
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 
@@ -64,6 +68,9 @@ export const BUSINESS_ACTIONS: readonly Action[] = [
   "rubric.publish", "assessment.create", "assessment.read", "assessment.validate", "plan.manage", "plan.read",
   "file.upload", "opportunity.create", "opportunity.read", "opportunity.manage", "opportunity.close", "opportunity.advance", "opportunity.unit.decide",
   "simulation.manage", "simulation.share", "simulation.read_shared", "proposal.manage", "proposal.read", "proposal.respond", "thread.participate",
+  "offer.read", "offer.propose", "offer.decide", "round.manage", "round.read", "round.evaluate",
+  "reservation.read", "reservation.create", "reservation.release",
+  "contract.read", "contract.draft", "contract.approve", "contract.record_signature", "contract.activate", "contract.end", "contract.renew", "template.read", "template.manage",
 ];
 
 export type Target = {
@@ -77,6 +84,10 @@ export type Target = {
   prospect?: boolean;
   /** For expansion plans: the plan is NFR's own working plan (true) or the tenant's (false). */
   keptByNfr?: boolean;
+  /** For a bidding round: a mandate for the station is on record with somebody, right now. Without one nothing is published. */
+  mandateOnRecord?: boolean;
+  /** For a bidding round: the actor's organisation holds an invitation to it. */
+  invited?: boolean;
 };
 
 export type Decision = { allowed: boolean; reason: string };
@@ -336,6 +347,60 @@ export function decide(actor: Actor | null, action: Action, target: Target = {})
 
     case "proposal.respond":
       return role === "tenant" && sameOrganization && actor.isPic ? allow("pic_of_organization") : deny("tenant_pic_only");
+
+    // ---- Commercial transactions (M5). The rent is agreed between the tenant and the mandate holder.
+    // NFR facilitates and keeps the record; its word alone never commits a space (business rules 5 and 24).
+    case "offer.read":
+    case "reservation.read":
+    case "contract.read":
+      if (nfr) return allow("nfr_pipeline");
+      if (role === "tenant" && sameOrganization) return allow("member");
+      return dealerWithMandate ? allow("active_mandate") : deny("no_scope");
+
+    case "offer.propose":
+    case "reservation.create":
+    case "reservation.release":
+      if (nfr) return allow("nfr_facilitates");
+      if (role === "tenant" && sameOrganization && actor.isPic) return allow("pic_of_organization");
+      return dealerWithMandate ? allow("active_mandate") : deny("not_a_party");
+
+    case "offer.decide":
+      // Approving or refusing a version is a decision of a party. An Officer or Manager cannot make it for them.
+      if (nfr) return deny("nfr_does_not_decide_rent");
+      if (role === "tenant" && sameOrganization && actor.isPic) return allow("pic_of_organization");
+      return dealerWithMandate ? allow("active_mandate") : deny("not_a_party");
+
+    case "round.manage":
+      // The mandate holder runs its own round. NFR may run one only for a station whose mandate is on record.
+      if (dealerWithMandate) return allow("active_mandate");
+      return nfr && target.mandateOnRecord === true ? allow("nfr_organises_for_mandate_holder") : deny("no_mandate_on_record");
+
+    case "round.read":
+      if (nfr) return allow("nfr_pipeline");
+      if (dealerWithMandate) return allow("active_mandate");
+      return role === "tenant" && target.invited === true ? allow("invited") : deny("not_invited");
+
+    case "round.evaluate":
+      // Reading the comparison after closing and recording a recommendation. The award itself is "offer.award".
+      if (nfr) return allow("nfr_evaluator");
+      return dealerWithMandate ? allow("active_mandate") : deny("not_evaluator");
+
+    case "contract.draft":
+    case "contract.record_signature":
+    case "contract.activate":
+    case "contract.renew":
+    case "template.read":
+      return nfr ? allow("nfr_contract_administration") : deny("nfr_only");
+
+    case "contract.approve":
+      // A document version is approved by the tenant, by the mandate holder and by a Manager. An Officer prepares, it does not approve.
+      if (role === "manager") return allow("manager_approves");
+      if (role === "tenant" && sameOrganization && actor.isPic) return allow("pic_of_organization");
+      return dealerWithMandate ? allow("active_mandate") : deny("not_a_party");
+
+    case "contract.end":
+    case "template.manage":
+      return role === "manager" ? allow("manager_only_decision") : deny("manager_only");
   }
 }
 

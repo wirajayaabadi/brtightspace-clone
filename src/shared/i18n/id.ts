@@ -4,6 +4,7 @@
  */
 import { idM3 } from "./id-m3.ts";
 import { idM4 } from "./id-m4.ts";
+import { idM5 } from "./id-m5.ts";
 
 export const id = {
   // Common
@@ -1328,6 +1329,7 @@ export const id = {
   "overview.work_text": "Halaman kerja yang tersedia untuk peran Anda.",
   ...idM3,
   ...idM4,
+  ...idM5,
 } as const;
 
 export type MessageKey = keyof typeof id;

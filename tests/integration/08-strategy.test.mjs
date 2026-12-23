@@ -137,13 +137,13 @@ test("AC-054, AC-058: a brand nobody has signed in for is assessed as Preliminar
     for (const call of [() => strategy.getAssessment(actor, created.id), () => strategy.listAssessments(actor), () => strategy.listRubrics(actor),
       () => strategy.createAssessment(actor, { target: S.prospectBrand, level: "partner", factors: factors(...EXAMPLE), horizonMonths: 36 })]) await rejectsWith(call(), "forbidden");
   }
-  // Commercial Offer needs the offers of a later milestone: refused, not improvised.
-  for (const level of ["offer"]) {
-    await assert.rejects(strategy.createAssessment(o, { target: S.prospectBrand, level, factors: [], horizonMonths: 12 }), (e) => e.code === "level_unavailable" && e.message === level);
-    await rejectsWith(strategy.publishRubric(m, { level, matrixX: strategy.DEMO_MATRIX, matrixY: strategy.DEMO_MATRIX, reason: REASON }), "level_unavailable");
+  // Since M4 the Commercial Opportunity level exists (OPT-02, tests/integration/13-optimization.test.mjs) and since M5 the
+  // Commercial Offer level (OPT-03, tests/integration/16-offer-optimization.test.mjs). Their targets are handed in by the
+  // pipeline: a brand is not a target of those levels, and neither level is reachable by the bare call.
+  assert.deepEqual(strategy.AVAILABLE_LEVELS, strategy.LEVELS);
+  for (const level of ["opportunity", "offer"]) {
+    await assert.rejects(strategy.createAssessment(o, { target: S.prospectBrand, level, factors: [], horizonMonths: 12 }), (e) => e.code === "invalid_input" && e.fieldErrors.target === "validation.target");
   }
-  // Since M4 the Commercial Opportunity level exists (OPT-02, tests/integration/13-optimization.test.mjs). Its target is an
-  // opportunity handed in by the pipeline: a brand is not a target of that level, and the level is not reachable by the bare call.
   await fieldError(strategy.createAssessment(o, { target: S.prospectBrand, level: "opportunity", factors: [], horizonMonths: 12 }), "target", "validation.target");
   await fieldError(strategy.createAssessment(o, { target: "00000000-0000-4000-8000-00000000ffff", level: "partner", factors: factors(...EXAMPLE), horizonMonths: 36 }), "target", "validation.target");
   await fieldError(strategy.createAssessment(o, { target: S.prospectBrand, level: "partner", factors: factors(...EXAMPLE), horizonMonths: 0 }), "horizonMonths", "validation.horizon");

@@ -98,11 +98,48 @@ Untuk menunjukkan bahwa masukan kosong tidak dianggap nol, kosongkan Sewa per ta
 - Semua angka adalah simulasi. Bobot, ambang, skenario fee dan kriteria kelayakan bawaan berlabel demo dan belum disahkan sebagai kebijakan.
 - Proposal dikirim sebagai notifikasi di dalam aplikasi. Belum ada email.
 - PDF proposal belum memuat gambar peta.
-- Status Selected, Reserved dan Won belum dapat dicatat. Negosiasi formal, bidding, reservasi dan kontrak adalah cakupan M5.
+- Status Selected, Reserved dan Won belum dapat dicatat. Negosiasi formal, bidding, reservasi dan kontrak adalah cakupan M5. Sejak M5 keempatnya tersedia pada lingkungan lokal (bagian 7); deployment Release 1 belum memuatnya.
 - Alur ini diuji otomatis pada database uji lokal (RUN-20261223-01). Pada database development, alur dijalankan dengan mengikuti tabel di atas secara manual.
+
+## 7. Lanjutan M5 • transaksi komersial (lingkungan lokal)
+
+M5 belum dipasang pada database cloud maupun deployment. Untuk melihatnya, jalankan aplikasi pada database uji lokal: `npm run uji-peramban` (membangun database uji dan menjalankan seluruh skenario), lalu `npm run start:lokal` dan buka `http://localhost:3223`. Akun sama dengan bagian 1; password ada di `var/akun-sintetis.txt`. Setelah rangkaian uji, database itu sudah berisi satu negosiasi yang disepakati, satu putaran bidding yang selesai, satu kontrak yang diakhiri dan satu renewal, sehingga setiap halaman dapat dibuka tanpa mengulang langkahnya.
+
+Negosiasi sampai kontrak, melanjutkan langkah 12 (peluang berstatus Negotiating):
+
+| No | Role | Halaman | Tindakan | Yang terlihat |
+|---|---|---|---|---|
+| 13 | Dealer 01 | Peluang, bagian Negosiasi | Buka penawaran awal: sewa per unit, periode, jadwal bayar. | Versi 1 berlaku dengan masa berlakunya. Persetujuan dealer tercatat, persetujuan tenant ditunggu. |
+| 14 | Tenant | Peluang | Ajukan penawaran balik dengan sewa lain. | Versi 2 berlaku, versi 1 berstatus digantikan, perubahan sewa disebut pada riwayat. |
+| 15 | Dealer 01 | Peluang | Setujui versi yang berlaku. Coba juga menyetujui versi 1 dari halaman yang belum dimuat ulang. | Persetujuan atas versi lama ditolak. Setelah kedua pihak menyetujui versi yang sama, peluang menjadi Selected. |
+| 16 | Dealer 01 atau Tenant | Peluang, bagian Reservasi | Tahan ruang. | Peluang menjadi Reserved dengan batas waktu dari parameter transaksi (demo: 72 jam). |
+| 17 | Officer | Peluang, bagian Perbandingan penawaran | Nilai versi yang disepakati dengan enam kriteria. | Sewa tertinggi dan rekomendasi ditandai terpisah, dengan alasannya. Kontribusi Pertamina berlabel simulasi. |
+| 18 | Officer | Peluang, lalu Kontrak (`/dashboard/contracts`) | Susun kontrak dari templat, lalu ajukan untuk ditinjau. | Kontrak draf dengan dokumen PDF versi 1 dan syarat dari versi yang disepakati. Officer tidak memiliki tombol persetujuan. |
+| 19 | Tenant, Dealer 01, Manager | Kontrak | Masing-masing menyetujui versi dokumen yang ditinjau. | Tiga persetujuan atas versi yang sama: kontrak disetujui. Ruang masih berupa reservasi. |
+| 20 | Manager | Kontrak | Catat tanda tangan: tanggal dan salinan PDF bertanda tangan. | Kontrak Signed, peluang Won, reservasi berubah menjadi alokasi kontrak. Tonggak Won dan Signed tercapai, Active belum. |
+| 21 | Manager | Kontrak | Aktifkan (hanya setelah tanggal efektif tiba), catat pembukaan outlet. | Kontrak Active. Outlet Operational tercatat tersendiri, Revenue Realized tetap belum dicatat. |
+| 22 | Manager | Kontrak | Susun renewal untuk periode berikutnya, atau akhiri kontrak dengan alasan. | Renewal adalah kontrak baru yang menunjuk kontrak asal. Pengakhiran memendekkan alokasi sampai tanggal berakhir. |
+
+Bidding undangan:
+
+| No | Role | Halaman | Tindakan | Yang terlihat |
+|---|---|---|---|---|
+| B1 | Dealer 01 | Peluang tanpa penawaran berjalan | Siapkan putaran: ketentuan, sewa minimum, batas waktu. | Putaran berstatus persiapan, bid tertutup, hanya tarif sewa yang dikompetisikan. |
+| B2 | Dealer 01 | Bidding undangan (`/dashboard/bidding`) | Undang dua organisasi tenant yang memiliki peluang atas objek yang sama, lalu buka putaran. | Putaran tidak dapat dibuka dengan satu peserta. Setelah dibuka penyelenggara hanya melihat jumlah bid. |
+| B3 | Tenant peserta | Bidding undangan | Kirim bid. | Bid sendiri tampil sebagai versi 1. Nama dan nilai peserta lain tidak tampil. |
+| B4 | Dealer 01 | Putaran, setelah batas waktu | Evaluasi, lalu tetapkan pemenang dengan alasan. | Perbandingan terbuka setelah batas waktu. Rekomendasi tidak mengikat siapa pun. |
+| B5 | Tenant pemenang | Putaran | Terima penetapan (atau mengundurkan diri dengan alasan). | Bid menjadi kesepakatan pada peluang pemenang (Selected). Peserta lain diberi tahu tanpa nama dan nilai pemenang. |
+
+Yang perlu diketahui saat memeragakan:
+
+- Bidding memerlukan dua organisasi tenant terverifikasi, masing-masing dengan peluang atas unit dan periode yang sama. Fixture dasar hanya menyiapkan satu; uji peramban membuat organisasi kedua berlabel simulasi.
+- Batas waktu putaran harus paling sedikit sejauh parameter transaksi (demo: 24 jam), sehingga B4 tidak dapat diperagakan pada hari yang sama kecuali Manager menerbitkan parameter transaksi dengan waktu minimum yang lebih pendek pada halaman Pengaturan analisis.
+- Aktivasi kontrak ditolak sebelum tanggal efektif tiba. Itu perilaku yang dimaksud.
+- Semua angka dan nama pada lingkungan ini sintetis. Parameter transaksi berlabel demo.
 
 ## Riwayat dokumen
 
 | Tanggal | Perubahan |
 |---|---|
 | 2026-12-23 | Dibuat pada M4. |
+| 2026-12-23 | M5: bagian 7 ditambahkan (transaksi komersial pada lingkungan lokal). |

@@ -147,7 +147,14 @@ cek("peta: tombol kembali membawa saringan ke daftar lahan", await tungguSampai(
 
 // ---------- login, jalur kembali, navigasi per peran
 const masuk = async (email, sandi) => {
-  if (!(await b.nilai(`document.querySelector("dialog")?.open === true`))) { await klik("[data-buka-login]"); await b.jeda(300); }
+  // Menunggu dialog dan kedua isiannya benar-benar ada. Jeda tetap 300 ms pernah kurang setelah logout pada mesin yang
+  // sedang sibuk: isian belum ada, dan pengisian berhenti dengan "Illegal invocation" (RUN-20261223-07).
+  const dialogSiap = `document.querySelector("dialog")?.open === true && !!document.querySelector("#masuk-email") && !!document.querySelector("#masuk-password")`;
+  if (!(await b.nilai(dialogSiap))) {
+    let siap = false;
+    for (let i = 0; i < 3 && !siap; i++) { await klik("[data-buka-login]").catch(() => {}); siap = await tungguSampai(dialogSiap, 5000); }
+    if (!siap) throw new Error(`masuk ${email}: dialog login tidak terbuka`);
+  }
   await b.nilai(`(() => { for (const s of ["#masuk-email", "#masuk-password"]) { const el = document.querySelector(s); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(el, ""); el.dispatchEvent(new Event("input", { bubbles: true })); } })()`);
   await ketik("#masuk-email", email);
   await ketik("#masuk-password", sandi);

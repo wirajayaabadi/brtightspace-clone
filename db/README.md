@@ -37,6 +37,23 @@ berkas baru. Setiap migrasi berjalan dalam satu transaksi.
 Hanya entitas yang dipakai M1 yang dibuat. Entitas lahan, brand, matching, penawaran dan kontrak menyusul di
 milestone masing-masing.
 
+Tabel di atas memuat migrasi M1. Migrasi milestone berikutnya dijelaskan pada laporan milestone masing-masing
+(`docs/brightmatch/milestones/`). Migrasi M5:
+
+| Berkas | Isi |
+| --- | --- |
+| `0018_negotiation.sql` | parameter `transaction`, `offer`, `offer_version`, `offer_version_unit`, `offer_approval`, kolom `opportunity.agreed_version_id` |
+| `0019_bidding.sql` | `bid_round`, `round_unit`, `invitation`, `award`, `bid_refusal` |
+| `0020_reservation.sql` | `reservation`, `reservation_unit`, trigger pada ledger `allocation` |
+| `0021_contract.sql` | `contract_template`, `contract`, `contract_unit`, `contract_document`, `contract_approval`, `contract_event` |
+
+Kolom, rujukan dan aturan integritasnya ada di `docs/brightmatch/ERD_M5.md`.
+
+Status per 23 Desember 2026: migrasi 0018 sampai 0021 terpasang pada database lokal (`brightspace_test`, dibangun ulang
+oleh penjalan uji) dan **belum dipasang pada database cloud**. Kode M5 memerlukan keempatnya. Karena database cloud juga
+dipakai deployment untuk uji coba, urutan yang aman adalah: pasang migrasi pada cloud lebih dulu, baru kemudian kode M5
+dipasang. Keduanya menunggu keputusan pengguna.
+
 ## Data awal
 
 Sejak M2, `npm run db:reset` menjalankan tiga langkah: migrasi, seed fixture sintetis, lalu impor potret

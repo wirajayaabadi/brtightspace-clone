@@ -19,10 +19,11 @@ test("lifecycle: only real transitions can be recorded by hand", () => {
   assert.equal(t("proposed", "negotiating", "tenant_pic").allowed, true);
   assert.deepEqual(t("proposed", "negotiating", "dealer"), { allowed: false, problem: "not_a_party_to_decide" });
   assert.deepEqual(t("proposed", "negotiating", "tenant_member"), { allowed: false, problem: "not_a_party_to_decide" });
-  for (const [to, problem] of [["selected", "needs_mandate_holder_choice"], ["reserved", "needs_allocation"], ["won", "needs_contract"]]) {
+  for (const [to, problem] of [["selected", "needs_agreed_offer"], ["reserved", "needs_reservation"], ["won", "needs_signed_contract"]]) {
     assert.deepEqual(t("negotiating", to, "nfr"), { allowed: false, problem });
-    assert.ok(lifecycle.NOT_YET_AVAILABLE.includes(problem));
   }
+  // Since M5 no state is "not available yet": the three above are refused because they are never set by hand.
+  assert.deepEqual(lifecycle.NOT_YET_AVAILABLE, []);
   assert.deepEqual(t("negotiating", "qualified", "nfr"), { allowed: false, problem: "no_way_back" });
   assert.deepEqual(t("lost", "cancelled", "nfr"), { allowed: false, problem: "closed" });
   assert.deepEqual(t("qualified", "qualified", "nfr"), { allowed: false, problem: "same_state" });
@@ -227,6 +228,6 @@ test("M4 dictionary: every key built at run time exists in both languages", () =
   const ok = { unitId: "u", lifecycle: "active", onHold: false, availability: "available", mandateOpen: true, eligibility: "eligible", resultStale: false, committed: false };
   const holds = [...lifecycle.promotionHolds({ ...ok, lifecycle: "retired", onHold: true, availability: "not_offered", committed: true, mandateOpen: false, eligibility: null }), ...lifecycle.promotionHolds({ ...ok, resultStale: true }), ...lifecycle.promotionHolds({ ...ok, eligibility: "ineligible" })];
   for (const h of holds) need.push(`validation.hold.${h.split(":")[0]}`);
-  for (const p of ["unknown_target", "closed", "same_state", "no_way_back", "needs_sent_proposal", "needs_mandate_holder_choice", "needs_allocation", "needs_contract", "not_a_party_to_decide", "nfr_only"]) need.push(`validation.transition.${p}`);
+  for (const p of ["unknown_target", "closed", "same_state", "no_way_back", "needs_sent_proposal", "needs_agreed_offer", "needs_reservation", "needs_signed_contract", "not_a_party_to_decide", "nfr_only"]) need.push(`validation.transition.${p}`);
   for (const locale of ["id", "en"]) assert.deepEqual(need.filter((k) => !(k in dictionaries[locale])), [], locale);
 });

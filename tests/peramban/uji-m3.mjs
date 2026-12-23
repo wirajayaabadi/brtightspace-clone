@@ -94,6 +94,13 @@ const [kotaFixture] = await db.query("SELECT city_key FROM station WHERE id = $1
 
 // =========================================================== manager: pengaturan analisis (sebelum pencocokan)
 const manager = await actorOf(MANAGER);
+// Prasyarat dinyatakan di sini dan tidak diandaikan dari urutan uji. Pada paket penuh, uji API M5 berjalan lebih dulu di
+// database yang sama dan menerbitkan kelompok pembanding minimal tiga SPBU. Pemeriksaan "data tidak cukup" di bawah
+// berlaku untuk nilai bawaan, jadi nilai bawaan diterbitkan kembali lewat lapisan aplikasi (profil ikut dihitung ulang).
+const pasarAwal = await intelligence.activeParameter("market");
+const kelompokBawaan = intelligence.DEMO_PARAMETERS.market.minGroup;
+if (pasarAwal.params.minGroup !== kelompokBawaan) await intelligence.publishParameter(manager, { key: "market", params: { ...pasarAwal.params, minGroup: kelompokBawaan }, reason: "Uji peramban M3: kembali ke kelompok pembanding minimal bawaan sebelum pemeriksaan data tidak cukup." });
+cek("prasyarat: kelompok pembanding minimal memakai nilai bawaan", (await intelligence.activeParameter("market")).params.minGroup === kelompokBawaan, String(kelompokBawaan));
 cek("login manager", await masuk(MANAGER), await alamat());
 const menuManager = await menuDasbor();
 cek("menu manager: kelima halaman M3 ada", ["/dashboard/geo", "/dashboard/matching", "/dashboard/plans", "/dashboard/portfolio", "/dashboard/analysis"].every((h) => menuManager.includes(h)), JSON.stringify(menuManager));
@@ -431,7 +438,8 @@ await b.potretPenuh(`${KELUAR}/m3-hasil-nfr.png`, 6000);
 await b.ke(ASAL + "/dashboard/portfolio", 2500);
 const tingkat = await b.nilai(`Object.fromEntries([...document.querySelectorAll("[data-levels] [data-level]")].map(e => [e.dataset.level, e.dataset.available]))`);
 // Sejak M4 tingkat Commercial Opportunity ikut aktif (OPT-02); penilaiannya dibuat dari halaman peluang. Tingkat penawaran belum.
-cek("Portfolio Optimization: tiga tingkat disebut, Strategic Partner dan Commercial Opportunity aktif, tingkat penawaran belum", Object.keys(tingkat).length === 3 && tingkat.partner === "true" && tingkat.opportunity === "true" && tingkat.offer === "false", JSON.stringify(tingkat));
+// Sejak M5 tingkat Commercial Offer ikut aktif (OPT-03, DEC-410): sasarannya satu versi penawaran nyata. Sampai M4 tingkat ini belum tersedia.
+cek("Portfolio Optimization: tiga tingkat disebut dan ketiganya aktif (tingkat penawaran sejak M5)", Object.keys(tingkat).length === 3 && tingkat.partner === "true" && tingkat.opportunity === "true" && tingkat.offer === "true", JSON.stringify(tingkat));
 cek("Portfolio Optimization: dinyatakan terpisah dari Matching Score", await b.nilai(teks(kamus["portfolio.not_matching_score"])));
 await halamanBersih("Portfolio Optimization");
 // Masukan contoh hitung Paket 4: X = 80, 65, 90 dan Y = 100, 50, 0 dengan bobot 4/7, 2/7, 1/7.

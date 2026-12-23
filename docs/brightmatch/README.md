@@ -24,6 +24,8 @@ Salin folder docs/brightmatch ke repository yang disetujui setelah membandingkan
 - GEOSPATIAL_METHODOLOGY.md memuat sumber, radius, pita jarak, estimasi penduduk, cakupan dan mesin spasial (sejak M3).
 - FINANCIAL_METHODOLOGY.md memuat masukan, rumus, nilai yang tidak terdefinisi, reproduksi dan aturan kerahasiaan simulasi finansial (sejak M4).
 - DEMO_GUIDE.md memuat alur demonstrasi Release 1 dua belas langkah dengan akun sintetis (sejak M4).
+- ERD_M5.md memuat ERD model transaksi yang dibangun pada M5 (penawaran, bidding, reservasi, kontrak) beserta aturan integritas pada tingkat database. Dibangkitkan dari berkas migrasi.
+- Brightspace_Paket_3_OpenAPI_M5_addendum.yaml adalah adendum atas kontrak 0.9.0 untuk operasi M5 di luar kontrak dan isi permintaan yang lebih rinci. Kontrak 0.9.0 tidak diubah. Penyimpangan per operasi ada di API_M1.md sampai API_M5.md.
 - RELEASE_0_REVIEW.md dan RELEASE_1_REVIEW.md memuat tinjauan rilis. Release 1 adalah preview, bukan Integrated MVP.
 - DEVELOPMENT_STATUS.md adalah titik mulai untuk kondisi terkini. Laporan per milestone ada di milestones/.
 

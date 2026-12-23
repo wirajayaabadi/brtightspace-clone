@@ -41,6 +41,11 @@ export function workspaceNavigation(actor: Actor): NavItem[] {
     items.push({ key: "finance", href: "/dashboard/finance", icon: "calculator", section: "workspace" });
     items.push({ key: "proposals", href: "/dashboard/proposals", icon: "file-earmark-richtext", section: "workspace" });
   }
+  // Commercial transactions (M5): invitation-based bidding and contracts, for the parties of a case.
+  if (actor.role !== "admin") {
+    items.push({ key: "bidding", href: "/dashboard/bidding", icon: "envelope-paper", section: "workspace" });
+    items.push({ key: "contracts", href: "/dashboard/contracts", icon: "file-earmark-text", section: "workspace" });
+  }
   if (actor.role !== "admin") items.push({ key: "inbox", href: "/dashboard/inbox", icon: "chat-dots", section: "workspace" });
   items.push({ key: "notifications", href: "/dashboard/notifications", icon: "bell", section: "workspace" });
 
@@ -77,6 +82,8 @@ export const PAGE_ROLES: Record<string, readonly Actor["role"][]> = {
   "/dashboard/pipeline": ["tenant", "dealer", "officer", "manager"],
   "/dashboard/finance": ["tenant", "officer", "manager"],
   "/dashboard/proposals": ["tenant", "officer", "manager"],
+  "/dashboard/bidding": ["tenant", "dealer", "officer", "manager"],
+  "/dashboard/contracts": ["tenant", "dealer", "officer", "manager"],
   "/dashboard/inbox": ["tenant", "dealer", "officer", "manager"],
   "/dashboard/analysis": ["officer", "manager"],
   "/dashboard/admin": ["admin"],

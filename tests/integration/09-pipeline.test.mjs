@@ -289,12 +289,12 @@ test("OPP-01: only real transitions can be recorded by hand, each closing with a
       return true;
     });
   };
-  // Proposed needs a sent proposal; the steps after negotiation need the allocation and contract of M5.
+  // Proposed needs a sent proposal. Since M5 the steps after negotiation follow an agreed offer, a reservation and a signed contract, never a hand-made transition.
   await problem(o, "proposed", "transition_invalid", "needs_sent_proposal");
   await problem(o, "negotiating", "transition_invalid", "needs_sent_proposal");
-  await problem(o, "selected", "not_available", "needs_mandate_holder_choice");
-  await problem(o, "reserved", "not_available", "needs_allocation");
-  await problem(o, "won", "not_available", "needs_contract");
+  await problem(o, "selected", "transition_invalid", "needs_agreed_offer");
+  await problem(o, "reserved", "transition_invalid", "needs_reservation");
+  await problem(o, "won", "transition_invalid", "needs_signed_contract");
   await problem(o, "menang", "transition_invalid", "unknown_target");
   await problem(t1, "cancelled", "transition_invalid", "nfr_only", { reasonCode: "duplicate" });
   await problem(d1, "lost", "forbidden");

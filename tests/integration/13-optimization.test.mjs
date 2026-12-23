@@ -63,9 +63,9 @@ test("AC-055: two locations of one format show the dealer's rent apart from the 
 
 test("OPT-02: an assessment of an opportunity keeps the facts it was made on, and a new one leaves the old one as it was", async () => {
   const o = await officer(), m = await manager();
-  // The opportunity level goes through the pipeline; the bare call is refused, and so is the level that has no object yet.
+  // The opportunity level goes through the pipeline; the bare call is refused, and an opportunity is no target of the offer level.
   await assert.rejects(strategy.createAssessment(o, { target: S.opp, level: "opportunity", factors: FACTORS, horizonMonths: 36 }), (e) => e.code === "invalid_input" && e.fieldErrors.target === "validation.target");
-  await rejectsWith(strategy.createAssessment(o, { target: S.opp, level: "offer", factors: [], horizonMonths: 36 }), "level_unavailable");
+  await assert.rejects(strategy.createAssessment(o, { target: S.opp, level: "offer", factors: [], horizonMonths: 36 }), (e) => e.code === "invalid_input" && e.fieldErrors.target === "validation.target");
   await rejectsWith(pipeline.assessOpportunity(await tenant1(), S.opp, { factors: FACTORS }), "forbidden");
   await rejectsWith(pipeline.assessOpportunity(await dealer1(), S.opp, { factors: FACTORS }), "forbidden");
 

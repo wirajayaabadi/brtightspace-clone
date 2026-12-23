@@ -1,11 +1,12 @@
 /**
  * Private files (closes G08 for documents of the pipeline): proposal PDFs, attachments of
- * messages, evidence of surveys and opportunities.
+ * messages, evidence of surveys and opportunities, and since M5 the documents of a contract.
  *
  * There is no link that works on its own. A file is read through the application, by a signed-in
  * account, and the right to read is decided again at every request from the object the file is
  * attached to: a proposal's recipient, a thread's present participants, the parties of an
- * opportunity. A right that ended a moment ago no longer opens the file, whatever address the
+ * opportunity, the parties of a contract (its tenant organisation, the present mandate holder of
+ * its station, NFR). A right that ended a moment ago no longer opens the file, whatever address the
  * reader kept. Every read and every refusal is logged per file.
  *
  * Content is kept on local disk under FILE_STORAGE_DIR (default var/files), outside the web root
@@ -36,7 +37,9 @@ export const FILE_MEDIA_TYPES: Record<string, (b: Buffer) => boolean> = {
   "text/csv": (b) => !b.subarray(0, 1024).includes(0),
 };
 /** Purposes a person may upload for. The others are written by the system only. */
-export const UPLOAD_PURPOSES = ["message_attachment", "survey_evidence", "opportunity_evidence"] as const;
+export const UPLOAD_PURPOSES = ["message_attachment", "survey_evidence", "opportunity_evidence", "contract_document", "contract_signed"] as const;
+/** Documents of a contract are uploaded by NFR only, and only in these kinds: a contract text is a PDF, a signed copy a PDF or a scan. */
+export const CONTRACT_UPLOADS: Record<string, readonly string[]> = { contract_document: ["application/pdf"], contract_signed: ["application/pdf", "image/png", "image/jpeg"] };
 
 const storageDir = (): string => path.resolve(/* turbopackIgnore: true */ process.env.FILE_STORAGE_DIR ?? "var/files");
 // The folder is chosen at run time. The `turbopackIgnore` marks below tell the bundler not to trace the project for it.
@@ -62,6 +65,10 @@ export async function registerFile(actor: SessionActor, input: unknown, ctx: Req
   await authorize(db, actor, "file.upload", {}, ctx, { type: "file" });
   const v = parse(registerSchema, input);
   if (!(v.mediaType in FILE_MEDIA_TYPES)) throw new AppError("file_rejected", { detail: "media_type", fieldErrors: { mediaType: "validation.file_type" } });
+  if (v.purpose in CONTRACT_UPLOADS) {
+    await authorize(db, actor, "contract.draft", {}, ctx, { type: "file" });
+    if (!CONTRACT_UPLOADS[v.purpose].includes(v.mediaType)) throw new AppError("file_rejected", { detail: "media_type", fieldErrors: { mediaType: "validation.file_type" } });
+  }
   if (v.size > FILE_MAX_BYTES) throw new AppError("file_rejected", { detail: "size", fieldErrors: { size: "validation.file_size" } });
   const [row] = await db.query<{ id: string; upload_expires: Date }>(
     `INSERT INTO file_object (purpose, name, media_type, size_bytes, owner_account, organization_id, upload_expires) VALUES ($1, $2, $3, $4, $5, $6, now() + make_interval(mins => $7)) RETURNING id, upload_expires`,
@@ -98,7 +105,7 @@ export async function completeFile(actor: SessionActor, fileId: unknown, ctx: Re
 }
 
 /** Stores a file the system produced (a proposal PDF), already attached to its object. */
-export async function storeSystemFile(tx: Tx, f: { purpose: "proposal_snapshot" | "simulation_export"; name: string; mediaType: string; bytes: Buffer; objectType: "proposal" | "simulation"; objectId: string; owner: string; organizationId: string | null }): Promise<string> {
+export async function storeSystemFile(tx: Tx, f: { purpose: "proposal_snapshot" | "simulation_export" | "contract_document"; name: string; mediaType: string; bytes: Buffer; objectType: "proposal" | "simulation" | "contract"; objectId: string; owner: string; organizationId: string | null }): Promise<string> {
   const [row] = await tx.query<{ id: string }>(
     `INSERT INTO file_object (purpose, name, media_type, size_bytes, sha256, state, object_type, object_id, owner_account, organization_id, upload_expires, completed_at)
      VALUES ($1, $2, $3, $4, $5, 'ready', $6, $7, $8, $9, now(), now()) RETURNING id`,
@@ -108,7 +115,7 @@ export async function storeSystemFile(tx: Tx, f: { purpose: "proposal_snapshot" 
 }
 
 /** Attaches a ready, still unattached file of the actor to an object. One file, one object. */
-export async function attachFile(tx: Tx, actor: SessionActor, fileId: string, purpose: (typeof UPLOAD_PURPOSES)[number], objectType: "message" | "opportunity" | "activity", objectId: string): Promise<void> {
+export async function attachFile(tx: Tx, actor: SessionActor, fileId: string, purpose: (typeof UPLOAD_PURPOSES)[number], objectType: "message" | "opportunity" | "activity" | "contract", objectId: string): Promise<void> {
   const [f] = await tx.query<Raw>("SELECT * FROM file_object WHERE id = $1 FOR UPDATE", [fileId]);
   if (!f || f.owner_account !== actor.accountId) throw new AppError("invalid_input", { fieldErrors: { file: "validation.file_unknown" } });
   if (f.state !== "ready" || f.object_id !== null || f.purpose !== purpose) throw new AppError("file_state");
@@ -141,6 +148,23 @@ async function readingRight(q: Db, actor: SessionActor, f: Raw, ctx: RequestCont
       const access = await opportunityAccess(q, actor, await opportunityScope(q, o.opportunity_id as string), ctx);
       return o.audience === "internal" && access.party !== "nfr" ? null : "party";
     } catch { return null; }
+  }
+  if (f.object_type === "contract") {
+    // Decided from what is true now: the organisation the reader belongs to, the mandate it holds at this moment,
+    // and whether NFR took the document version back. Nothing is remembered from an earlier request.
+    const [c] = await q.query<Raw>(
+      `SELECT c.organization_id, c.station_id, (SELECT d.state FROM contract_document d WHERE d.file_id = $2) AS document_state FROM contract c WHERE c.id = $1`, [objectId, f.id]);
+    if (!c) return null;
+    if (isNfr(actor)) return "nfr";
+    if (c.document_state === "withdrawn" || c.document_state === null) return null;
+    if (actor.role === "tenant") return actor.organizationId === c.organization_id ? "tenant_party" : null;
+    if (actor.role === "dealer" && actor.membershipId && actor.isPic) {
+      const [m] = await q.query(
+        `SELECT 1 FROM mandate md JOIN membership mb ON mb.id = md.membership_id
+         WHERE md.station_id = $1 AND md.membership_id = $2 AND md.action = 'station.manage' AND md.revoked_at IS NULL AND md.starts_at <= now() AND (md.ends_at IS NULL OR md.ends_at > now()) AND mb.ends_at IS NULL`, [c.station_id, actor.membershipId]);
+      return m ? "mandate_holder" : null;
+    }
+    return null;
   }
   if (f.object_type === "simulation") {
     const [s] = await q.query<Raw>("SELECT organization_id FROM simulation WHERE id = $1", [objectId]);
@@ -181,13 +205,13 @@ export async function readFile(actor: SessionActor, fileId: unknown, ctx: Reques
   return { file, bytes };
 }
 
-/** Who read a file and who was refused, for NFR on a proposal document and for the owner of an upload. */
+/** Who read a file and who was refused, for NFR on a proposal or contract document and for the owner of an upload. */
 export async function fileHistory(actor: SessionActor, fileId: unknown, ctx: RequestContext = {}): Promise<{ at: Date; accountName: string | null; role: string | null; outcome: string; reason: string | null }[]> {
   const id = parse(uuid, fileId);
   const [f] = await db.query<Raw>("SELECT owner_account, object_type FROM file_object WHERE id = $1", [id]);
   if (!f) throw new AppError("not_found");
   void ctx;
-  if (!(f.owner_account === actor.accountId || (isNfr(actor) && f.object_type === "proposal"))) throw new AppError("not_found");
+  if (!(f.owner_account === actor.accountId || (isNfr(actor) && (f.object_type === "proposal" || f.object_type === "contract")))) throw new AppError("not_found");
   return (await db.query<Raw>("SELECT a.at, a.account_role, a.outcome, a.reason, c.name FROM file_access a LEFT JOIN account c ON c.id = a.account_id WHERE a.file_id = $1 ORDER BY a.at DESC, a.id DESC LIMIT 100", [id]))
     .map((r) => ({ at: r.at as Date, accountName: (r.name as string) ?? null, role: (r.account_role as string) ?? null, outcome: r.outcome as string, reason: (r.reason as string) ?? null }));
 }

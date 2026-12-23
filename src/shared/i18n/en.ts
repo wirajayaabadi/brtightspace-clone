@@ -1,6 +1,7 @@
 /** English dictionary. Same keys as `id.ts`; the type makes a missing key a compile error. */
 import { enM3 } from "./en-m3.ts";
 import { enM4 } from "./en-m4.ts";
+import { enM5 } from "./en-m5.ts";
 import type { MessageKey } from "./id.ts";
 
 export const en: Record<MessageKey, string> = {
@@ -1326,4 +1327,5 @@ export const en: Record<MessageKey, string> = {
   "overview.work_text": "The work pages available to your role.",
   ...enM3,
   ...enM4,
+  ...enM5,
 };

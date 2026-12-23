@@ -1,6 +1,8 @@
 # Development Status • Brightspace / BrightMatch
 
-Terakhir diperbarui: 23 Desember 2026 • Fase: M4 selesai dengan catatan, Release 1 ditinjau, M5 menunggu instruksi • Database development di Supabase cloud sejak 22 Desember 2026 (DEC-391)
+Terakhir diperbarui: 23 Desember 2026 • Fase: M5 selesai dengan catatan pada lingkungan lokal (belum di-commit, belum di-push, migrasi cloud belum dipasang), M6 menunggu instruksi • Database development di Supabase cloud sejak 22 Desember 2026 (DEC-391)
+
+Hasil M5: **selesai dengan catatan**. 12 dari 12 baris RTM selesai dan lulus (AST-05, AST-06, CTR-01 sampai CTR-04, NEG-01 sampai NEG-05, OPT-03). Negosiasi langsung, bidding undangan dengan bid tertutup, penilaian tingkat penawaran, reservasi dan kontrak berjalan sampai renewal dan pengakhiran. G05, G06 dan G08 ditutup dengan asumsi kerja. Lima puluh pasangan reservasi serentak tidak menghasilkan alokasi ganda. Tidak ada critical issue yang terbuka pada kode yang diuji; risiko kehilangan dokumen pada deployment serverless dicatat sebagai TD-81. Sebelas rancangan (DEC-407 sampai DEC-417) menunggu review pemilik produk. Seluruhnya dikerjakan pada database lokal: database cloud dan deployment Vercel tidak disentuh. **Integrated MVP belum selesai**: M6 belum dimulai. Laporan lengkap di [milestones/M5.md](milestones/M5.md) bagian 8, operasi API di [API_M5.md](API_M5.md), model data di [ERD_M5.md](ERD_M5.md).
 
 Hasil M4: **selesai dengan catatan**. 12 dari 17 baris RTM selesai dan lulus, 3 lulus dengan uji peramban belum lengkap (OPP-03, PRP-01, PRP-03), 2 selesai sebagian (ADM-04, GEO-09). G04 dan G08 ditutup dengan asumsi kerja. Alur demonstrasi dua belas langkah berjalan lewat peramban dengan login manual per role. Tiga belas rancangan (DEC-392 sampai DEC-404) menunggu review pemilik produk. **Integrated MVP belum selesai**: M5 dan M6 belum dimulai. Laporan lengkap di [milestones/M4.md](milestones/M4.md) bagian 8, tinjauan di [RELEASE_1_REVIEW.md](RELEASE_1_REVIEW.md), panduan demo di [DEMO_GUIDE.md](DEMO_GUIDE.md), rumus finansial di [FINANCIAL_METHODOLOGY.md](FINANCIAL_METHODOLOGY.md), operasi API di [API_M4.md](API_M4.md).
 
@@ -17,6 +19,19 @@ Rekomendasi M0 (riwayat): **CONDITIONALLY READY FOR M1**. Laporan di [milestones
 Dokumen ini adalah potret kondisi proyek. Rencana kerja ada di [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md), assessment di [EXISTING_SYSTEM_ASSESSMENT.md](EXISTING_SYSTEM_ASSESSMENT.md), [FEATURE_INVENTORY.md](FEATURE_INVENTORY.md) dan [DATA_ASSESSMENT.md](DATA_ASSESSMENT.md), keputusan di [DECISIONS.md](DECISIONS.md), bukti uji di [EVIDENCE.md](EVIDENCE.md), dan laporan per milestone di [milestones/](milestones/).
 
 ## 1. Ringkasan
+
+Setelah M5 (23 Desember 2026):
+
+- Modul `pipeline` diperluas: penawaran dan versinya, putaran bidding, reservasi, kontrak. 17 tabel baru dalam empat migrasi (0018 sampai 0021). 80 dari 96 operasi `/api/v1`, ditambah empat operasi di luar kontrak.
+- Workspace baru: Bidding undangan dan Kontrak, serta bagian negosiasi, reservasi dan perbandingan penawaran pada halaman peluang. Portfolio Optimization tingkat penawaran aktif.
+- Selected, Reserved dan Won tidak dapat diatur dengan tangan: masing-masing mengikuti kesepakatan, penahanan pada ledger dan kontrak bertanda tangan.
+- Integritas dijaga pada tingkat database: exclusion constraint ledger (M2), sebelas unique index dan enam trigger baru, serta transaksi dengan urutan kunci tetap. Rinciannya di `ERD_M5.md` bagian 4.
+- Tenggat bid, masa berlaku penawaran dan akhir penahanan memakai jam server database. Parameter transaksi (penahanan 72 jam, tenggat minimum 24 jam, masa berlaku 14 hari) berlabel demo.
+- Bukti RUN-20261223-07: type check bersih, 149 dari 149 unit test, 149 dari 149 integration test (50 pasangan reservasi serentak, 0 alokasi ganda), 28 dari 28 uji kontrak API (80 operasi), peramban M1 158, M2 103, M3 153, M4 124 dan M5 106 pemeriksaan lulus tanpa kegagalan pada rangkaian penuh ketiga.
+- RTM: 88 baris dikerjakan (76 Selesai, 12 Selesai sebagian), 6 Draft (M6). Selesai berarti terimplementasi dan teruji, belum disahkan pemilik produk.
+- Gap: G05 dan G06 ditutup dengan asumsi kerja, G08 diperluas ke dokumen kontrak.
+- Lingkungan: semua pada database lokal. Kode M5 belum di-commit. Migrasi 0018 sampai 0021 belum ada di database cloud, sehingga deployment Vercel tetap menjalankan Release 1.
+- Yang belum ada: realisasi pendapatan, laporan BI, email, penjadwal, tanda tangan elektronik, perpanjangan penahanan. Itu lingkup M6 atau menunggu keputusan.
 
 Setelah M4 (23 Desember 2026):
 
@@ -86,13 +101,29 @@ Jumlah baris berasal dari `Brightspace_Paket_4_RTM.csv`. K berarti arah produk s
 | M2 | Commercial master data dan data governance (katalog, alokasi, rekonsiliasi, brief) | 21 | 19 / 2 | 14 / 7 | 2–4 minggu | Selesai dengan catatan 22 Desember 2026. 13 lulus, 2 lulus dengan uji browser belum lengkap, 6 lulus sebagian. Release 0 ditinjau |
 | M3 | Commercial intelligence dan portfolio optimization (GIS, matching, partner assessment, expansion plan) | 26 | 22 / 4 | 16 / 10 | 3–5 minggu | Selesai dengan catatan 22 Desember 2026. 24 lulus, 1 lulus dengan rancangan menunggu pengesahan, 1 lulus sebagian. PostGIS terblokir |
 | M4 | Pipeline, simulasi, proposal, inbox | 17 | 14 / 3 | 8 / 9 | 2–3 minggu | Selesai dengan catatan 23 Desember 2026. 12 lulus, 3 lulus dengan uji peramban belum lengkap, 2 selesai sebagian. Release 1 ditinjau |
-| M5 | Negosiasi, bidding, hold, kontrak, renewal | 12 | 11 / 1 | 6 / 6 | 3–5 minggu | Belum dimulai |
+| M5 | Negosiasi, bidding, hold, kontrak, renewal | 12 | 11 / 1 | 6 / 6 | 3–5 minggu | Selesai dengan catatan 23 Desember 2026 pada lingkungan lokal. 12 lulus. Belum di-commit dan belum dipasang pada database cloud |
 | M6 | Opening, BI, atribusi, hardening, UAT | 6 | 5 / 1 | 1 / 5 | 2–3 minggu | Belum dimulai |
 | Jumlah | | 94 | 83 / 11 | 55 / 39 | 15–24 minggu | |
 
-Register lain: 10 NFR, 96 contract check (CT), 15 langkah UAT. Setelah M4: 59 CT lulus (35 di antaranya dengan penyimpangan tercatat), 6 tertahan (operasinya belum dibangun, TD-71), 31 Belum diuji. UAT belum dijalankan. Setelah M3 (riwayat): 41 CT lulus (21 di antaranya dengan penyimpangan tercatat), 6 tertahan layanan file, 49 Belum diuji. NFR-01 dan NFR-02 diukur secara informal (milestones/M3.md bagian 8), UAT belum dijalankan. Setelah M2 (riwayat): 28 CT lulus (11 di antaranya dengan penyimpangan tercatat), 5 tertahan layanan file, 63 Belum diuji. NFR dan UAT belum diuji secara formal. Setelah M1 (riwayat): 16 CT lulus, 80 Belum diuji.
+Register lain: 10 NFR, 96 contract check (CT), 15 langkah UAT. Setelah M5: 80 CT lulus (51 di antaranya dengan penyimpangan tercatat), 6 tertahan (TD-71), 10 Belum diuji (M6). UAT belum dijalankan. Setelah M4 (riwayat): 59 CT lulus (35 di antaranya dengan penyimpangan tercatat), 6 tertahan (operasinya belum dibangun, TD-71), 31 Belum diuji. UAT belum dijalankan. Setelah M3 (riwayat): 41 CT lulus (21 di antaranya dengan penyimpangan tercatat), 6 tertahan layanan file, 49 Belum diuji. NFR-01 dan NFR-02 diukur secara informal (milestones/M3.md bagian 8), UAT belum dijalankan. Setelah M2 (riwayat): 28 CT lulus (11 di antaranya dengan penyimpangan tercatat), 5 tertahan layanan file, 63 Belum diuji. NFR dan UAT belum diuji secara formal. Setelah M1 (riwayat): 16 CT lulus, 80 Belum diuji.
 
 ## 3. Kondisi repository saat ini (Existing Behavior)
+
+### 3.0000 Setelah M5
+
+Diperiksa 23 Desember 2026. Hanya aspek yang berubah terhadap 3.000.
+
+| Aspek | Kondisi aktual |
+|---|---|
+| Modul | `src/modules/pipeline` diperluas dengan negosiasi, bidding, reservasi, kontrak dan pemeriksaan berkala transaksi. Jumlah modul tetap tujuh |
+| Database | Migrasi 0018 sampai 0021, hanya pada database lokal. Belum dipasang pada database cloud |
+| Berkas privat | Dokumen kontrak dan salinan bertanda tangan pada disk lokal yang sama (`FILE_STORAGE_DIR`), dibaca hanya lewat rute aplikasi |
+| Workspace | Halaman baru di bawah `/dashboard/bidding` dan `/dashboard/contracts`; halaman peluang memuat negosiasi, reservasi dan perbandingan penawaran |
+| API | 21 operasi kontrak baru dan empat rute di luar kontrak. Adendum OpenAPI terpisah; kontrak 0.9.0 tidak diubah |
+| Parameter | Kunci baru `transaction` pada parameter analisis berversi, berlabel demo |
+| Uji | `HANYA=m5` pada penjalan uji peramban. Rangkaian penuh (API dan lima uji peramban) memakan lebih dari satu jam |
+| Worker dan email | Belum ada. Pemeriksaan berkala dijalankan lewat `npm run db:expiries` atau tombol pada halaman kualitas data |
+| Git | Pekerjaan M5 belum di-commit. Commit terakhir `dfc6be7` (data uji coba) hanya ada di lokal |
 
 ### 3.000 Setelah M4
 
@@ -265,7 +296,19 @@ Tidak ditemukan konflik antara 24 business rule dalam instruksi pengguna dan Pak
 
 Hanya hal yang material. Pilihan teknis rutin dicatat sebagai asumsi kerja di DECISIONS.md dan akan dipakai kecuali dikoreksi.
 
-Setelah M4. Semua nomor pada tabel M1 sampai M3 yang belum dijawab tetap berlaku:
+Setelah M5. Nomor 21 sampai 28 pada tabel M4 dan semua nomor sebelumnya yang belum dijawab tetap berlaku:
+
+| No. | Yang dibutuhkan | Dibutuhkan sebelum | Kondisi saat ini dan rekomendasi |
+|---|---|---|---|
+| 29 | Aturan negosiasi dan bidding (DEC-407 sampai DEC-409, usulan DEC-309): bid tertutup, tenggat minimum, bid tunggal, seri, pembatalan, pengunduran diri pemenang. | UAT | Sudah berjalan sebagai asumsi kerja. Sahkan atau revisi; angka berlabel demo. |
+| 30 | Lama penahanan, perpanjangan dan prioritas renewal (DEC-411, DEC-415, usulan DEC-310, TD-86). | UAT | Penahanan 72 jam dari parameter demo. Perpanjangan dan prioritas renewal belum ada. |
+| 31 | Siapa yang menetapkan pemenang bila NFR menjadi penyelenggara (TD-82). | UAT | Hanya dealer pemegang mandat. Rekomendasi: pertahankan, dan wajibkan dealer bermandat aktif sebelum putaran dibuka. |
+| 32 | Aturan kontrak (DEC-412 sampai DEC-414): tiga persetujuan per versi dokumen, Officer tidak menyetujui, pengakhiran hanya oleh Manager, kontrak lintas SPBU (TD-80). | UAT | Sudah berjalan. Kontrak lintas SPBU ditolak sampai diputuskan. |
+| 33 | Zona waktu bisnis untuk tanggal efektif dan akhir kontrak (TD-79). | UAT | Tanggal memakai UTC; tenggat pada formulir dibaca sebagai WIB. |
+| 34 | Penyimpangan kontrak API M5 nomor 37 sampai 51 dan adendum OpenAPI (DEC-417). | M6 | Putuskan: ubah kontrak atau ubah perilaku. |
+| 35 | Waktu commit, pemasangan migrasi 0018 sampai 0021 pada database cloud, dan push M5; serta penyimpanan berkas sebelum M5 dipakai pada deployment (TD-81). | M5 dipakai di luar mesin pengembang | Ditahan selama mentor menguji deployment. Urutan aman: migrasi cloud, lalu push. Kontrak sungguhan jangan dibuat di deployment sebelum object storage privat. |
+
+Setelah M4 (riwayat). Semua nomor pada tabel M1 sampai M3 yang belum dijawab tetap berlaku:
 
 | No. | Yang dibutuhkan | Dibutuhkan sebelum | Kondisi saat ini dan rekomendasi |
 |---|---|---|---|
@@ -333,12 +376,22 @@ Sebelum M1 (riwayat). Nomor 1 dan 2 terjawab oleh otorisasi M1 (DEC-338, DEC-343
 | Usulan diperlakukan sebagai keputusan. | Parameter demo muncul di kode tanpa label. | Setiap parameter U disimpan sebagai konfigurasi berversi dan berlabel demo. |
 | Data hasil salin dianggap data resmi. | Angka replika muncul di materi tanpa label sumber. | Label sumber dan tanggal di UI, status Unverified, fixture sintetis untuk transaksi. |
 | Kebocoran data privat tenant atau harga bid. | Uji akses lintas akun gagal. | Policy terpusat di server, uji negatif per slice, severity S0. |
-| Alokasi ganda. | Uji 50 pasang reservasi serentak gagal. | Ledger sel fisik dan constraint database sejak M2. |
+| Alokasi ganda. | Uji 50 pasang reservasi serentak gagal. | Ledger sel fisik dan constraint database sejak M2. Sejak M5 diuji: 50 dari 50 pasangan menghasilkan tepat satu penahanan. |
+| Kode dan skema database tidak sejalan pada deployment. | Kode M5 terpasang sebelum migrasi 0018 sampai 0021 ada di database cloud. | Migrasi cloud lebih dulu, lalu push. Keduanya menunggu keputusan pengguna. |
+| Dokumen kontrak hilang pada deployment serverless. | Kontrak ditandatangani pada deployment sebelum berkas dipindah. | TD-81: object storage privat sebelum M5 dipakai di sana. |
 | Tumpang tindih dengan fitur Brightspace asli. | Fitur diklaim baru padahal sudah ada. | Brightspace asli sudah menyediakan Best Use dan, untuk tenant, panel analitik POI, trafik dan demografi. Posisikan GEO sebagai penguatan, bukan fitur baru. |
 
 ## 9. Langkah berikutnya
 
-M4 selesai dengan catatan dan Release 1 sudah ditinjau. M5 tidak dimulai sebelum ada instruksi. Urutan yang direkomendasikan:
+M5 selesai dengan catatan pada lingkungan lokal. M6 tidak dimulai sebelum ada instruksi. Urutan yang direkomendasikan:
+
+1. Pengguna meninjau `milestones/M5.md` bagian 8, lalu memutuskan nomor 29 sampai 35 pada bagian 7.
+2. Pengguna memutuskan kapan M5 di-commit, kapan migrasi 0018 sampai 0021 dipasang pada database cloud, dan kapan di-push. Selama mentor menguji deployment, ketiganya ditahan.
+3. Sebelum M5 dipakai pada deployment: TD-81 (object storage privat) dan TD-79 (zona waktu bisnis).
+4. UAT U07 dan U11 sampai U15 pada server lokal.
+5. Slice pertama M6 sesuai `milestones/M6.md`.
+
+Riwayat (setelah M4). M4 selesai dengan catatan dan Release 1 sudah ditinjau. M5 tidak dimulai sebelum ada instruksi. Urutan yang direkomendasikan saat itu:
 
 1. Pengguna meninjau `RELEASE_1_REVIEW.md` dan `milestones/M4.md` bagian 8, lalu memutuskan nomor 21 sampai 27 pada bagian 7.
 2. Demo dijalankan mengikuti `DEMO_GUIDE.md` pada server dev, lalu UAT U04 sampai U06 dan U09.
@@ -387,3 +440,4 @@ Rincian persiapan ada di IMPLEMENTATION_PLAN.md bagian 10.
 | 2026-12-22 | `switch` dijalankan: aplikasi memakai database cloud di Tokyo. Nomor 21 terjawab. TD-64 dan TD-65 mencatat dampak kinerja. |
 | 2026-12-23 | M4 selesai dengan catatan dan Release 1 ditinjau: ringkasan, status milestone, kondisi repository 3.000, keputusan nomor 21 sampai 27 dan langkah berikutnya ditambahkan. Isi sebelum M4 dipertahankan sebagai riwayat. |
 | 2026-12-23 | Setelah M4: deployment Vercel oleh pengguna dicatat (DEC-405, TD-77), keputusan nomor 28 ditambahkan. |
+| 2026-12-23 | M5 selesai dengan catatan pada lingkungan lokal: ringkasan, status milestone, kondisi repository 3.0000, keputusan nomor 29 sampai 35, risiko dan langkah berikutnya ditambahkan. Isi sebelum M5 dipertahankan sebagai riwayat. |

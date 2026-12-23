@@ -1,0 +1,307 @@
+openapi: 3.1.0
+info:
+  title: Brightspace • BrightMatch • adendum M5
+  version: 0.9.0-m5.1
+  description: >-
+    Adendum atas Brightspace_Paket_3_OpenAPI.yaml versi 0.9.0, dibuat pada M5 (23 Desember 2026).
+    Berkas kontrak 0.9.0 tidak diubah. Adendum ini mencatat apa yang dibangun di luar atau berbeda
+    dari kontrak itu: empat operasi tambahan, dan isi permintaan yang lebih rinci pada lima operasi
+    yang sudah ada. Statusnya asumsi kerja yang menunggu review (DEC-407 sampai DEC-417), bukan
+    kontrak yang disahkan. Daftar penyimpangan lengkap ada di API_M5.md bagian 3 (butir 37 sampai 51).
+    Aturan umum (sesi cookie, X-CSRF-Token, Idempotency-Key, schema Error, X-Request-Id) mengikuti
+    kontrak 0.9.0. Role: O NFR Officer, M NFR Manager, D Dealer Owner, T Corporate Tenant.
+servers:
+- url: /api/v1
+paths:
+  /rounds/{id}/evaluate:
+    post:
+      operationId: postRoundsIdEvaluate
+      tags:
+      - Komunikasi, bidding dan persetujuan
+      summary: POST /rounds/{id}/evaluate
+      description: >-
+        Di luar kontrak 0.9.0. Mengurutkan bid sah putaran yang sudah melewati tenggat menurut tarif
+        sewa dan mencatat rekomendasi. Rekomendasi tidak menetapkan siapa pun: penetapan dilakukan
+        pemegang mandat lewat POST /offer-versions/{id}/award. Role: penyelenggara, O, M.
+      security:
+      - Session: []
+      parameters:
+      - $ref: '#/components/parameters/Id'
+      - $ref: '#/components/parameters/Csrf'
+      responses:
+        '200':
+          description: Hasil evaluasi
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  state:
+                    type: string
+                    description: Status putaran setelah evaluasi.
+                  outcome:
+                    type: string
+                    enum: [winner, no_valid_bid, single_bid, tie]
+                  validBids:
+                    type: integer
+                    minimum: 0
+                  recommended:
+                    type: string
+                    format: uuid
+                    description: Versi bid yang direkomendasikan. Hanya ada bila outcome adalah winner.
+                required: [state, outcome, validBids]
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409':
+          description: Putaran belum melewati tenggat atau sudah dibatalkan (round_state).
+          $ref: '#/components/responses/Error'
+  /contracts:
+    get:
+      operationId: getContracts
+      tags:
+      - Kontrak
+      summary: GET /contracts
+      description: >-
+        Di luar kontrak 0.9.0. Daftar kontrak dalam lingkup pembaca: NFR, organisasi tenant pada
+        kontrak, dan dealer pemegang mandat SPBU. Renewal ditemukan lewat saringan opportunity.
+      security:
+      - Session: []
+      parameters:
+      - name: state
+        in: query
+        schema: {$ref: '#/components/schemas/ContractState'}
+      - name: opportunity
+        in: query
+        schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: Daftar kontrak
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: false
+                      properties:
+                        id: {type: string, format: uuid}
+                        number: {type: string, minLength: 1}
+                        state: {$ref: '#/components/schemas/ContractState'}
+                        effective: {type: string, format: date}
+                        end:
+                          type: string
+                          format: date
+                          description: Akhir periode, eksklusif.
+                        opportunity: {type: string, format: uuid}
+                        renewalOf:
+                          type: string
+                          format: uuid
+                          description: Kontrak sebelumnya, bila kontrak ini sebuah renewal.
+                      required: [id, number, state, effective, end, opportunity]
+                required: [items]
+        '401': {$ref: '#/components/responses/Error'}
+  /contracts/{id}/submit:
+    post:
+      operationId: postContractsIdSubmit
+      tags:
+      - Kontrak
+      summary: POST /contracts/{id}/submit
+      description: >-
+        Di luar kontrak 0.9.0. NFR mengajukan versi dokumen yang berlaku untuk ditinjau tiga pihak
+        (NFR Manager, PIC tenant, dealer pemegang mandat). Role: O, M.
+      security:
+      - Session: []
+      parameters:
+      - $ref: '#/components/parameters/Id'
+      - $ref: '#/components/parameters/Csrf'
+      responses:
+        '200': {$ref: '#/components/responses/State'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  /contracts/{id}/cancel:
+    post:
+      operationId: postContractsIdCancel
+      tags:
+      - Kontrak
+      summary: POST /contracts/{id}/cancel
+      description: >-
+        Di luar kontrak 0.9.0. NFR membatalkan kontrak yang belum ditandatangani, dengan alasan.
+        Reservasi dan kesepakatan tidak berubah. Role: O, M.
+      security:
+      - Session: []
+      parameters:
+      - $ref: '#/components/parameters/Id'
+      - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason: {type: string, minLength: 5}
+              required: [reason]
+      responses:
+        '200': {$ref: '#/components/responses/State'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+components:
+  securitySchemes:
+    Session:
+      type: apiKey
+      in: cookie
+      name: bs_session
+      description: Sesi cookie seperti pada kontrak 0.9.0.
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    Csrf:
+      name: X-CSRF-Token
+      in: header
+      required: true
+      schema: {type: string}
+  responses:
+    Error:
+      description: Schema Error kontrak 0.9.0.
+    State:
+      description: Status objek setelah operasi
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            properties:
+              state: {type: string, minLength: 1}
+            required: [state]
+  schemas:
+    ContractState:
+      type: string
+      enum: [draft, in_review, approved, signed, active, expired, terminated, cancelled]
+    PaymentSchedule:
+      type: string
+      enum: [annual_upfront, semiannual, quarterly, monthly]
+    UnitRent:
+      type: object
+      properties:
+        unit: {type: string, format: uuid}
+        annualRent:
+          type: integer
+          exclusiveMinimum: 0
+          description: Tarif sewa per tahun dalam rupiah.
+      required: [unit, annualRent]
+    # Isi permintaan yang dibangun pada operasi yang sudah ada di kontrak 0.9.0. Schema jawaban tidak berubah.
+    PostOffersRequest:
+      description: >-
+        POST /offers (penyimpangan 40). Tanpa parent dan round: penawaran awal. Dengan parent: revisi
+        atau counter offer atas versi itu; syarat yang tidak dikirim terbawa dari versi yang dijawab.
+        Dengan round: bid tertutup pada putaran itu.
+      type: object
+      properties:
+        opportunity: {type: string, format: uuid}
+        rent:
+          type: integer
+          exclusiveMinimum: 0
+          description: Untuk peluang dengan satu unit. Peluang dengan beberapa unit memakai units.
+        units:
+          type: array
+          items: {$ref: '#/components/schemas/UnitRent'}
+        period:
+          type: string
+          pattern: '^\d{4}-\d{2}-\d{2}/\d{4}-\d{2}-\d{2}$'
+          description: Awal inklusif, akhir eksklusif.
+        paymentSchedule: {$ref: '#/components/schemas/PaymentSchedule'}
+        deposit: {type: [integer, 'null'], minimum: 0}
+        includedServices: {type: string}
+        conditions: {type: string}
+        validDays: {type: integer, minimum: 1}
+        note: {type: string}
+        parent: {type: string, format: uuid}
+        round: {type: string, format: uuid}
+      required: [opportunity]
+    PostRoundsRequest:
+      description: POST /rounds (penyimpangan 37). terms adalah objek ketentuan, bukan rujukan.
+      type: object
+      properties:
+        units:
+          type: array
+          minItems: 1
+          items: {type: string, format: uuid}
+          description: Unit pada satu SPBU.
+        start: {type: string, format: date}
+        end: {type: string, format: date}
+        deadline: {type: string, format: date-time}
+        terms:
+          type: object
+          properties:
+            title: {type: string, minLength: 3, maxLength: 200}
+            paymentSchedule: {$ref: '#/components/schemas/PaymentSchedule'}
+            selectionCriteria: {type: string, minLength: 10, maxLength: 2000}
+            deposit: {type: [integer, 'null'], minimum: 0}
+            includedServices: {type: string, maxLength: 1000}
+            conditions: {type: string, maxLength: 2000}
+            minAnnualRent: {type: [integer, 'null']}
+            tieBreak: {type: string, enum: [additional_round, earliest_bid]}
+            bidValidDays: {type: integer, minimum: 1, maximum: 365}
+          required: [title, paymentSchedule, selectionCriteria]
+      required: [units, start, end, deadline, terms]
+    PostContractsRequest:
+      description: >-
+        POST /contracts (penyimpangan 47). effective harus sama dengan awal periode yang disepakati;
+        template harus templat yang sedang terbit.
+      type: object
+      properties:
+        reservation: {type: string, format: uuid}
+        template: {type: string, format: uuid}
+        effective: {type: string, format: date}
+        clauses: {type: string, maxLength: 8000}
+      required: [reservation, template, effective]
+    PostContractsIdDocumentsRequest:
+      description: POST /contracts/{id}/documents (penyimpangan 48).
+      oneOf:
+      - type: object
+        description: Versi dokumen baru sebelum tanda tangan. Salah satu dari file atau clauses.
+        properties:
+          kind: {const: draft}
+          file: {type: string, format: uuid}
+          clauses: {type: string, maxLength: 8000}
+          note: {type: string}
+        required: [kind]
+      - type: object
+        description: Salinan bertanda tangan atas versi dokumen yang sudah disetujui tiga pihak.
+        properties:
+          kind: {const: signed}
+          file: {type: string, format: uuid}
+          document: {type: string, format: uuid}
+          signedOn: {type: string, format: date}
+        required: [kind, file, document, signedOn]
+    PostContractsIdRenewalsRequest:
+      description: >-
+        POST /contracts/{id}/renewals (penyimpangan 49). start harus sama dengan akhir kontrak
+        sebelumnya. Tanpa units, sewa mengikuti kontrak sebelumnya.
+      type: object
+      properties:
+        start: {type: string, format: date}
+        end: {type: string, format: date}
+        units:
+          type: array
+          items: {$ref: '#/components/schemas/UnitRent'}
+        paymentSchedule: {$ref: '#/components/schemas/PaymentSchedule'}
+        deposit: {type: [integer, 'null'], minimum: 0}
+        includedServices: {type: string, maxLength: 1000}
+        conditions: {type: string, maxLength: 2000}
+        clauses: {type: string, maxLength: 8000}
+      required: [start, end]
