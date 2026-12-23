@@ -46,6 +46,9 @@ export function workspaceNavigation(actor: Actor): NavItem[] {
     items.push({ key: "bidding", href: "/dashboard/bidding", icon: "envelope-paper", section: "workspace" });
     items.push({ key: "contracts", href: "/dashboard/contracts", icon: "file-earmark-text", section: "workspace" });
   }
+  // Monitoring (M6): outlets, contract watch and commercial issues for the parties; reports for NFR.
+  if (actor.role !== "admin") items.push({ key: "outlets", href: "/dashboard/outlets", icon: "door-open", section: "workspace" });
+  if (nfr) items.push({ key: "reports", href: "/dashboard/reports", icon: "graph-up", section: "workspace" });
   if (actor.role !== "admin") items.push({ key: "inbox", href: "/dashboard/inbox", icon: "chat-dots", section: "workspace" });
   items.push({ key: "notifications", href: "/dashboard/notifications", icon: "bell", section: "workspace" });
 
@@ -84,6 +87,8 @@ export const PAGE_ROLES: Record<string, readonly Actor["role"][]> = {
   "/dashboard/proposals": ["tenant", "officer", "manager"],
   "/dashboard/bidding": ["tenant", "dealer", "officer", "manager"],
   "/dashboard/contracts": ["tenant", "dealer", "officer", "manager"],
+  "/dashboard/outlets": ["tenant", "dealer", "officer", "manager"],
+  "/dashboard/reports": ["officer", "manager"],
   "/dashboard/inbox": ["tenant", "dealer", "officer", "manager"],
   "/dashboard/analysis": ["officer", "manager"],
   "/dashboard/admin": ["admin"],

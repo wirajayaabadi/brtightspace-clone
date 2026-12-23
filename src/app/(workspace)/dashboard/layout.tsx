@@ -5,7 +5,7 @@ import WorkspaceShell from "@/components/workspace/WorkspaceShell";
 import { requireWorkspaceActor } from "@/lib/auth";
 import { getT } from "@/lib/i18n";
 import { NAV_SECTIONS, unreadNotificationCount, workspaceNavigation } from "@/modules/platform/index";
-import { dictionaries } from "@/shared/i18n/index";
+import { clientMessages } from "@/shared/i18n/client";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
@@ -20,7 +20,7 @@ async function Shell({ children }: { children: ReactNode }) {
   const items = workspaceNavigation(actor).map((item) => ({ ...item, label: t.dynamic(`workspace.nav.${item.key}`) }));
   const sections = Object.fromEntries(NAV_SECTIONS.map((s) => [s, t.dynamic(`workspace.section.${s}`)]));
   return (
-    <I18nProvider locale={t.locale} messages={dictionaries[t.locale]}>
+    <I18nProvider locale={t.locale} messages={clientMessages(t.locale)}>
       <WorkspaceShell items={items} sections={sections} unread={unread}
         user={{ name: actor.name, email: actor.email, roleLabel: t.dynamic(`role.${actor.role}`), organizationName: actor.organizationName, verification: actor.organizationVerification }}>
         {children}

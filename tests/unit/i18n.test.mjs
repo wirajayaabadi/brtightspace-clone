@@ -5,6 +5,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { dictionaries, formatCurrency, formatDate, formatDateTime, formatNumber, translator } from "../../src/shared/i18n/index.ts";
+import { CLIENT_FAMILIES, clientMessages } from "../../src/shared/i18n/client.ts";
 import { ROLES } from "../../src/modules/platform/domain/roles.ts";
 import { BUSINESS_TYPES, DEALER_MODELS, SCALES } from "../../src/modules/platform/domain/profile.ts";
 import { NAV_SECTIONS, workspaceNavigation } from "../../src/modules/platform/domain/navigation.ts";
@@ -108,4 +109,27 @@ test("language changes presentation only: the value, the unit and the instant st
   assert.match(formatDateTime(instant, "id"), /^22 Des 2026.*10:15 WIB$/);
   assert.match(formatDateTime(instant, "en"), /^22 Dec 2026.*10:15 WIB$/);
   assert.equal(formatDate(null, "id"), "");
+});
+
+test("client components only use message families that are sent to the browser (M6.5)", () => {
+  // The browser receives a part of the dictionary. A component that calls useT() may only ask for that part.
+  const clients = sourceFiles(path.join(ROOT, "src")).filter((file) => fs.readFileSync(file, "utf-8").includes("useT()"));
+  assert.ok(clients.length >= 10, "the client components were found");
+  const outside = [];
+  const sent = clientMessages("id");
+  for (const file of clients) {
+    const text = fs.readFileSync(file, "utf-8");
+    const where = path.relative(ROOT, file);
+    for (const m of text.matchAll(/(?<![\w.])t\(\s*"([^"]+)"/g)) if (!(m[1] in sent)) outside.push(`${m[1]} (${where})`);
+    for (const m of text.matchAll(/(?<![\w.])t\.dynamic\(\s*`([a-z_]+)\./g)) if (!CLIENT_FAMILIES.includes(m[1])) outside.push(`${m[1]}.* (${where})`);
+    // A key that is neither a literal nor a template with a literal family cannot be checked here: none is allowed.
+    for (const m of text.matchAll(/(?<![\w.])t(?:\.dynamic)?\(\s*([^"`\s)][^,)]*)/g)) outside.push(`unchecked key expression ${m[1]} (${where})`);
+  }
+  assert.deepEqual(outside, []);
+  for (const locale of ["id", "en"]) {
+    const part = clientMessages(locale);
+    assert.deepEqual(Object.keys(part).filter((key) => part[key] !== dictionaries[locale][key]), [], "the part holds the same text");
+    assert.ok(Object.keys(part).length < Object.keys(dictionaries[locale]).length / 2, "the part is well under half of the dictionary");
+  }
+  assert.deepEqual(Object.keys(clientMessages("en")).sort(), Object.keys(sent).sort());
 });

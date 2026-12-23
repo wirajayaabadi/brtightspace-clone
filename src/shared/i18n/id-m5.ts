@@ -503,7 +503,7 @@ export const idM5 = {
   "contracts.milestone.outlet_operational": "Outlet beroperasi",
   "contracts.milestone.revenue_realized": "Pendapatan terealisasi",
   "contracts.milestone_not_yet": "Belum terjadi",
-  "contracts.milestone_not_recorded": "Belum dicatat pada tahap ini (pemantauan, M6)",
+  "contracts.milestone_not_recorded": "Belum ada penerimaan terkonfirmasi",
   "contracts.record_opening": "Catat pembukaan outlet",
   "contracts.record_opening_intro": "Tanggal outlet mulai beroperasi dicatat tersendiri. Kontrak aktif tidak berarti outlet sudah buka.",
   "contracts.field_opened_on": "Tanggal outlet beroperasi",

@@ -49,10 +49,34 @@ Tabel di atas memuat migrasi M1. Migrasi milestone berikutnya dijelaskan pada la
 
 Kolom, rujukan dan aturan integritasnya ada di `docs/brightmatch/ERD_M5.md`.
 
+Migrasi M6:
+
+| Berkas | Isi |
+| --- | --- |
+| `0022_monitoring.sql` | parameter `monitoring`, `outlet`, `outlet_step`, `opening`, `outlet_observation`, `contract_reminder`, `renewal_intent`, `commercial_issue` |
+| `0023_economics.sql` | `contract_entitlement`, `economic_event`, `payment_ref`, kolom `commercial_issue.event_id` |
+| `0024_attribution.sql` | `attribution` |
+
+Kolom, rujukan dan aturan integritasnya ada di `docs/brightmatch/ERD_M6.md`. Tidak ada tabel agregat: laporan dan
+dashboard dihitung saat dibaca.
+
 Status per 23 Desember 2026: migrasi 0018 sampai 0021 terpasang pada database lokal (`brightspace_test`, dibangun ulang
 oleh penjalan uji) dan, sejak hari yang sama atas instruksi pengguna, **pada database cloud** (21 migrasi; 17 tabel dan
 6 trigger M5 diperiksa ada; parameter `transaction` dan templat kontrak berlabel demo). Migrasi dipasang lebih dulu, baru
 kemudian kode M5 di-push. Urutan itu berlaku juga untuk migrasi berikutnya (0022 dan seterusnya).
+
+Status M6 per 23 Desember 2026: migrasi 0022 sampai 0024 terpasang **hanya pada database lokal** (`brightspace_test` dan
+salinan kinerja `brightspace_perf`). Pada salinan data pengembangan, 13 migrasi (0012 sampai 0024) berjalan bersih
+dalam satu kali jalan. Database cloud masih pada 21 migrasi sampai pengguna memutuskan pemasangannya.
+
+## Latihan backup dan pemulihan (M6)
+
+`node --env-file=.env.local scripts/db/recovery-rehearsal.mjs` membackup `brightspace_test` (`pg_dump -Fc`) dan berkas
+privatnya, mencatat satu transaksi setelah backup, memulihkan ke database `brightspace_restore`, lalu membandingkan
+migrasi, jumlah baris per tabel, checksum tabel kritis, constraint, trigger, indeks, SHA-256 berkas, penjaga double
+booking dan pembacaan oleh aplikasi. Database hasil pemulihan dan berkas backup dihapus pada akhir latihan. Skrip
+menolak berjalan pada database selain `brightspace_test` di mesin ini. Hasil terakhir ada di
+`docs/brightmatch/TEST_REPORT.md` bagian 7.
 
 ## Data awal
 

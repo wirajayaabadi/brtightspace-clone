@@ -505,7 +505,7 @@ export const enM5: Record<keyof typeof idM5, string> = {
   "contracts.milestone.outlet_operational": "Outlet operational",
   "contracts.milestone.revenue_realized": "Revenue realised",
   "contracts.milestone_not_yet": "Not yet",
-  "contracts.milestone_not_recorded": "Not recorded at this stage (monitoring, M6)",
+  "contracts.milestone_not_recorded": "No confirmed receipt yet",
   "contracts.record_opening": "Record the outlet opening",
   "contracts.record_opening_intro": "The day the outlet starts operating is a record of its own. An active contract does not mean the outlet is open.",
   "contracts.field_opened_on": "Outlet opening date",

@@ -2,6 +2,7 @@
 import { enM3 } from "./en-m3.ts";
 import { enM4 } from "./en-m4.ts";
 import { enM5 } from "./en-m5.ts";
+import { enM6 } from "./en-m6.ts";
 import type { MessageKey } from "./id.ts";
 
 export const en: Record<MessageKey, string> = {
@@ -282,7 +283,7 @@ export const en: Record<MessageKey, string> = {
   "overview.marketplace_title": "Marketplace",
   "overview.marketplace_text": "The Brightspace marketplace remains available as before.",
   "overview.scope_title": "What is available now",
-  "overview.scope_text": "This stage covers accounts, organisations, claims and mandates, station asset data, partners and brands, requirement briefs, saved locations, and data quality. Match ranking, offers, transactions and simulation are not available yet and are not shown in the menu.",
+  "overview.scope_text": "This workspace covers accounts, organisations, claims and mandates, station asset data, partners and brands, requirement briefs, match ranking, opportunities and proposals, limited offers, contracts, outlet monitoring, and reports. Figures marked demo or simulated come from parameters that are not approved yet and are not official policy.",
   // Account and security
   "account.intro": "Display name and interface language.",
   "account.profile_title": "Profile",
@@ -1328,4 +1329,5 @@ export const en: Record<MessageKey, string> = {
   ...enM3,
   ...enM4,
   ...enM5,
+  ...enM6,
 };

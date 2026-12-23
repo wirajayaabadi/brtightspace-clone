@@ -167,9 +167,39 @@ npm run perf:m3                                # pengukuran kinerja pada databas
 - Berkas privat (PDF proposal, lampiran pesan) disimpan di `var/files` (`FILE_STORAGE_DIR`) dan hanya dibaca lewat
   rute aplikasi yang memeriksa hak pada setiap unduhan.
 - Uji demo dua belas langkah: `HANYA=m4 npm run uji-peramban` (sekitar 25 menit).
-- Negosiasi, bidding, reservasi dan kontrak belum ada (M5).
+- Negosiasi, bidding, reservasi dan kontrak tersedia sejak M5 (bagian berikutnya).
 - Dokumen: `docs/brightmatch/milestones/M4.md`, `FINANCIAL_METHODOLOGY.md`, `DEMO_GUIDE.md`, `RELEASE_1_REVIEW.md`,
   `API_M4.md`.
+
+## Transaksi komersial (M5)
+
+- Workspace: `/dashboard/bidding` dan `/dashboard/contracts`, serta bagian negosiasi, reservasi dan perbandingan
+  penawaran pada halaman peluang.
+- Negosiasi langsung dengan versi penawaran, bidding undangan dengan bid tertutup, reservasi pada ledger alokasi,
+  kontrak dari templat sampai tanda tangan, aktivasi, renewal dan pengakhiran.
+- Selected, Reserved dan Won tidak dapat diatur dengan tangan. Tenggat memakai jam server database.
+- Pemeriksaan berkala (putaran, reservasi, kontrak, pengingat): `npm run db:expiries`. Belum ada penjadwal.
+- Dokumen: `docs/brightmatch/milestones/M5.md`, `API_M5.md`, `ERD_M5.md`.
+
+## Pemantauan, BI dan stabilisasi (M6, Release 2)
+
+- Workspace: `/dashboard/outlets` (gerai, pembukaan, pengamatan, pemantauan kontrak, isu komersial, atribusi) dan
+  `/dashboard/reports` (laporan portofolio, pipeline, kontribusi ekonomi, ukuran bisnis; hanya NFR). Halaman
+  `/dashboard` menampilkan dashboard menurut peran.
+- Kontrak aktif bukan gerai beroperasi: pembukaan dicatat orang. Omzet tenant opsional, hanya dari tenant, dan tidak
+  pernah terlihat dealer.
+- Empat jenis nilai ditampilkan berdampingan dan tidak dijumlahkan: estimasi, simulasi, kontrak, realisasi. Sewa adalah
+  milik pemegang mandat; nilai milik Pertamina hanya yang haknya dicatat pada kontrak. Satu pembayaran yang dilaporkan
+  dua entitas dihitung satu kali.
+- Occupancy dibaca bersama penyebut, pengecualian dan tanggal acuan. Tidak ada tren historis dan tidak ada estimasi
+  inkremen; layar menyebut alasannya.
+- Daftar panjang 50 baris per halaman. Hanya teks yang dipakai komponen klien yang dikirim ke peramban
+  (`src/shared/i18n/client.ts`).
+- Kinerja: `scripts/perf/` (lihat `PERFORMANCE_REPORT.md` bagian 9). Latihan pemulihan:
+  `scripts/db/recovery-rehearsal.mjs`. Tinjauan aksesibilitas dan responsif: `tests/peramban/tinjau-m6.mjs`.
+- Uji lima flow ujung ke ujung: `npm run test:integration -- tests/integration/22-release2.test.mjs`.
+- Dokumen: `docs/brightmatch/milestones/M6.md`, `RELEASE_2_REVIEW.md`, `TEST_REPORT.md`, `PERFORMANCE_REPORT.md`,
+  `KNOWN_LIMITATIONS.md`, `USER_GUIDE.md`, `API_M6.md`, `ERD_M6.md`.
 
 ## Susunan kode
 
@@ -180,6 +210,10 @@ src/modules/platform/   modul platform (modular monolith)
 src/modules/governance/ sumber data, impor, crosswalk, isu, riwayat perubahan
 src/modules/inventory/  SPBU, area, sel, unit, tarif, okupansi, alokasi, katalog publik, shortlist
 src/modules/partner/    mitra, brand, format usaha, brief kebutuhan
+src/modules/intelligence/ enrichment lokasi, Best Use, matching, parameter analisis
+src/modules/strategy/   penilaian mitra, Portfolio Optimization, rencana ekspansi
+src/modules/pipeline/   peluang, simulasi, proposal, pesan, negosiasi, bidding, reservasi, kontrak, berkas privat
+src/modules/monitoring/ gerai, pembukaan, pengamatan, isu, ekonomi, atribusi, laporan, dashboard per peran
   domain/               aturan murni: peran, policy, password, profil, navigasi
   application/          use case: auth, akun, organisasi, klaim dan mandat, transfer PIC, workspace
   index.ts              satu-satunya pintu masuk bagi src/app dan modul lain

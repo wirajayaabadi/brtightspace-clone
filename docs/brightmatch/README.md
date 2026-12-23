@@ -26,7 +26,13 @@ Salin folder docs/brightmatch ke repository yang disetujui setelah membandingkan
 - DEMO_GUIDE.md memuat alur demonstrasi Release 1 dua belas langkah dengan akun sintetis (sejak M4).
 - ERD_M5.md memuat ERD model transaksi yang dibangun pada M5 (penawaran, bidding, reservasi, kontrak) beserta aturan integritas pada tingkat database. Dibangkitkan dari berkas migrasi.
 - Brightspace_Paket_3_OpenAPI_M5_addendum.yaml adalah adendum atas kontrak 0.9.0 untuk operasi M5 di luar kontrak dan isi permintaan yang lebih rinci. Kontrak 0.9.0 tidak diubah. Penyimpangan per operasi ada di API_M1.md sampai API_M5.md.
-- RELEASE_0_REVIEW.md dan RELEASE_1_REVIEW.md memuat tinjauan rilis. Release 1 adalah preview, bukan Integrated MVP.
+- ERD_M6.md memuat ERD pemantauan gerai, ekonomi dan atribusi yang dibangun pada M6. Dibangkitkan dari berkas migrasi.
+- API_M1.md sampai API_M6.md memuat operasi yang tersedia per milestone dan penyimpangannya dari kontrak 0.9.0.
+- RELEASE_0_REVIEW.md, RELEASE_1_REVIEW.md dan RELEASE_2_REVIEW.md memuat tinjauan rilis. Release 1 adalah preview. Release 2 adalah tinjauan Integrated Commercial MVP dan memuat keputusan kesiapannya.
+- TEST_REPORT.md memuat hasil stabilisasi M6: regresi, izin per peran, privasi, responsif, lokalisasi, aksesibilitas, penanganan galat dan latihan pemulihan.
+- PERFORMANCE_REPORT.md memuat hasil ukur terhadap NFR.csv dan optimasi yang dilakukan.
+- KNOWN_LIMITATIONS.md merangkum hal yang belum dilakukan, tidak dijamin atau sengaja dibatasi.
+- USER_GUIDE.md adalah panduan pemakaian per peran.
 - DEVELOPMENT_STATUS.md adalah titik mulai untuk kondisi terkini. Laporan per milestone ada di milestones/.
 
 Jika ada konflik, catat dalam DECISIONS.md. Keputusan terbaru yang dikonfirmasi pengguna menjadi acuan sesuai lingkupnya. Persetujuan desain aplikasi tidak memberikan izin akses ke data atau sistem Pertamina.

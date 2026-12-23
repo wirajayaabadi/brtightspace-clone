@@ -587,26 +587,51 @@ export async function activateContract(actor: SessionActor, contractId: unknown,
   return outcome;
 }
 
-const openingSchema = z.object({ openedOn: day, note: optionalText(1000) });
+const openingSchema = z.object({ openedOn: day, note: optionalText(1000), /** The outlet being prepared under this contract, when the caller names it. */ outlet: uuid.optional() });
 
-/** Records the day the outlet opened (POST /contracts/{id}/outlet-opening). A fact of its own: an active contract does not mean an open outlet. */
+export type OpeningResult = { operationalOn: string; openingId: string; outletId: string };
+
+/**
+ * Records the opening inside the caller's transaction (M6-1). The opening is a row of its own
+ * (`opening`), one per outlet and never changed; the outlet is created here when nobody prepared
+ * it before. The day is copied onto the contract, where the five milestones are read.
+ * A renewal continues the outlet of the first contract and has no opening of its own.
+ * Lock order: opportunity, contract, outlet. The caller has authorised the actor.
+ */
+export async function recordOpeningIn(tx: Tx, actor: SessionActor, contractId: string, v: { openedOn: string; note?: string; outlet?: string }, ctx: RequestContext = {}, expectedVersion?: number): Promise<OpeningResult> {
+  const seen = await head(tx, contractId);
+  const scope = await opportunityScope(tx, seen.opportunityId, true);
+  const c = await head(tx, contractId, true);
+  if (expectedVersion !== undefined && c.version !== expectedVersion) throw new AppError("version_mismatch");
+  if (c.predecessorId) throw new AppError("contract_state", { detail: "renewal_continues_outlet" });
+  if (c.status !== "active") throw new AppError("contract_state", { detail: c.status });
+  if (c.operationalOn) throw new AppError("contract_state", { detail: "already_recorded" });
+  if (v.openedOn > (await dbToday(tx))) throw new AppError("invalid_input", { fieldErrors: { openedOn: "validation.date_not_future" } });
+  if (v.openedOn < c.from) throw new AppError("invalid_input", { fieldErrors: { openedOn: "validation.date_before_period" } });
+  let [outlet] = await tx.query<{ id: string; status: string }>("SELECT id, status FROM outlet WHERE contract_id = $1 FOR UPDATE", [contractId]);
+  if (v.outlet && (!outlet || outlet.id !== v.outlet.toLowerCase())) throw new AppError("invalid_input", { fieldErrors: { outlet: "validation.outlet_unknown" } });
+  if (!outlet) {
+    const [names] = await tx.query<{ brand: string; number: string }>("SELECT b.name AS brand, s.number FROM brand b, station s WHERE b.id = $1 AND s.id = $2", [scope.brandId, c.stationId]);
+    [outlet] = await tx.query<{ id: string; status: string }>(
+      "INSERT INTO outlet (contract_id, organization_id, brand_id, station_id, name, is_synthetic, created_by, created_role) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id, status",
+      [contractId, c.organizationId, scope.brandId, c.stationId, `${names.brand} • SPBU ${names.number}`.slice(0, 160), c.synthetic, actor.accountId, actor.role]);
+  }
+  if (outlet.status !== "onboarding") throw new AppError("contract_state", { detail: "already_recorded" });
+  const [opening] = await tx.query<{ id: string }>("INSERT INTO opening (contract_id, outlet_id, opened_on, note, recorded_by, recorded_role) VALUES ($1, $2, $3::date, $4, $5, $6) RETURNING id", [contractId, outlet.id, v.openedOn, v.note || null, actor.accountId, actor.role]);
+  await tx.query("UPDATE outlet SET status = 'operating', opened_on = $2::date, updated_at = now(), row_version = row_version + 1 WHERE id = $1", [outlet.id, v.openedOn]);
+  await tx.query("UPDATE contract SET operational_on = $2::date, operational_note = $3, operational_recorded_by = $4, operational_recorded_at = now(), updated_at = now(), row_version = row_version + 1 WHERE id = $1", [contractId, v.openedOn, v.note || null, actor.accountId]);
+  await event(tx, contractId, "outlet_opened", actor, { payload: { openedOn: v.openedOn } });
+  await recordAudit(tx, { action: "contract.outlet_opening", objectType: "contract", objectId: contractId, actor: who(actor), organizationId: c.organizationId, outcome: "success", requestId: ctx.requestId, metadata: { openedOn: v.openedOn, outlet: outlet.id, opening: opening.id } });
+  return { operationalOn: v.openedOn, openingId: opening.id, outletId: outlet.id };
+}
+
+/** Records the day the outlet opened, by NFR from the contract page. A fact of its own: an active contract does not mean an open outlet. */
 export async function recordOutletOpening(actor: SessionActor, contractId: unknown, input: unknown, ctx: RequestContext = {}): Promise<{ operationalOn: string }> {
   const id = parse(uuid, contractId);
   const v = parse(openingSchema, input);
   await authorize(db, actor, "contract.activate", {}, ctx, { type: "contract", id });
-  const seen = await head(db, id);
-  return transaction(async (tx) => {
-    await opportunityScope(tx, seen.opportunityId, true);
-    const c = await head(tx, id, true);
-    if (c.status !== "active") throw new AppError("contract_state", { detail: c.status });
-    if (c.operationalOn) throw new AppError("contract_state", { detail: "already_recorded" });
-    if (v.openedOn > (await dbToday(tx))) throw new AppError("invalid_input", { fieldErrors: { openedOn: "validation.date_not_future" } });
-    if (v.openedOn < c.from) throw new AppError("invalid_input", { fieldErrors: { openedOn: "validation.date_before_period" } });
-    await tx.query("UPDATE contract SET operational_on = $2::date, operational_note = $3, operational_recorded_by = $4, operational_recorded_at = now(), updated_at = now(), row_version = row_version + 1 WHERE id = $1", [id, v.openedOn, v.note || null, actor.accountId]);
-    await event(tx, id, "outlet_opened", actor, { payload: { openedOn: v.openedOn } });
-    await recordAudit(tx, { action: "contract.outlet_opening", objectType: "contract", objectId: id, actor: who(actor), organizationId: c.organizationId, outcome: "success", requestId: ctx.requestId, metadata: { openedOn: v.openedOn } });
-    return { operationalOn: v.openedOn };
-  });
+  await head(db, id);
+  return transaction(async (tx) => ({ operationalOn: (await recordOpeningIn(tx, actor, id, v, ctx)).operationalOn }));
 }
 
 // ------------------------------------------------------------------ end
@@ -795,6 +820,10 @@ export async function getContract(actor: SessionActor, contractId: unknown, ctx:
   const [renewal] = await db.query<{ id: string; number: string; status: ContractState }>("SELECT id, number, status FROM contract WHERE predecessor_id = $1 AND status <> 'cancelled'", [id]);
   const [won] = await db.query<{ at: Date }>("SELECT at FROM opportunity_event WHERE opportunity_id = $1 AND to_state = 'won' ORDER BY at LIMIT 1", [c.opportunityId]);
   const today = await dbToday(db);
+  // A renewal continues the outlet of the first contract of its chain: its opening is that outlet's.
+  const [chain] = c.predecessorId ? await db.query<{ opened: string | null }>(
+    `WITH RECURSIVE up AS (SELECT id, predecessor_id FROM contract WHERE id = $1 UNION ALL SELECT p.id, p.predecessor_id FROM contract p JOIN up ON p.id = up.predecessor_id)
+     SELECT to_char(o.opened_on, 'YYYY-MM-DD') AS opened FROM up JOIN outlet o ON o.contract_id = up.id LIMIT 1`, [id]) : [];
   const current = approvals.filter((x) => x.document_id === c.currentDocumentId).map((x) => ({ side: x.side as ApprovalSide, decision: x.decision as "approve" | "return" }));
   const nfr = a.side === "nfr";
   const mayApprove = c.status === "in_review" && (actor.role === "manager" || (actor.role === "tenant" && actor.isPic) || (actor.role === "dealer" && a.mandateId !== null));
@@ -811,13 +840,13 @@ export async function getContract(actor: SessionActor, contractId: unknown, ctx:
     approvals: approvals.map((x) => ({ documentVersion: x.version_no as number, side: x.side as ApprovalSide, actorName: (x.name as string) ?? null, actorRole: x.actor_role as string, decision: x.decision as "approve" | "return", reason: (x.reason as string) ?? null, at: x.at as Date, current: x.document_id === c.currentDocumentId })),
     missingApprovals: c.status === "in_review" || c.status === "draft" ? missingContractApprovals(current) : [],
     history: events.map((e) => ({ kind: e.kind as string, from: (e.from_status as string) ?? null, to: (e.to_status as string) ?? null, actorName: (e.name as string) ?? null, actorRole: (e.actor_role as string) ?? null, reason: (e.reason as string) ?? null, payload: (e.payload ?? {}) as Record<string, unknown>, at: e.at as Date })),
-    milestones: { opportunityWon: c.predecessorId ? null : won?.at ?? null, contractSigned: c.signedAt, contractActive: c.activatedAt, outletOperational: c.operationalOn, revenueRealized: "not_recorded" },
+    milestones: { opportunityWon: c.predecessorId ? null : won?.at ?? null, contractSigned: c.signedAt, contractActive: c.activatedAt, outletOperational: c.operationalOn ?? chain?.opened ?? null, revenueRealized: "not_recorded" },
     allocationProblem: nfr ? c.allocationProblem : c.allocationState === "missing" ? "allocation_missing" : null, signedOn: c.signedOn, endedOn: c.endedOn, endReason: c.endReason,
     renewal: renewal ?? null, template: { key: tpl.key as string, version: tpl.version as number, label: tpl.label as "demo" | "approved" }, side: a.side, today,
     can: {
       revise: nfr && isPreSignature(c.status), submit: nfr && c.status === "draft" && c.currentDocumentId !== null, decide: mayApprove && !current.some((x) => x.side === mySide), cancel: nfr && isPreSignature(c.status),
       sign: nfr && c.status === "approved", secure: nfr && c.status === "signed" && c.allocationState === "missing", activate: nfr && c.status === "signed" && c.allocationState === "secured" && today >= c.from && today < c.to,
-      recordOpening: nfr && c.status === "active" && c.operationalOn === null, end: actor.role === "manager" && isInForce(c.status), renew: nfr && isInForce(c.status) && !renewal,
+      recordOpening: nfr && c.status === "active" && c.operationalOn === null && !c.predecessorId, end: actor.role === "manager" && isInForce(c.status), renew: nfr && isInForce(c.status) && !renewal,
     },
   };
 }

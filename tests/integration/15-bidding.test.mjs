@@ -201,8 +201,10 @@ test("AC-078, BR-078: bids are sealed, a revision is a new version, and a bid at
   }
   // A bid is not part of the negotiation history of its case, and nothing is in a notification or in the audit trail.
   assert.deepEqual((await pipeline.getNegotiation(d1, S.opp.a.tB)).offers, []);
-  assert.equal(await n("SELECT count(*) AS n FROM audit_event WHERE action LIKE 'bid.%' AND metadata::text ~ '[0-9]{8}'"), 0);
-  assert.equal(await n("SELECT count(*) AS n FROM notification WHERE message_key LIKE 'notification.bid%' AND params::text ~ '[0-9]{8}'"), 0);
+  // An amount is eight digits or more. Identifiers are taken out first: a random UUID can carry eight digits in a row and is not an amount.
+  const UUIDS = "'[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'";
+  assert.equal(await n(`SELECT count(*) AS n FROM audit_event WHERE action LIKE 'bid.%' AND regexp_replace(metadata::text, ${UUIDS}, '', 'g') ~ '[0-9]{8}'`), 0);
+  assert.equal(await n(`SELECT count(*) AS n FROM notification WHERE message_key LIKE 'notification.bid%' AND regexp_replace(params::text, ${UUIDS}, '', 'g') ~ '[0-9]{8}'`), 0);
   // Nothing is evaluated or selected while the round is open.
   await failsWith(pipeline.evaluateRound(o, id), "round_state", "open");
   await failsWith(pipeline.awardRound(d1, id, { version: b3.versionId, reason: "Mencoba memilih sebelum tenggat." }), "round_state", "open");

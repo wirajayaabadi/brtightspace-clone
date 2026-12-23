@@ -3,7 +3,8 @@ import { Suspense } from "react";
 import { signOut } from "@/app/actions/auth";
 import { getActor } from "@/lib/auth";
 import { getLocale } from "@/lib/i18n";
-import { dictionaries, translator, type Translate } from "@/shared/i18n/index";
+import { clientMessages } from "@/shared/i18n/client";
+import { translator, type Translate } from "@/shared/i18n/index";
 import I18nProvider from "./I18nProvider";
 import Ikon from "./Ikon";
 import LanguageSwitcher from "./LanguageSwitcher";
@@ -47,7 +48,7 @@ async function NavbarSesi() {
     <li><button type="button" data-buka-login className={kelasPilNav}>{t("nav.login")}</button></li>
   );
   return (
-    <I18nProvider locale={locale} messages={dictionaries[locale]}>
+    <I18nProvider locale={locale} messages={clientMessages(locale)}>
       <NavbarMenu label={menuLabels(t)} slotAkun={<>{slot}<li className="max-lg:py-3 lg:pl-4"><Suspense fallback={null}><LanguageSwitcher /></Suspense></li></>} />
     </I18nProvider>
   );

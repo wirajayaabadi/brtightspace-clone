@@ -1,11 +1,34 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import Ikon from "@/components/Ikon";
 import { Alert, Badge, Card, PageHeader } from "@/components/ui/basics";
+import { DashboardSections } from "@/components/workspace/monitoring";
 import { StatTile, VerificationBadge } from "@/components/workspace/parts";
-import { requireWorkspaceActor } from "@/lib/auth";
+import { requireWorkspaceActor, type SessionActor } from "@/lib/auth";
 import { tombol } from "@/lib/gaya";
 import { getT } from "@/lib/i18n";
+import { roleDashboard } from "@/modules/monitoring/index";
 import { getMyOrganization, getOverview, isExternal, workspaceNavigation } from "@/modules/platform/index";
+import { formatDate } from "@/shared/i18n/index";
+
+/**
+ * The figures of the reader's role (M6.3). Rendered inside a Suspense boundary: the page above it is
+ * sent first, the figures follow when their queries are done.
+ */
+async function RoleFigures({ actor }: { actor: SessionActor }) {
+  const t = await getT();
+  const dashboard = await roleDashboard(actor);
+  if (!dashboard) return null;
+  return (
+    <section className="mt-8" aria-labelledby="bi-title">
+      <div className="mb-4">
+        <h2 id="bi-title" className="text-xl font-bold text-malam">{t.dynamic(`bi.title_${dashboard.role}`)}</h2>
+        <p className="mt-1 max-w-3xl text-sm text-abu">{t("bi.read_on", { date: formatDate(dashboard.asOf, t.locale) })} {t("bi.dash_legend")}</p>
+      </div>
+      <DashboardSections dashboard={dashboard} t={t} />
+    </section>
+  );
+}
 
 /** Dashboard overview. The figures and the next steps follow the role; nothing here links to a feature that does not exist yet. */
 export default async function OverviewPage() {
@@ -46,6 +69,12 @@ export default async function OverviewPage() {
           </>
         )}
       </div>
+
+      {actor.role !== "admin" && (
+        <Suspense fallback={<p className="mt-8 text-sm text-abu" role="status" data-bi-loading>{t("bi.loading")}</p>}>
+          <RoleFigures actor={actor} />
+        </Suspense>
+      )}
 
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
         {organization && (

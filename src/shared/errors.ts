@@ -18,7 +18,8 @@ export type ErrorCode =
   | "opportunity_hold" | "opportunity_state" | "transition_invalid" | "unit_not_confirmed" | "simulation_state" | "consent_state"
   | "proposal_state" | "proposal_empty" | "thread_state" | "not_participant" | "file_state" | "file_rejected"
   | "offer_state" | "offer_version_stale" | "offer_expired" | "round_state" | "bid_late" | "not_invited" | "award_state"
-  | "reservation_state" | "contract_state" | "contract_not_approved" | "allocation_missing";
+  | "reservation_state" | "contract_state" | "contract_not_approved" | "allocation_missing"
+  | "history_unavailable";
 
 const STATUS: Record<ErrorCode, number> = {
   invalid_input: 422, unauthenticated: 401, forbidden: 403, not_found: 404, conflict: 409, version_mismatch: 412,
@@ -37,6 +38,8 @@ const STATUS: Record<ErrorCode, number> = {
   proposal_state: 409, proposal_empty: 422, thread_state: 409, not_participant: 403, file_state: 409, file_rejected: 422,
   offer_state: 409, offer_version_stale: 409, offer_expired: 409, round_state: 409, bid_late: 409, not_invited: 403, award_state: 409,
   reservation_state: 409, contract_state: 409, contract_not_approved: 409, allocation_missing: 409,
+  // A report was asked for days the records do not reach: the request is understood and cannot be answered (BR-090).
+  history_unavailable: 422,
 };
 
 export class AppError extends Error {

@@ -5,6 +5,7 @@
 import { idM3 } from "./id-m3.ts";
 import { idM4 } from "./id-m4.ts";
 import { idM5 } from "./id-m5.ts";
+import { idM6 } from "./id-m6.ts";
 
 export const id = {
   // Common
@@ -284,7 +285,7 @@ export const id = {
   "overview.marketplace_title": "Marketplace",
   "overview.marketplace_text": "Marketplace Brightspace tetap dapat dipakai seperti biasa.",
   "overview.scope_title": "Yang tersedia saat ini",
-  "overview.scope_text": "Tahap ini mencakup akun, organisasi, klaim dan mandat, data aset SPBU, mitra dan brand, brief kebutuhan, lokasi tersimpan, serta kualitas data. Peringkat kecocokan, penawaran, transaksi dan simulasi belum tersedia dan belum ditampilkan di menu.",
+  "overview.scope_text": "Ruang kerja ini mencakup akun, organisasi, klaim dan mandat, data aset SPBU, mitra dan brand, brief kebutuhan, peringkat kecocokan, peluang dan proposal, penawaran terbatas, kontrak, pemantauan gerai, serta laporan. Angka bertanda demo atau simulasi berasal dari parameter yang belum disahkan dan bukan kebijakan resmi.",
   // Account and security
   "account.intro": "Nama tampilan dan bahasa antarmuka.",
   "account.profile_title": "Profil",
@@ -1330,6 +1331,7 @@ export const id = {
   ...idM3,
   ...idM4,
   ...idM5,
+  ...idM6,
 } as const;
 
 export type MessageKey = keyof typeof id;

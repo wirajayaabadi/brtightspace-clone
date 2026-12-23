@@ -1,5 +1,6 @@
 "use server";
 import { redirect } from "next/navigation";
+import { runMonitoringClock } from "@/modules/monitoring/index";
 import { runTransactionClock } from "@/modules/pipeline/index";
 import { field, formVersion, runAction } from "@/lib/actions";
 import type { FormState } from "@/lib/form-state";
@@ -119,7 +120,9 @@ export async function checkExpiries(_p: FormState, form: FormData): Promise<Form
     const r = await runExpiryCheck(actor, ctx);
     // The same run settles what the commercial transactions leave to the clock: bidding deadlines, holds and contract dates (M5).
     const c = await runTransactionClock(ctx);
-    return `${t("quality.expiry_done", { contracts: r.contractsEnded, holds: r.holdsEnded, tasks: r.verificationTasks + c.verificationTasks })} ${t("quality.expiry_done_m5", { rounds: c.roundsClosed, reservations: c.holdsExpired, expired: c.contractsExpired, escalated: c.contractsEscalated })}`;
+    // And the reminders of contracts that near their end (M6): once per threshold, whoever runs the check.
+    const m = await runMonitoringClock();
+    return `${t("quality.expiry_done", { contracts: r.contractsEnded, holds: r.holdsEnded, tasks: r.verificationTasks + c.verificationTasks })} ${t("quality.expiry_done_m5", { rounds: c.roundsClosed, reservations: c.holdsExpired, expired: c.contractsExpired, escalated: c.contractsEscalated })} ${t("quality.expiry_done_m6", { reminders: m.reminders })}`;
   });
 }
 

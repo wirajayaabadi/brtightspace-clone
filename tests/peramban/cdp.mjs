@@ -15,7 +15,12 @@ export async function buka({ lebar = 1440, tinggi = 900 } = {}) {
   const profil = fs.mkdtempSync(path.join(os.tmpdir(), "cdp-"));
   const chrome = spawn(CHROME, [
     "--headless=new", "--remote-debugging-port=0", `--user-data-dir=${profil}`, "--no-first-run", "--disable-gpu",
-    "--hide-scrollbars", `--window-size=${lebar},${tinggi}`, "about:blank",
+    "--hide-scrollbars", `--window-size=${lebar},${tinggi}`,
+    // Tab uji harus tetap dianggap terlihat. Saat layar mesin tidur, Chrome menandai jendelanya tertutup:
+    // visibilityState menjadi "hidden" dan requestAnimationFrame berhenti, sehingga bagian halaman yang
+    // di-stream (Suspense) tidak pernah ditampilkan dan tidak ter-hidrasi. Lihat TEST_REPORT.md bagian 8.
+    "--disable-backgrounding-occluded-windows", "--disable-renderer-backgrounding", "--disable-background-timer-throttling",
+    "--disable-features=CalculateNativeWinOcclusion", "about:blank",
   ], { stdio: "ignore" });
   const bersihkan = () => { try { chrome.kill(); } catch {} try { fs.rmSync(profil, { recursive: true, force: true }); } catch {} };
   process.once("exit", bersihkan);
@@ -60,6 +65,7 @@ export async function buka({ lebar = 1440, tinggi = 900 } = {}) {
   await kirim("Page.enable");
   await kirim("Runtime.enable");
   await kirim("Log.enable");
+  await kirim("Emulation.setFocusEmulationEnabled", { enabled: true });
   const ukuran = (w, h, ponsel = false) => kirim("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: ponsel });
   await ukuran(lebar, tinggi);
   const jeda = (ms) => new Promise((r) => setTimeout(r, ms));

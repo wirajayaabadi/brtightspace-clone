@@ -195,9 +195,58 @@ Angka yang sama diperiksa di tiga lapis: uji unit (`m4-domain.test.mjs`, AC-068)
 - Rumus `fin-v1` belum ditinjau fungsi keuangan Pertamina. Perubahan rumus akan memakai versi baru. Simulasi lama tetap menyimpan hasil dan versi rumusnya, tetapi pemeriksaan ulang otomatis hanya berlaku untuk versi rumus yang sedang aktif: simulasi berversi lama akan ditandai tidak dapat diperiksa ulang sampai kode versi lamanya dipertahankan berdampingan (belum dibangun).
 - File ekspor yang sudah diunduh tidak dapat ditarik kembali.
 
+## 12. Nilai ekonomi kontrak dan kontribusi (sejak M6)
+
+Bagian 1 sampai 11 membahas simulasi privat tenant. Bagian ini membahas nilai ekonomi kontrak yang dibaca NFR pada laporan dan dashboard. Rumusnya ada di `src/modules/monitoring/domain/economics.ts` dan diuji oleh `tests/unit/m6-economics.test.mjs` serta `tests/integration/20-economics.test.mjs`. Keputusannya adalah asumsi kerja (DEC-422, DEC-423).
+
+### 12.1 Empat jenis nilai
+
+Keempatnya ditampilkan berdampingan dengan labelnya. Tidak ada rumus yang menjumlahkan satu jenis dengan jenis lain.
+
+| Jenis | Yang dihitung | Sumber | Yang bukan |
+|---|---|---|---|
+| Estimasi (*estimated*) | Sewa per tahun dari peluang yang masih terbuka pada tanggal acuan: nilai penawaran yang sedang berlaku, atau bila belum ada, tarif saat peluang dipromosikan. Peluang yang memiliki unit tanpa angka dihitung sebagai "tanpa angka", tidak dihargai nol | Peluang, penawaran, tarif | Bukan komitmen |
+| Simulasi (*simulated*) | Fee per tahun menurut skenario fee berlabel pertama, hanya untuk kontrak berlaku yang belum memiliki hak fee tercatat. Dasar tetap per unit: nilai × jumlah unit. Dasar bagian sewa: sewa × bagian | Parameter `fee_scenarios` (berlabel demo) | Bukan proyeksi pendapatan dan bukan kebijakan fee |
+| Kontrak (*contracted*) | Sewa per tahun kontrak yang sudah ditandatangani dan berlaku pada tanggal acuan, dibagi menurut hak yang tercatat (12.2) | Kontrak dan `contract_entitlement` | Bukan uang yang sudah diterima |
+| Realisasi (*realized*) | Jumlah peristiwa ekonomi terkonfirmasi yang dibukukan sampai tanggal acuan, per penerima | `economic_event` dan `payment_ref` | Peristiwa yang ditahan tidak masuk total mana pun |
+
+### 12.2 Pembagian nilai kontrak
+
+Untuk satu kontrak dengan sewa per tahun `R` dan hak tercatat yang berlaku:
+
+- Nilai hak per tahun: nilai tetap per tahun apa adanya; persen sewa = `R × persen / 100` dibulatkan ke rupiah; persen omzet **tidak memiliki nilai kontrak** karena omzet tidak wajib dilaporkan, dan dihitung sebagai "nilai belum diketahui".
+- Hak atas sewa memindahkan bagian sewa itu ke Pertamina, paling banyak sebesar `R`.
+- Fee dan bagi hasil adalah kewajiban pemegang mandat dari sewanya.
+
+```
+sewa pemegang mandat        = R − bagian sewa milik Pertamina
+hak Pertamina               = bagian sewa milik Pertamina + fee dan bagi hasil yang bernilai
+sewa bersih pemegang mandat = sewa pemegang mandat − fee dan bagi hasil yang bernilai
+```
+
+Tanpa hak tercatat, seluruh `R` adalah milik pemegang mandat dan hak Pertamina atas kontrak itu kosong. Contoh: `R` = Rp60.000.000 dengan hak management fee tetap Rp6.000.000 per tahun menghasilkan sewa pemegang mandat Rp60.000.000, hak Pertamina Rp6.000.000 dan sewa bersih pemegang mandat Rp54.000.000.
+
+Nilai selama masa kontrak = nilai per tahun × lama periode dalam tahun. Lama periode dihitung dalam bulan penuh bila kedua ujung jatuh pada tanggal yang sama, selain itu hari dibagi 365.
+
+### 12.3 Penerimaan dan rekonsiliasi
+
+- Penerima sebuah penerimaan: fee dan bagi hasil selalu Pertamina. Sewa adalah milik pemegang mandat, kecuali ada hak atas sewa yang tercatat pada kontrak itu.
+- Identitas peristiwa: kontrak, jenis dan tanggal pembukuan. Laporan dari sumber lain dengan nilai yang sama melekat pada peristiwa yang sama. Contoh: fee Rp6.000.000 dilaporkan Pertamina Retail lalu PPN menghasilkan satu peristiwa dengan dua rujukan dan total Rp6.000.000.
+- Nilai berbeda antarsumber, atau rujukan kedua dari sumber yang sama, menahan peristiwa. Peristiwa yang ditahan ditampilkan di samping total dengan rentang bacaannya (terendah sampai jumlah semua rujukan) dan tidak masuk total.
+- NFR Manager memutuskan: pembayaran yang sama (dengan nilai yang benar, yang harus salah satu nilai rujukan), dua pembayaran terpisah (hanya bila semua rujukan dari satu sumber), atau batal.
+
+### 12.4 Keterbatasan
+
+1. Tidak ada integrasi dengan sistem pembayaran atau akuntansi. Semua penerimaan diketik NFR dari bukti di luar sistem.
+2. Besaran fee, dasar bagi hasil dan penerima yang sah belum disahkan. Skenario fee berlabel demo.
+3. Dua pembayaran nyata dengan nilai sama, jenis sama dan tanggal pembukuan sama pada satu kontrak dibaca sebagai satu pembayaran sampai Manager memisahkannya.
+4. Biaya dealer tidak dimodelkan: "sewa bersih" hanya mengurangi fee yang tercatat.
+5. Tidak ada periode pembanding, sehingga kontribusi inkremental tidak diestimasi (DEC-424).
+
 ## Riwayat dokumen
 
 | Tanggal | Perubahan |
 |---|---|
 | 2026-12-23 | Dibuat pada M4. |
 | 2026-12-23 | Angka contoh diverifikasi pada RUN-20261223-01 (uji unit, integrasi dan peramban). Keputusan terkait: DEC-395 dan DEC-396. |
+| 2026-12-23 | M6: bagian 12 ditambahkan (empat jenis nilai, pembagian nilai kontrak, penerimaan dan rekonsiliasi). Bagian 1 sampai 11 tidak diubah. |

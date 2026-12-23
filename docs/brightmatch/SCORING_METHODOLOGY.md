@@ -187,7 +187,7 @@ Oracle: indikator 80, 70, 90, 60, 100 dengan bobot 25, 25, 30, 10, 10 menghasilk
 |---|---|---|
 | Strategic Partner | Brand atau partner | **Tersedia** |
 | Commercial Opportunity | Peluang pada pipeline | Menunggu M4. Model data sudah menyediakan kolomnya dan aplikasi menolaknya dengan pesan jelas |
-| Commercial Offer Optimization | Penawaran aktual | Menunggu M5 |
+| Commercial Offer Optimization | Penawaran aktual | Menunggu M5 pada saat M3. **Tersedia sejak M5**: setiap versi penawaran dan bid dinilai dengan rubrik enam kriteria (`milestones/M5.md`, OPT-03) |
 
 ### 4.2 Dua sumbu yang tidak pernah dijumlahkan
 
@@ -322,7 +322,7 @@ Aturan penerbitan: hanya NFR Manager yang menerbitkan. Setiap versi wajib punya 
 6. **Lima kategori usaha tidak punya bukti supply.** Untuk kategori itu Location dan Competition tidak diketahui, sehingga skor ditahan.
 7. **AHP hanya sebaik rubric dan buktinya.** Nilai faktor diisi Officer dari bukti. Sistem menjaga konsistensi matriks dan kelengkapan bukti, tidak menilai kebenaran bukti.
 8. **Fee adalah simulasi.** Kontribusi Pertamina pada skenario bukan proyeksi pendapatan.
-9. **Tingkat Commercial Opportunity dan Commercial Offer belum tersedia** (M4 dan M5).
+9. **Tingkat Commercial Opportunity dan Commercial Offer belum tersedia** (M4 dan M5). Catatan 23 Desember 2026: keduanya sudah tersedia, masing-masing sejak M4 dan M5. Sejak M6, matriks optimasi portofolio pada dashboard NFR Manager membaca penilaian yang sama dan tidak menambah rumus baru.
 10. **Himpunan yang dihitung memakai aturan serakah.** Hasilnya deterministik tetapi belum tentu kombinasi bernilai terbesar. Manager dapat memilih kombinasi lain secara eksplisit.
 
 ## 8. Validasi matematis
@@ -352,3 +352,4 @@ Angka yang sama diperiksa ulang dari ujung ke ujung: uji integrasi (`tests/integ
 | Tanggal | Perubahan |
 |---|---|
 | 2026-12-22 | Dibuat pada M3. |
+| 2026-12-23 | M6: status tingkat Commercial Opportunity dan Commercial Offer diperbarui (tersedia sejak M4 dan M5). Tidak ada rumus skor baru pada M6; nilai ekonomi dijelaskan di `FINANCIAL_METHODOLOGY.md` bagian 12. |

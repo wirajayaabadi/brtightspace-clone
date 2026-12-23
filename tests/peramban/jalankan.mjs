@@ -1,9 +1,9 @@
 // Menjalankan uji peramban pada instans tersendiri, terpisah dari server dev:
 // database uji (brightspace_test) dikosongkan dan diisi ulang, aplikasi dibangun, lalu
 // `next start` berjalan di port 3223 dengan database uji. Server dev di port 3220 tidak disentuh.
-// Pakai: npm run uji-peramban   (lewati build: LEWATI_BUILD=1; hanya API: npm run test:api; satu berkas saja: HANYA=peramban|m2|m3|m4|m5)
+// Pakai: npm run uji-peramban   (lewati build: LEWATI_BUILD=1; hanya API: npm run test:api; satu berkas saja: HANYA=peramban|m2|m3|m4|m5|m6)
 // PAKAI_DB=1 memakai database uji apa adanya, tanpa mengosongkan: untuk menjalankan satu berkas di atas keadaan
-// yang ditinggalkan berkas sebelumnya (uji M2, M3, M4 dan M5 mengandaikan berkas sebelumnya sudah berjalan).
+// yang ditinggalkan berkas sebelumnya (uji M2, M3, M4 dan M5 mengandaikan berkas sebelumnya sudah berjalan; uji M6 dan uji API tidak).
 import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
@@ -76,6 +76,12 @@ if (jalan("m4")) {
 if (jalan("m5")) {
   const m5 = spawnSync(process.execPath, [path.join(ROOT, "tests/peramban/uji-m5.mjs")], { cwd: ROOT, stdio: "inherit", env: envUji });
   status ||= m5.status ?? 1;
+}
+// Uji peramban M6 berjalan sesudah M5: pemantauan outlet, ekonomi, laporan dan dashboard per peran. Menyiapkan
+// kontraknya sendiri lewat use case, jadi dapat juga dijalankan sendiri di atas database uji yang baru (HANYA=m6).
+if (jalan("m6")) {
+  const m6 = spawnSync(process.execPath, [path.join(ROOT, "tests/peramban/uji-m6.mjs")], { cwd: ROOT, stdio: "inherit", env: envUji });
+  status ||= m6.status ?? 1;
 }
 hentikan();
 process.exit(status);

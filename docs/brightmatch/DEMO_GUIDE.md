@@ -137,6 +137,53 @@ Yang perlu diketahui saat memeragakan:
 - Aktivasi kontrak ditolak sebelum tanggal efektif tiba. Itu perilaku yang dimaksud.
 - Semua angka dan nama pada lingkungan ini sintetis. Parameter transaksi berlabel demo.
 
+## 8. Lanjutan M6 • pemantauan, kontribusi ekonomi dan BI (lingkungan lokal)
+
+M6 belum terpasang pada database cloud dan deployment sampai pengguna memutuskan migrasi `0022` sampai `0024`. Peragakan pada lingkungan lokal seperti bagian 7. Melanjutkan langkah 21 (kontrak Active):
+
+| No | Role | Halaman | Tindakan | Yang terlihat |
+|---|---|---|---|---|
+| 23 | Tenant | Kontrak, bagian Pemantauan | Mulai persiapan gerai, catat satu langkah persiapan. | Gerai berstatus persiapan. Kontrak aktif belum berarti gerai beroperasi. |
+| 24 | Tenant | Outlet & pemantauan, halaman gerai | Catat pembukaan aktual. | Pembukaan tercatat satu kali dan formulirnya hilang. Gerai menjadi beroperasi. |
+| 25 | Tenant | Halaman gerai | Catat pengamatan tanpa omzet, lalu satu pengamatan dengan omzet yang tidak dibagikan. | Pengamatan tersimpan. Omzet kosong tampil "tidak diisi", bukan 0. Omzet yang diisi berlabel hanya untuk organisasi tenant. |
+| 26 | Dealer 01 | Halaman gerai yang sama | Buka pengamatan, catat pengamatan dari sisi pemegang mandat. | Dealer melihat status dan catatan, tidak melihat omzet maupun kolomnya. Status operasional mengikuti pengamatan terbaru. |
+| 27 | Officer | Kontrak, bagian Kontribusi ekonomi | Baca nilai kontrak. | Sewa terkontrak seluruhnya untuk pemegang mandat. Kontribusi Pertamina kosong karena belum ada hak tercatat. |
+| 28 | Manager | Kontrak | Catat hak Pertamina: management fee Rp6 juta per tahun, dengan bukti. | Hak menjadi nilai terkontrak Pertamina. Sewa tetap milik pemegang mandat. |
+| 29 | Officer | Kontrak | Catat penerimaan fee Rp6 juta dari Pertamina Retail, lalu laporan yang sama dari PPN. | Satu peristiwa dengan dua rujukan. Total Pertamina tetap Rp6 juta. |
+| 30 | Officer | Kontrak | Catat laporan ketiga dengan nilai berbeda. | Peristiwa ditahan, keluar dari semua total, dan isu rekonsiliasi terbuka. Officer tidak dapat memutuskannya. |
+| 31 | Manager | Kontrak | Putuskan rekonsiliasi dengan alasan. | Peristiwa masuk total satu kali. |
+| 32 | Officer | Outlet & pemantauan, bagian Atribusi | Klasifikasikan pembukaan. Coba klasifikasi yang tidak didukung jejak. | Klasifikasi yang tidak didukung ditolak dengan sebabnya. Yang didukung tersimpan dengan alasan. |
+| 33 | Officer | Kualitas data | Jalankan pemeriksaan berkala dua kali. | Pengingat kontrak dikirim sekali per ambang. Pengulangan tidak mengirim lagi. |
+| 34 | Tenant, Dealer 01 | Outlet & pemantauan, pemantauan kontrak | Nyatakan rencana memperpanjang. | Rencana tercatat. Tidak ada kontrak baru dan tidak ada ruang yang ditahan. |
+| 35 | Manager | Dashboard, lalu Laporan & BI | Baca sepuluh bagian dashboard, buka laporan, turun dari kota ke SPBU, minta tanggal sebelum catatan pertama. | Empat jenis nilai berdampingan tanpa total gabungan. Occupancy bersama penyebut, pengecualian dan tanggal acuan. Tanggal terlalu awal dijawab "data belum tersedia". |
+| 36 | Tenant, Dealer 01, Admin | `/dashboard/reports` | Coba buka laporan. | Ditolak. Admin tidak memiliki dashboard bisnis. |
+
+Yang perlu disampaikan:
+
+- Pada data nyata seluruh unit belum diverifikasi, sehingga occupancy tampil "belum dapat diukur". Pada fixture uji beberapa unit sudah diverifikasi agar angkanya dapat diperagakan.
+- Tidak ada grafik tren dan tidak ada estimasi inkremen. Layar menyebut alasannya.
+- Ambang pengingat dan jendela perpanjangan berlabel demo.
+
+## 9. Demonstrasi end-to-end lima flow (Release 2)
+
+Kelima flow dijalankan utuh oleh `tests/integration/22-release2.test.mjs` (7 test, RUN-20261223-09), dari lead sampai gerai dibuka, lalu keadaan akhirnya diperiksa lintas modul. Layar yang dipakai tiap flow diuji oleh uji peramban M4 sampai M6. Untuk memeragakannya di layar, gunakan langkah bagian 2, 7 dan 8 dengan urutan berikut.
+
+| Flow | Pemicu | Langkah di layar | Hasil yang diperiksa uji |
+|---|---|---|---|
+| F01 • NFR Strategic Partnership | Officer mempromosikan kandidat sebagai lead keluar NFR | 1 sampai 12, 13 sampai 21, 23 sampai 32 | Satu fee dari dua sumber dihitung sekali. Sewa ke pemegang mandat. Atribusi Assisted karena proposal diterima lewat platform. |
+| F02 • Tenant Expansion | Tenant mencatat minatnya sendiri atas unit rekomendasi | Tenant mencatat minatnya atas unit dari halaman rekomendasinya, dealer mengonfirmasi, lalu 13 sampai 21 dan 23 sampai 25 | Omzet tenant tetap privat dan tidak terlihat dealer. Atribusi Generated. Riwayat ekspansi memuat kontrak dan pembukaannya. |
+| F03 • Dealer Commercialization | Dealer menyiapkan unit, NFR memverifikasinya, lead rujukan dealer | Dealer: kelola aset dan tarif. Officer: verifikasi unit. Lalu 13 sampai 21 dan 23 sampai 24 | Occupancy berubah bersama penyebutnya. Dealer lain ditolak. Atribusi Organic karena platform tidak mengambil langkah material. |
+| F04 • Contract Renewal | Kontrak mendekati akhir | 33, 34, lalu 22 (renewal) dan 19 sampai 20 untuk kontrak perpanjangan | Akhir kontrak lama sama dengan awal kontrak baru, tanpa irisan. Sewa lama tidak berubah. Gerai yang sama. Retensi dihitung saat perpanjangan ditandatangani. |
+| F05 • Competitive Commercial Offering | Dealer membuka bidding undangan | B1 sampai B5, lalu 16 sampai 21 dan 23 sampai 24 | Bid tertutup sampai tenggat. Pemegang mandat memilih, Officer tidak. Pemenang menahan ruang, peserta lain tidak dapat menahan. |
+
+Keadaan akhir yang diperiksa setelah kelima flow: tidak ada dua alokasi aktif pada sel dan periode yang sama, lima gerai beroperasi, cohort berjumlah benar, nilai kontrak dan realisasi tidak tercampur, dan setiap keputusan orang tercatat pada jejak audit dengan pelakunya.
+
+Batas peragaan langsung:
+
+- F04 memerlukan kontrak yang berakhir dalam jendela pengingat. Pada demo sehari, kontrak seperti itu disiapkan oleh fixture uji; ia tidak dapat dibuat dan dijalankan sampai akhir masanya dalam satu sesi.
+- F05 memerlukan tenggat minimum putaran (demo: 24 jam). Uji memakai jam uji; pada layar, tahap setelah tenggat diperagakan pada putaran yang disiapkan sehari sebelumnya atau setelah Manager menerbitkan parameter transaksi yang lebih pendek.
+- Aktivasi kontrak hanya dapat dilakukan setelah tanggal efektif tiba.
+
 ## Riwayat dokumen
 
 | Tanggal | Perubahan |
@@ -144,3 +191,4 @@ Yang perlu diketahui saat memeragakan:
 | 2026-12-23 | Dibuat pada M4. |
 | 2026-12-23 | M5: bagian 7 ditambahkan (transaksi komersial pada lingkungan lokal). |
 | 2026-12-23 | Bagian 7: catatan bahwa M5 kini terpasang di cloud dan deployment; demo tetap dianjurkan lokal. |
+| 2026-12-23 | M6: bagian 8 (pemantauan, ekonomi dan BI) dan bagian 9 (lima flow end-to-end untuk Release 2) ditambahkan. |

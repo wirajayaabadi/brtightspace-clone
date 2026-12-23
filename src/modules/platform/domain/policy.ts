@@ -51,6 +51,8 @@ export const ACTIONS = [
   "offer.read", "offer.propose", "offer.decide", "round.manage", "round.read", "round.evaluate",
   "reservation.read", "reservation.create", "reservation.release",
   "contract.read", "contract.draft", "contract.approve", "contract.record_signature", "contract.activate", "contract.end", "contract.renew", "template.read", "template.manage",
+  // monitoring, economic contribution, attribution and reports (M6)
+  "monitoring.read", "monitoring.record", "issue.raise", "issue.handle", "renewal.intent", "economic.read", "economic.record", "economic.resolve", "attribution.decide", "report.read",
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 
@@ -71,6 +73,7 @@ export const BUSINESS_ACTIONS: readonly Action[] = [
   "offer.read", "offer.propose", "offer.decide", "round.manage", "round.read", "round.evaluate",
   "reservation.read", "reservation.create", "reservation.release",
   "contract.read", "contract.draft", "contract.approve", "contract.record_signature", "contract.activate", "contract.end", "contract.renew", "template.read", "template.manage",
+  "monitoring.read", "monitoring.record", "issue.raise", "issue.handle", "renewal.intent", "economic.read", "economic.record", "economic.resolve", "attribution.decide", "report.read",
 ];
 
 export type Target = {
@@ -400,6 +403,37 @@ export function decide(actor: Actor | null, action: Action, target: Target = {})
 
     case "contract.end":
     case "template.manage":
+      return role === "manager" ? allow("manager_only_decision") : deny("manager_only");
+
+    // ---- Monitoring, economic contribution and reports (M6). "outlet.read" (M3) is the tenant's own outlet list, a different thing.
+    case "monitoring.read":
+      if (nfr) return allow("nfr_monitoring");
+      if (role === "tenant" && sameOrganization) return allow("member");
+      return dealerWithMandate ? allow("active_mandate") : deny("no_scope");
+
+    case "monitoring.record":
+    case "issue.raise":
+      // The people who can see the outlet record what they saw: NFR, the tenant's organisation, the mandate holder.
+      if (nfr) return allow("nfr_monitoring");
+      if (role === "tenant" && sameOrganization) return allow("member");
+      return dealerWithMandate ? allow("active_mandate") : deny("not_a_party");
+
+    case "renewal.intent":
+      // Each side speaks for itself. Saying "renew" commits nothing; the renewal is a contract of its own.
+      if (nfr) return allow("nfr_side");
+      if (role === "tenant" && sameOrganization && actor.isPic) return allow("pic_of_organization");
+      return dealerWithMandate ? allow("active_mandate") : deny("not_a_party");
+
+    case "issue.handle":
+    case "economic.read":
+    case "economic.record":
+    case "attribution.decide":
+    case "report.read":
+      // Fees and Pertamina's entitlement are not shown to the tenant or the dealer (business rule 21).
+      return nfr ? allow("nfr_monitoring") : deny("nfr_only");
+
+    case "economic.resolve":
+      // The person who records a receipt does not also decide an ambiguous one: that is a Manager's decision.
       return role === "manager" ? allow("manager_only_decision") : deny("manager_only");
   }
 }

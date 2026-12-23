@@ -560,3 +560,43 @@ Acceptance criteria M4:
 - Yang tidak dijalankan: membuka halaman pada deployment (alamatnya tidak ada di repository) dan alur M5 pada deployment; uji yang menulis data tidak dijalankan terhadap database cloud.
 - Catatan: migrasi dipasang sebelum push, sehingga deployment tidak pernah menjalankan kode M5 tanpa tabelnya. TD-81 berlaku pada deployment.
 - Reviewer dan tanggal penerimaan: belum ditinjau.
+
+### RUN-20261223-09 • M6 Performance Monitoring, Business Intelligence & Stabilization dan Release 2
+
+- Run ID, waktu dan zona waktu: RUN-20261223-09, 23 Desember 2026, WIB (UTC+7).
+- Environment: MacBook Apple M1 8 GB, macOS 15.7, Node 24.4.1, Next.js 16.5.3 (build produksi untuk uji API, peramban dan kinerja), PostgreSQL 17 lokal. Database `brightspace_test` (dibangun ulang oleh penjalan uji) dan `brightspace_perf` (salinan data pengembangan dengan 6.630 SPBU dan 33.995 unit, migrasi 0012 sampai 0024). Database cloud dan deployment tidak disentuh.
+- ID FR, AC, CT, UAT, NFR: BI-01 sampai BI-06; AC-085 sampai AC-091; CT-089, CT-092 sampai CT-096; U01 sampai U15 (pemetaan otomatis); NFR-01 sampai NFR-10. Gap G07.
+- Aktor dan data: akun sintetis `@brightspace.test` untuk lima peran; data transaksi sintetis berlabel. Volume kinerja: 500 kontrak sintetis.
+- Commit: belum di-commit. Basis `f068b9e`.
+
+| Pemeriksaan | Hasil aktual | Status |
+|---|---|---|
+| `npx tsc --noEmit` | keluar 0 | Lulus |
+| `npm test` (unit) | 182 dari 182 | Lulus |
+| `npm run test:integration` (22 berkas) | 186 dari 186, termasuk 50 dari 50 pasangan reservasi serentak tanpa alokasi ganda | Lulus |
+| `22-release2` percobaan pertama | 4 dari 7. Tiga kegagalan berasal dari harapan uji yang keliru, bukan dari aplikasi: dealer di luar mandat dijawab `forbidden` (perilaku sejak M2), bukan `not_found`; baris audit `contract.reminder` ditulis pemeriksaan berkala tanpa pelaku | Diperbaiki pada uji |
+| `22-release2` percobaan kedua | 6 dari 7. Uji membaca bidang ringkasan yang tidak ada (`contracted.mandateHolder`) | Diperbaiki pada uji |
+| `22-release2` percobaan ketiga (lima flow F01 sampai F05) | 7 dari 7. Lima kontrak, selisih nilai kontrak Rp296 juta per tahun sesuai jumlah kelima kontrak, nol alokasi aktif yang beririsan | Lulus |
+| Uji kontrak API (`tests/api`) | 29 dari 29; 86 operasi divalidasi terhadap OpenAPI 0.9.0 | Lulus |
+| Rangkaian peramban penuh pertama | M1 158, M2 103, M3 153, M4 124, M5 106 lulus; M6 106 lulus, 1 gagal ("dashboard tenant berbahasa Inggris") | Gagal pada uji; ditelusuri |
+| M6 diulang tiga kali | Dua kali berhenti pada login tenant ("dialog login tidak terbuka"), satu kali 107 lulus | Tidak stabil; ditelusuri |
+| Probe logout dan login | Pada putaran yang gagal: `visibilityState` "hidden", `requestAnimationFrame` tidak berjalan dalam 2 detik, cangkang ter-hidrasi, 7 segmen yang di-stream menunggu; setelah satu frame dipaksa, dialog terbuka | Sebab ditemukan: tab uji tersembunyi saat layar tidur |
+| Probe setelah penjalan diperbaiki (`tests/peramban/cdp.mjs`) | 14 dari 14 putaran: tab terlihat dan frame berjalan | Lulus |
+| Rangkaian peramban penuh kedua | API 29 dari 29; M1 158, M2 103, M3 153, M4 124, M5 106 lulus; M6 106 lulus, 1 gagal (pemeriksaan yang sama) | Gagal pada uji; ditelusuri |
+| Penelusuran pemeriksaan itu | Sesudah uji M5, kartu gerai beroperasi tenant bernilai 2 dan database mencatat 2; uji mengharapkan angka tetap 1. Gerai kedua berasal dari kontrak uji M5 yang sudah diakhiri | Harapan uji keliru; temuan produk TD-98 dicatat |
+| M5 lalu M6 pada database yang sama; M6 pada database baru | M6 107 lulus, 0 gagal pada keduanya | Lulus |
+| Rangkaian peramban penuh ketiga: API | 29 dari 29; 86 operasi divalidasi terhadap OpenAPI 0.9.0 | Lulus |
+| Rangkaian peramban penuh ketiga: M1 sampai M6 | M1 158, M2 103, M3 153, M4 124, M5 106, M6 107 lulus; 0 gagal (751 pemeriksaan); jumlah M1 sampai M5 sama dengan baseline RUN-20261223-07; galat konsol: tidak ada | Lulus |
+| NFR-01 pencarian, filter dan peta (100 percobaan per jalur) | HTTP p95 tertinggi 28,6 ms; lapisan peta p95 117 ms (maksimum 1.139 ms saat dingin); peta jelajah di peramban p50 435 ms, p95 468 ms; peta analisis p50 193 ms, p95 540 ms | Lulus pada lingkungan lokal |
+| NFR-02 matching (30 brief, 5.924 kandidat) | p50 437 ms, p95 546 ms, maksimum 853 ms | Lulus pada lingkungan lokal |
+| Volume 500 kontrak, sebelum perbaikan | Dashboard dealer p50 421 ms; halaman gerai p50 258 ms dan 4,1 MB; daftar kontrak p50 59 ms | Diukur |
+| Volume 500 kontrak, sesudah perbaikan (DEC-426) | Dashboard dealer p50 30,5 ms, p95 36,2 ms; halaman gerai p50 42 ms, p95 53 ms, 559 kB; daftar kontrak p50 23,7 ms; pipeline p50 75,8 ms; halaman laporan p50 275 ms, p95 363 ms | Lulus |
+| Beban 20 klien serentak | API unit p95 131 ms (152 permintaan per detik); dashboard Manager p95 1.874 ms; portofolio nasional p95 1.460 ms; memori 164 MB, puncak 748 MB, 177 MB setelah 30 detik | Diukur; laporan berat di bawah beban dicatat (TD-90) |
+| Kamus ke peramban | 836 dari 4.103 kunci (49 kB, sebelumnya 255 kB) | Lulus |
+| Latihan pemulihan, percobaan pertama | Pemeriksaan berkas melaporkan lulus atas 0 berkas karena salah nama status (`stored`, yang benar `ready`) | Diperbaiki pada skrip |
+| Latihan pemulihan (`scripts/db/recovery-rehearsal.mjs`) | 108 tabel, 291.309 baris, 24 migrasi, 500 kontrak, 14.783 baris audit, 1.500 berkas. Backup 2,8 detik, pemulihan 3,7 detik. Migrasi, jumlah baris, checksum tabel kritis, 877 constraint, 14 trigger, 295 indeks, ekstensi dan SHA-256 berkas sama. Penjaga alokasi ganda menolak salinan alokasi aktif. Satu peristiwa setelah backup tidak ada pada hasil pemulihan | Lulus, 8 dari 8 |
+| Tinjauan responsif, lokalisasi, aksesibilitas dan penanganan galat (`tests/peramban/tinjau-m6.mjs`) | 100 pemuatan dari 25 halaman (publik dan empat peran, dua bahasa, 360 dan 1366 px): tidak ada halaman melebar, isian tanpa label, tindakan tanpa nama, gambar tanpa alt, id ganda atau kunci kamus mentah; fokus keyboard terlihat pada 50 penelusuran; tidak ada jejak galat pada sepuluh pemeriksaan penolakan. Temuan: atribut `lang` tetap `id` pada bahasa Inggris (TD-43); tingkat heading melompat pada dua halaman publik, peta jelajah tanpa h1 pada 360 px, tautan teks setinggi 19 sampai 21 px, dan jalur API tak dikenal menjawab halaman HTML (TD-100) | Lulus sebagian; temuan dicatat |
+
+- Yang tidak dijalankan: UAT bersama pengguna (15 langkah berstatus lulus pada uji otomatis saja); pengukuran pada database cloud dan deployment; ketersediaan (NFR-06); pembaca layar dan uji kontras warna; latihan pemulihan pada penyimpanan cloud; uji beban di atas 20 klien; sepuluh operasi API (enam tertahan, empat belum diuji).
+- Catatan: tidak ada pemeriksaan yang dihapus atau dilonggarkan untuk meluluskan uji. Perbaikan pada uji tercatat pada baris masing-masing. Hasil ukur lengkap di `var/perf/*.json` (tidak masuk repository).
+- Reviewer dan tanggal penerimaan: belum ditinjau.

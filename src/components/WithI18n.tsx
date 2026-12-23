@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { getLocale } from "@/lib/i18n";
-import { dictionaries } from "@/shared/i18n/index";
+import { clientMessages } from "@/shared/i18n/client";
 import I18nProvider from "./I18nProvider";
 
 /**
@@ -9,5 +9,5 @@ import I18nProvider from "./I18nProvider";
  */
 export default async function WithI18n({ children }: { children: ReactNode }) {
   const locale = await getLocale();
-  return <I18nProvider locale={locale} messages={dictionaries[locale]}>{children}</I18nProvider>;
+  return <I18nProvider locale={locale} messages={clientMessages(locale)}>{children}</I18nProvider>;
 }

@@ -7,7 +7,9 @@ import { SpecForm } from "@/components/workspace/SpecForm";
 import { readable } from "@/lib/access";
 import { requestContext, requireRole } from "@/lib/auth";
 import { cx, tombol } from "@/lib/gaya";
+import { Pager } from "@/components/workspace/commercial";
 import { getT } from "@/lib/i18n";
+import { pageOf } from "@/lib/paging";
 import { type Candidate, listCandidates, listOpportunities, listOwners, type OpportunitySummary, PIPELINE_COLUMNS } from "@/modules/pipeline/index";
 import { PAGE_ROLES } from "@/modules/platform/index";
 import { formatCurrency, formatDate, formatNumber } from "@/shared/i18n/index";
@@ -17,7 +19,7 @@ import { formatCurrency, formatDate, formatNumber } from "@/shared/i18n/index";
  * by lifecycle state, and the candidates that matching found. A candidate is not an opportunity:
  * it becomes one only when a person promotes it with a period, an owner and a next action.
  */
-export default async function PipelinePage({ searchParams }: { searchParams: Promise<{ view?: string; closed?: string }> }) {
+export default async function PipelinePage({ searchParams }: { searchParams: Promise<{ view?: string; closed?: string; hal?: string }> }) {
   const actor = await requireRole([...PAGE_ROLES["/dashboard/pipeline"]], "/dashboard/pipeline");
   const t = await getT();
   const query = await searchParams;
@@ -26,7 +28,11 @@ export default async function PipelinePage({ searchParams }: { searchParams: Pro
   const nfr = actor.role === "officer" || actor.role === "manager";
   const dealer = actor.role === "dealer";
   const mayPromote = nfr || (actor.role === "tenant" && actor.isPic);
-  const all = (await readable(async () => listOpportunities(actor, { limit: 200 }, ctx)))?.items ?? [];
+  // The two hundred cases that changed last. When there are more, the page says so (M6.5): the cap used to be silent.
+  const read = await readable(async () => listOpportunities(actor, { limit: 200 }, ctx));
+  const all = read?.items ?? [];
+  const capped = (read?.next ?? null) !== null;
+  const shown = pageOf(all, query.hal);
   const open = all.filter((o) => !["won", "lost", "cancelled"].includes(o.state));
   const closed = all.filter((o) => ["lost", "cancelled"].includes(o.state));
   const candidates = mayPromote ? (await readable(async () => listCandidates(actor, {}, ctx))) ?? [] : [];
@@ -78,15 +84,16 @@ export default async function PipelinePage({ searchParams }: { searchParams: Pro
                   {o.closedReasonCode && <span className="block text-xs text-abu">{t.dynamic(`pipeline.reason.${o.closedReasonCode}`)}</span>}</li>)}</ul>
               </details>
             )}
+            {capped && <p className="mt-2 text-xs text-abu" data-list-capped>{t("pipeline.list_capped", { count: all.length })}</p>}
           </Card>
         ) : (
           <Card title={t("pipeline.list_title", { count: all.length })} description={t("pipeline.list_text", { open: open.length })}>
             {all.length === 0 ? <EmptyState icon="kanban" title={t("pipeline.empty")}>{t.dynamic(`pipeline.empty_${dealer ? "dealer" : "other"}`)}</EmptyState> : (
               <div className="relative overflow-x-auto">
-                <table className="w-full min-w-[920px] border-collapse" data-opportunity-list>
+                <table className="w-full min-w-[920px] border-collapse" data-opportunity-list data-total={all.length} data-page={shown.page} data-capped={capped}>
                   <thead><tr><th className={tableHead}>{t("pipeline.col_case")}</th><th className={tableHead}>{t("pipeline.col_units")}</th><th className={tableHead}>{t("pipeline.col_state")}</th><th className={tableHead}>{t("pipeline.col_period")}</th><th className={tableHead}>{t("pipeline.col_rent")}</th><th className={tableHead}>{t("pipeline.col_next")}</th><th className={tableHead}></th></tr></thead>
                   <tbody>
-                    {all.map((o) => (
+                    {shown.rows.map((o) => (
                       <tr key={o.id} data-opportunity={o.id} data-state={o.state}>
                         <td className={tableCell}><span className="font-semibold">{o.brand.name} • {o.format.name}</span> {o.synthetic && <SyntheticBadge t={t} />}<span className="block text-xs text-abu">{nfr ? `${o.organization.name} • ` : ""}{t.dynamic(`pipeline.source.${o.leadSource}`)}</span></td>
                         <td className={tableCell}>{o.units.map((u) => <span key={u.id} className={cx("block text-sm", u.state !== "active" && "text-abu line-through")}>{u.code} <span className="text-xs text-abu">• {u.stationName}</span></span>)}
@@ -102,6 +109,8 @@ export default async function PipelinePage({ searchParams }: { searchParams: Pro
                 </table>
               </div>
             )}
+            <Pager page={shown.page} pageSize={shown.pageSize} total={shown.total} t={t} href={(p) => `/dashboard/pipeline${p > 1 ? `?hal=${p}` : ""}`} />
+            {capped && <p className="mt-2 text-xs text-abu" data-list-capped>{t("pipeline.list_capped", { count: all.length })}</p>}
           </Card>
         )}
 

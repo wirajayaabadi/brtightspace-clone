@@ -2,6 +2,44 @@
 
 Perubahan dicatat per tanggal, yang terbaru di atas. Setiap entri menyebut milestone, ID requirement bila ada, dan bukti di EVIDENCE.md. Perubahan yang belum diuji ditandai demikian.
 
+## 2026-12-23 • M6 • Performance Monitoring, Business Intelligence & Stabilization (Release 2)
+
+Bukti RUN-20261223-09. Laporan di `milestones/M6.md` bagian 8, tinjauan dan keputusan kesiapan di `RELEASE_2_REVIEW.md` (CONDITIONALLY READY). Dikerjakan dan diuji pada database lokal. Belum di-commit, belum dipasang pada database cloud dan belum di-push: menunggu keputusan pengguna.
+
+### Ditambahkan
+
+- Outlet Performance Monitoring (BI-01, BI-05): onboarding gerai, tanggal buka aktual, status operasional, observasi manual, pemantauan kontrak, pengingat akhir kontrak, minat perpanjangan, retensi, riwayat ekspansi, isu komersial. Omzet tenant opsional dan privat.
+- Economic Contribution (BI-03): hak Pertamina per kontrak, peristiwa ekonomi dengan referensi pembayaran, rekonsiliasi dua sumber, penahanan dan keputusan Manager. Empat jenis nilai terpisah: estimasi, simulasi, kontrak, realisasi. Sewa DODO tidak dihitung sebagai pendapatan Pertamina.
+- Business Intelligence (BI-02, BI-06, G07): dashboard per peran (NFR Manager 10 bagian, NFR Officer 6, Dealer Owner 7, Corporate Tenant 9), laporan portofolio dengan penyebut, pengecualian, tanggal acuan dan rincian kota ke SPBU, laporan pipeline per cohort. Tanggal sebelum catatan pertama menjawab `history_unavailable`.
+- Business Attribution (BI-04): Generated, Assisted, Organic, Unknown dari sumber lead dan jejak; ukuran bisnis dengan penyebut; kontribusi inkremental dinyatakan tidak dapat diestimasi.
+- Modul `src/modules/monitoring`. Migrasi 0022 sampai 0024 (11 tabel). Enam operasi kontrak API; 86 dari 96 operasi tersedia.
+- Halaman workspace Outlet & pemantauan (`/dashboard/outlets`) dan Laporan & BI (`/dashboard/reports`); bagian pemantauan dan kontribusi ekonomi pada halaman kontrak. Teks dua bahasa pada `id-m6.ts` dan `en-m6.ts`.
+- Uji: 33 uji unit, 37 uji integrasi (termasuk lima flow F01 sampai F05 ujung ke ujung), satu uji API, uji peramban M6 (107 pemeriksaan).
+- Alat ukur dan stabilisasi: `scripts/perf/` (HTTP, dashboard, matching, beban, peramban, data volume), `scripts/db/recovery-rehearsal.mjs`, `tests/peramban/tinjau-m6.mjs`, `scripts/docs/erd-m6.py`.
+- Dokumen: `RELEASE_2_REVIEW.md`, `TEST_REPORT.md`, `PERFORMANCE_REPORT.md`, `KNOWN_LIMITATIONS.md`, `USER_GUIDE.md`, `API_M6.md`, `ERD_M6.md`.
+
+### Diubah
+
+- Kinerja, atas temuan pengukuran: hanya keluarga kunci kamus untuk komponen klien yang dikirim ke peramban (836 dari 4.103 kunci; halaman workspace 77 sampai 93% lebih kecil pada bagian itu); daftar gerai, kontrak, isu, riwayat dan pipeline 50 baris per halaman; halaman pipeline memberi tahu bila lebih dari 200 peluang; kueri tarif dashboard dealer memakai indeks parsial (p50 421 ms menjadi 31 ms pada 500 kontrak); pengelompokan laporan menambah di tempat.
+- Halaman `/dashboard` menampilkan dashboard menurut peran. Teks lingkup workspace diperbarui.
+- `npm run db:expiries` dan tombol pemeriksaan berkala juga mengirim pengingat akhir kontrak, satu kali per ambang.
+- Pencatatan pembukaan dari halaman kontrak membuat gerainya.
+- Uji `15-bidding`: pernyataan yang tidak stabil diperbaiki (UUID dibuang sebelum mencari deret digit). Uji `20-economics` membaca parameter fee yang aktif.
+- Penjalan uji peramban (`tests/peramban/cdp.mjs`): tab uji dijaga tetap terlihat, karena saat layar mesin tidur bagian halaman yang di-stream tidak ditampilkan dan uji gagal secara acak (TD-99). Satu pemeriksaan `uji-m6.mjs` yang memakai angka tetap kini membandingkan layar dengan catatan database.
+- Register: enam baris BI pada RTM lulus; enam baris M1 dan M2 yang menunggu operasi milestone belakang diperiksa ulang dan lulus; CT-089 dan CT-092 sampai CT-096 lulus; NFR-01 sampai NFR-10 diisi hasil ukur; `UAT.csv` memuat pemetaan uji otomatis; G07 ditutup dengan asumsi kerja.
+- `DECISIONS.md` DEC-418 sampai DEC-427; `TECHNICAL_DEBT.md` TD-88 sampai TD-100, TD-29 selesai, TD-76 sebagian; `DEMO_GUIDE.md` bagian 8 dan 9; `FINANCIAL_METHODOLOGY.md` bagian 12; README dan `db/README.md`.
+
+### Tidak diubah
+
+- Berkas OpenAPI 0.9.0. Penyimpangan M6 (butir 52 sampai 59) dicatat pada `API_M6.md`.
+- Database cloud dan deployment.
+- Parameter: seluruhnya tetap berlabel demo. Tidak ada keputusan yang diubah menjadi terkonfirmasi.
+
+### Temuan terbuka
+
+- Status gerai hanya berubah lewat observasi orang: gerai dari kontrak yang sudah berakhir atau diakhiri tetap terhitung beroperasi sampai dicatat tutup (TD-98, perlu keputusan).
+- Tinjauan aksesibilitas: atribut `lang` tidak mengikuti bahasa (TD-43), heading dan ukuran target sentuh, jalur API tak dikenal menjawab HTML (TD-100).
+
 ## 2026-12-23 • M5 • Commercial Transactions
 
 Bukti RUN-20261223-07. Laporan di `milestones/M5.md` bagian 8. Dikerjakan dan diuji pada database lokal. Pada hari yang sama, atas instruksi pengguna: di-commit (`0d383a2`), migrasi 0018 sampai 0021 dipasang pada database cloud, lalu di-push (RUN-20261223-08).

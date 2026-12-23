@@ -1,4 +1,4 @@
-// Contract checks for the M1 to M5 operations of /api/v1, over HTTP against the test instance.
+// Contract checks for the M1 to M6 operations of /api/v1, over HTTP against the test instance.
 // Started by tests/peramban/jalankan.mjs (npm run test:api). Synthetic accounts only; passwords are never printed.
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import { BRAND, CELL, FORMAT, UNIT } from "../../scripts/db/seed.mjs";
 import { PASSWORD as FIXTURE_PASSWORD } from "../integration/helpers.mjs";
 import { briefFor, caseOf, makeUnit, pdfBytes, reservedCase, smallMarketGroup, verifiedTenant } from "../integration/m5-helpers.mjs";
+import { contractFromLead } from "../integration/m6-helpers.mjs";
 import { listSandboxMail } from "../../src/modules/platform/index.ts";
 import { closePool, db } from "../../src/shared/db.ts";
 
@@ -1362,6 +1363,193 @@ test("M5 contracts: drafted from the hold, approved by three sides on one docume
   assert.equal(await doubleBooked(), 0);
 });
 
+// ---------------------------------------------------------------------------------------------
+// M6 • Monitoring, economic contribution, attribution and reports. The rules are covered against
+// the use cases in tests/integration/19 to 21; here the six operations of the contract are called
+// with their headers, their refusals and their response schemas.
+test("M6 monitoring and reports: an opening apart from the signature, one fee reported twice is one event, attribution needs its trail, reports carry their denominator (CT-089, CT-092 .. CT-096; BI-01 .. BI-06, AC-085 .. AC-090, G07)", async () => {
+  const { officer, dealer, admin, tenant: stranger } = M4;
+  const manager = await signIn("manager.uji@brightspace.test");
+  const { A, a } = await m5Fixture();
+  const today = isoDay(new Date());
+  const dayBefore = (d) => isoDay(new Date(Date.parse(`${d}T00:00:00Z`) - 86_400_000));
+  const u1 = await makeUnit(S1, "API-M6A", 48 * M), u2 = await makeUnit(S1, "API-M6B", 48 * M);
+  const brief = (await briefFor(A.actor, A.brandId, "Gerai API M6", [u1, u2])).briefId;
+  const report = async (route, session = officer) => call("GET", route, { session });
+  const before = { pipeline: (await db.query("SELECT 1 FROM opportunity LIMIT 1")).length ? (await report("/reports/pipeline")).body : { proposed: 0, won: 0, opened: 0, unknown: 0 }, portfolio: (await report("/reports/portfolio")).body };
+
+  // Two active contracts: an old lead helped by a proposal, and a lead whose origin nobody stated.
+  const first = await contractFromLead(A.actor, brief, u1, "nfr_outbound", { rent: 48 * M });
+  const second = await contractFromLead(A.actor, brief, u2, "other", { rent: 48 * M });
+  const current = async (id = first.id) => match("contract", id);
+
+  // AC-085: signed and active, and still not an opened outlet.
+  const signed = (await report("/reports/pipeline")).body;
+  assert.deepEqual([signed.won - before.pipeline.won, signed.opened - before.pipeline.opened, signed.proposed - before.pipeline.proposed], [2, 0, 2]);
+
+  // CT-089 POST /contracts/{id}/openings
+  const openings = `/contracts/${first.id}/openings`;
+  const open = (session, body, headers) => call("POST", openings, { session, body, headers });
+  assertError(await call("POST", openings, { body: { opened: today } }), 401, "unauthenticated");
+  assert.equal((await open(a, { opened: today })).status, 400);
+  assertError(await open(stranger, { opened: today }, await current()), 404, "not_found");
+  assertError(await open(admin, { opened: today }, await current()), 403, "forbidden");
+  assertError(await open(a, { opened: today }, STALE), 412, "version_mismatch");
+  const future = await open(a, { opened: isoDay(new Date(Date.now() + 3 * 86_400_000)) }, await current());
+  assertError(future, 422, "invalid_input");
+  assert.deepEqual(future.body.fields, ["opened"]);
+  const wrongOutlet = await open(a, { opened: today, outlet: crypto.randomUUID() }, await current());
+  assertError(wrongOutlet, 422, "invalid_input");
+  assert.deepEqual(wrongOutlet.body.fields, ["outlet"]);
+  assert.equal((await db.query("SELECT count(*)::int AS n FROM opening WHERE contract_id = $1", [first.id]))[0].n, 0);
+  // The tenant of the contract records its own opening.
+  const idem = key(), headers = await current();
+  const opened = await call("POST", openings, { session: a, body: { opened: today }, headers, idempotencyKey: idem });
+  assert.equal(opened.status, 201, JSON.stringify(opened.body));
+  const replayed = await call("POST", openings, { session: a, body: { opened: today }, headers, idempotencyKey: idem });
+  assert.deepEqual([replayed.body, replayed.headers.get("idempotent-replay")], [opened.body, "true"]);
+  assertError(await open(dealer, { opened: today }, await current()), 409, "contract_state");
+  const outlet = (await db.query("SELECT id, status, to_char(opened_on, 'YYYY-MM-DD') AS opened FROM outlet WHERE contract_id = $1", [first.id]))[0];
+  assert.deepEqual([outlet.status, outlet.opened, (await db.query("SELECT status FROM contract WHERE id = $1", [first.id]))[0].status], ["operating", today, "active"]);
+  const afterOpening = (await report("/reports/pipeline")).body;
+  // Opened now, and not yet classified: reported with the unknown ones.
+  assert.deepEqual([afterOpening.opened - signed.opened, afterOpening.won - signed.won, afterOpening.unknown - signed.unknown], [1, 0, 1]);
+
+  // CT-094 POST /outlets/{id}/observations
+  const observations = `/outlets/${outlet.id}/observations`;
+  const observe = (session, body, headers) => call("POST", observations, { session, body, headers });
+  const outletVersion = async () => match("outlet", outlet.id);
+  const seen = { observed: today, status: "operating" };
+  assertError(await call("POST", observations, { body: seen }), 401, "unauthenticated");
+  assert.equal((await observe(dealer, seen)).status, 400);
+  assertError(await observe(stranger, seen, await outletVersion()), 404, "not_found");
+  assertError(await observe(admin, seen, await outletVersion()), 403, "forbidden");
+  assertError(await observe(dealer, seen, STALE), 412, "version_mismatch");
+  const badStatus = await observe(dealer, { ...seen, status: "ramai" }, await outletVersion());
+  assertError(badStatus, 422, "invalid_input");
+  assert.deepEqual(badStatus.body.fields, ["status"]);
+  // AC-089: saved without a turnover figure, and the gap is stored as a gap.
+  const plain = await observe(dealer, { ...seen, note: "Uji kontrak: buka normal." }, await outletVersion());
+  assert.equal(plain.status, 201, JSON.stringify(plain.body));
+  assert.deepEqual((await db.query("SELECT turnover, turnover_period, side FROM outlet_observation WHERE id = $1", [plain.body.observation]))[0], { turnover: null, turnover_period: null, side: "dealer" });
+  // Only the tenant states its turnover: the same figure sent by the mandate holder or by NFR is refused.
+  for (const notTenant of [dealer, officer]) {
+    const refused = await observe(notTenant, { ...seen, turnover: 90 * M, turnoverPeriod: "month" }, await outletVersion());
+    assertError(refused, 422, "invalid_input");
+    assert.deepEqual(refused.body.fields, ["turnover"]);
+  }
+  const own = await observe(a, { ...seen, turnover: 90 * M, turnoverPeriod: "month" }, await outletVersion());
+  assert.equal(own.status, 201, JSON.stringify(own.body));
+  assert.deepEqual((await db.query("SELECT turnover::float8 AS turnover, turnover_shared FROM outlet_observation WHERE id = $1", [own.body.observation]))[0], { turnover: 90 * M, turnover_shared: false });
+
+  // CT-092 POST /contracts/{id}/economic-events
+  const events = `/contracts/${first.id}/economic-events`;
+  const record = (session, body, headers) => call("POST", events, { session, body, headers });
+  const fee = { kind: "management_fee", amount: 6 * M, source: "pertamina_retail", reference: "PR-API-0001", booked: today };
+  assertError(await call("POST", events, { body: fee }), 401, "unauthenticated");
+  assert.equal((await record(officer, fee)).status, 400);
+  for (const notNfr of [a, dealer, admin]) assertError(await record(notNfr, fee, await current()), 403, "forbidden");
+  assertError(await record(officer, fee, STALE), 412, "version_mismatch");
+  const asText = await record(officer, { ...fee, amount: "6000000" }, await current());
+  assertError(asText, 422, "invalid_input");
+  assert.deepEqual(asText.body.fields, ["amount"]);
+  const early = await record(officer, { ...fee, booked: "2020-01-01" }, await current());
+  assertError(early, 422, "invalid_input");
+  assert.deepEqual(early.body.fields, ["booked"]);
+  assert.equal((await db.query("SELECT count(*)::int AS n FROM economic_event WHERE contract_id = $1", [first.id]))[0].n, 0);
+  const contribution = async () => (await report("/reports/portfolio")).body.contribution;
+  const base = await contribution();
+  // AC-087: the payment to Pertamina Retail, then its report to PPN. One event, one receipt of the Group.
+  const paid = await record(officer, fee, await current());
+  assert.deepEqual([paid.status, paid.body.state], [201, "confirmed"], JSON.stringify(paid.body));
+  const reported = await record(manager, { ...fee, source: "ppn", reference: "PPN-API-0001" }, await current());
+  assert.deepEqual([reported.status, reported.body], [201, { event: paid.body.event, state: "confirmed" }]);
+  assert.equal((await db.query("SELECT count(*)::int AS n FROM economic_event WHERE contract_id = $1", [first.id]))[0].n, 1);
+  assert.equal(await contribution() - base, 6 * M);
+  // The same report again, with a new key: still the same event, nothing added.
+  assert.deepEqual((await record(officer, fee, await current())).body, { event: paid.body.event, state: "confirmed" });
+  assert.equal(await contribution() - base, 6 * M);
+  // A reference names one payment: not also a fee of another contract, and not another amount.
+  const onOther = await call("POST", `/contracts/${second.id}/economic-events`, { session: officer, body: fee, headers: await current(second.id) });
+  assertError(onOther, 409, "conflict");
+  assertError(await record(officer, { ...fee, amount: 7 * M }, await current()), 409, "conflict");
+  // A third source with another amount: the event is held and leaves the contribution until a Manager decides.
+  const mismatch = await record(officer, { ...fee, source: "bank", reference: "TRX-API-0001", amount: 5 * M }, await current());
+  assert.deepEqual([mismatch.status, mismatch.body], [201, { event: paid.body.event, state: "held" }]);
+  assert.equal(await contribution() - base, 0);
+  assert.equal((await db.query("SELECT kind, status FROM commercial_issue WHERE event_id = $1", [paid.body.event]))[0].kind, "reconciliation");
+  assertError(await call("POST", `/contracts/${crypto.randomUUID()}/economic-events`, { session: officer, body: fee, headers: ANY }), 404, "not_found");
+
+  // CT-093 POST /openings/{id}/attribution
+  const attribution = `/openings/${opened.body.opening}/attribution`;
+  const classify = (session, body, headers) => call("POST", attribution, { session, body, headers });
+  const assisted = { channel: "assisted", reason: "Uji kontrak: lead lama, proposal lewat platform diterima tenant." };
+  assertError(await call("POST", attribution, { body: assisted }), 401, "unauthenticated");
+  assert.equal((await classify(officer, assisted)).status, 400);
+  for (const notNfr of [a, dealer, admin]) assertError(await classify(notNfr, assisted, ANY), 403, "forbidden");
+  assertError(await classify(officer, assisted, STALE), 412, "version_mismatch");
+  // AC-088: a classification the trail does not support is refused, and nothing is stored.
+  const generated = await classify(officer, { ...assisted, channel: "generated" }, ANY);
+  assertError(generated, 422, "invalid_input");
+  assert.deepEqual(generated.body.fields, ["channel"]);
+  const noReason = await classify(officer, { channel: "assisted" }, ANY);
+  assertError(noReason, 422, "invalid_input");
+  assert.deepEqual(noReason.body.fields, ["reason"]);
+  assert.equal((await db.query("SELECT count(*)::int AS n FROM attribution WHERE opening_id = $1", [opened.body.opening]))[0].n, 0);
+  const decided = await classify(officer, assisted, ANY);
+  assert.deepEqual([decided.status, decided.body], [200, { state: "assisted" }], JSON.stringify(decided.body));
+  // A later decision needs the version after the first one.
+  assertError(await classify(manager, { channel: "unknown", reason: "Uji kontrak: ditinjau ulang oleh Manager." }, ANY), 412, "version_mismatch");
+  assertError(await call("POST", `/openings/${crypto.randomUUID()}/attribution`, { session: officer, body: assisted, headers: ANY }), 404, "not_found");
+  // The lead without a trail: only "unknown" is accepted.
+  const secondOpening = await call("POST", `/contracts/${second.id}/openings`, { session: officer, body: { opened: today }, headers: await current(second.id) });
+  assert.equal(secondOpening.status, 201, JSON.stringify(secondOpening.body));
+  const other = `/openings/${secondOpening.body.opening}/attribution`;
+  assertError(await call("POST", other, { session: officer, body: assisted, headers: ANY }), 422, "invalid_input");
+  assert.deepEqual((await call("POST", other, { session: officer, body: { channel: "unknown", reason: "Uji kontrak: sumber lead tidak dicatat." }, headers: ANY })).body, { state: "unknown" });
+
+  // CT-096 GET /reports/pipeline
+  assertError(await call("GET", "/reports/pipeline"), 401, "unauthenticated");
+  for (const notNfr of [a, dealer, admin]) assertError(await report("/reports/pipeline", notNfr), 403, "forbidden");
+  const cohort = await report(`/reports/pipeline?start=${today}&end=${today}`);
+  assert.equal(cohort.status, 200, JSON.stringify(cohort.body));
+  const all = (await report("/reports/pipeline")).body;
+  // Two opened; one assisted, one unknown: the unknown one is the only opening without a supported classification.
+  assert.deepEqual([all.won - before.pipeline.won, all.opened - before.pipeline.opened, all.unknown - before.pipeline.unknown, all.proposed - before.pipeline.proposed], [2, 2, 1, 2]);
+  const firstDay = (await db.query("SELECT to_char(min(created_at)::date, 'YYYY-MM-DD') AS d FROM opportunity"))[0].d;
+  // AC-090: a window that ends before the first record has no data. It is not answered with zeros.
+  assertError(await report(`/reports/pipeline?start=${dayBefore(dayBefore(firstDay))}&end=${dayBefore(firstDay)}`), 422, "history_unavailable");
+  assert.equal((await report(`/reports/pipeline?start=${today}&end=${dayBefore(today)}`)).status, 422);
+  const badDay = await report("/reports/pipeline?start=kemarin");
+  assertError(badDay, 422, "invalid_input");
+  assert.deepEqual(badDay.body.fields, ["start"]);
+
+  // CT-095 GET /reports/portfolio
+  assertError(await call("GET", "/reports/portfolio"), 401, "unauthenticated");
+  for (const notNfr of [a, dealer, admin]) assertError(await report("/reports/portfolio", notNfr), 403, "forbidden");
+  const portfolio = await report(`/reports/portfolio?asOf=${today}`);
+  assert.equal(portfolio.status, 200, JSON.stringify(portfolio.body));
+  // AC-086: the figure comes with its denominator, what was left out of it and the day it is read on.
+  const units = (await db.query("SELECT count(*)::int AS n FROM unit WHERE lifecycle = 'active'"))[0].n;
+  assert.equal(portfolio.body.eligible + portfolio.body.excluded, units);
+  assert.equal(portfolio.body.occupied <= portfolio.body.eligible, true);
+  assert.match(portfolio.body.basis, /verified_eligible_units_on_reference_date/);
+  assert.equal(portfolio.body.basis.endsWith(`as of ${today}`), true);
+  const region = await report("/reports/portfolio?region=kota-simulasi");
+  assert.equal(region.status, 200, JSON.stringify(region.body));
+  assert.equal(region.body.eligible + region.body.excluded <= units, true);
+  const noRegion = await report("/reports/portfolio?region=kota-yang-tidak-ada");
+  assertError(noRegion, 422, "invalid_input");
+  assert.deepEqual(noRegion.body.fields, ["region"]);
+  const inventoryStart = (await db.query("SELECT to_char(least((SELECT min(created_at)::date FROM unit), (SELECT min(observed_on) FROM occupancy)), 'YYYY-MM-DD') AS d"))[0].d;
+  assertError(await report(`/reports/portfolio?asOf=${dayBefore(inventoryStart)}`), 422, "history_unavailable");
+  const tomorrow = await report(`/reports/portfolio?asOf=${isoDay(new Date(Date.now() + 2 * 86_400_000))}`);
+  assertError(tomorrow, 422, "invalid_input");
+  assert.deepEqual(tomorrow.body.fields, ["asOf"]);
+  // No report carries a turnover figure or a party's private input.
+  for (const r of [portfolio, region, cohort]) assert.doesNotMatch(JSON.stringify(r.body), /turnover|90000000/);
+});
+
 test("no response carries a password, a hash or a token digest", async () => {
   const admin = await signIn("admin.uji@brightspace.test");
   for (const r of [await call("GET", "/me", { session: admin }), await call("GET", "/stations?number=99000", { session: admin })]) {
@@ -1369,16 +1557,16 @@ test("no response carries a password, a hash or a token digest", async () => {
   }
 });
 
-test("every implemented M1 to M5 operation returned a success response that matches its OpenAPI schema", () => {
+test("every implemented M1 to M6 operation returned a success response that matches its OpenAPI schema", () => {
   assert.deepEqual([...validated].sort(), [
     "GET /assessments/{id}", "GET /contracts/{id}", "GET /files/{id}/access", "GET /issues", "GET /jobs/{id}", "GET /matching/runs/{id}/results", "GET /me", "GET /opportunities", "GET /opportunities/{id}", "GET /organizations", "GET /plans/{id}",
-    "GET /proposals/{id}", "GET /rounds/{id}", "GET /rounds/{id}/offers", "GET /simulations/{id}/metrics", "GET /stations", "GET /stations/{id}",
+    "GET /proposals/{id}", "GET /reports/pipeline", "GET /reports/portfolio", "GET /rounds/{id}", "GET /rounds/{id}/offers", "GET /simulations/{id}/metrics", "GET /stations", "GET /stations/{id}",
     "GET /stations/{id}/best-use", "GET /stations/{id}/catchment", "GET /templates", "GET /threads/{id}/messages", "GET /units", "GET /units/{id}", "PATCH /me/profile",
     "POST /accounts/{id}/status", "POST /assessments", "POST /auth/activate", "POST /auth/login", "POST /auth/logout", "POST /auth/recovery", "POST /auth/reset",
     "POST /brands/{id}/formats", "POST /brands/{id}/reviews", "POST /briefs/{id}/confirm", "POST /claims", "POST /claims/{id}/review", "POST /consents/{id}/revoke",
-    "POST /contracts", "POST /contracts/{id}/activate", "POST /contracts/{id}/approvals", "POST /contracts/{id}/documents", "POST /contracts/{id}/end", "POST /contracts/{id}/renewals", "POST /files", "POST /files/{id}/complete",
+    "POST /contracts", "POST /contracts/{id}/activate", "POST /contracts/{id}/approvals", "POST /contracts/{id}/documents", "POST /contracts/{id}/economic-events", "POST /contracts/{id}/end", "POST /contracts/{id}/openings", "POST /contracts/{id}/renewals", "POST /files", "POST /files/{id}/complete",
     "POST /formats/{id}/briefs", "POST /invitations", "POST /matches/{id}/feedback", "POST /matching/runs", "POST /offer-versions/{id}/approvals", "POST /offer-versions/{id}/award", "POST /offer-versions/{id}/withdraw",
-    "POST /offers", "POST /offers/{id}/revisions", "POST /opportunities", "POST /opportunities/{id}/transitions", "POST /organizations/{id}/pic-transfers", "POST /partners", "POST /partners/{id}/brands",
+    "POST /offers", "POST /offers/{id}/revisions", "POST /openings/{id}/attribution", "POST /opportunities", "POST /opportunities/{id}/transitions", "POST /organizations/{id}/pic-transfers", "POST /outlets/{id}/observations", "POST /partners", "POST /partners/{id}/brands",
     "POST /pic-transfers/{id}/approve", "POST /plans", "POST /plans/{id}/items", "POST /proposals", "POST /proposals/{id}/responses", "POST /proposals/{id}/send", "POST /registrations",
     "POST /reservations", "POST /reservations/{id}/release", "POST /rounds", "POST /rounds/{id}/close", "POST /rounds/{id}/invitations", "POST /rounds/{id}/open", "POST /rubrics",
     "POST /simulations", "POST /simulations/{id}/consents", "POST /stations/{id}/units", "POST /threads", "POST /threads/{id}/messages", "POST /units/{id}/tariffs", "POST /weight-sets",
