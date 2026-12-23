@@ -9,15 +9,16 @@
  * its station, NFR). A right that ended a moment ago no longer opens the file, whatever address the
  * reader kept. Every read and every refusal is logged per file.
  *
- * Content is kept on local disk under FILE_STORAGE_DIR (default var/files), outside the web root
- * and outside the repository. Object storage is a deployment matter (see TECHNICAL_DEBT).
+ * Content is kept by the private store (`shared/private-store.ts`): on local disk under
+ * FILE_STORAGE_DIR (default var/files), outside the web root and outside the repository, or in a
+ * private R2 bucket where the server has no lasting disk. Either way it is reached through this
+ * service only; the store hands out no address of its own.
  */
 import crypto from "node:crypto";
-import fs from "node:fs";
-import path from "node:path";
 import { recordAudit } from "../../../shared/audit.ts";
 import { db, type Db, transaction, type Tx } from "../../../shared/db.ts";
 import { AppError } from "../../../shared/errors.ts";
+import { privateStore } from "../../../shared/private-store.ts";
 import { parse, uuid, z } from "../../../shared/validation.ts";
 import { authorize, type RequestContext, type SessionActor } from "../../platform/index.ts";
 import { opportunityAccess, opportunityScope } from "./opportunities.ts";
@@ -41,13 +42,6 @@ export const UPLOAD_PURPOSES = ["message_attachment", "survey_evidence", "opport
 /** Documents of a contract are uploaded by NFR only, and only in these kinds: a contract text is a PDF, a signed copy a PDF or a scan. */
 export const CONTRACT_UPLOADS: Record<string, readonly string[]> = { contract_document: ["application/pdf"], contract_signed: ["application/pdf", "image/png", "image/jpeg"] };
 
-const storageDir = (): string => path.resolve(/* turbopackIgnore: true */ process.env.FILE_STORAGE_DIR ?? "var/files");
-// The folder is chosen at run time. The `turbopackIgnore` marks below tell the bundler not to trace the project for it.
-const pathOf = (id: string): string => path.join(/* turbopackIgnore: true */ storageDir(), id.slice(0, 2), id);
-function writeBytes(id: string, bytes: Buffer): void {
-  fs.mkdirSync(path.dirname(pathOf(id)), { recursive: true, mode: 0o700 });
-  fs.writeFileSync(pathOf(id), bytes, { mode: 0o600 });
-}
 const sha256 = (bytes: Buffer): string => crypto.createHash("sha256").update(bytes).digest("hex");
 
 const registerSchema = z.object({
@@ -85,7 +79,7 @@ export async function receiveContent(actor: SessionActor, fileId: unknown, bytes
   if (f.state !== "pending" || (f.upload_expires as Date).getTime() <= Date.now()) throw new AppError("file_state");
   if (bytes.length !== Number(f.size_bytes)) throw new AppError("file_rejected", { detail: "size_mismatch" });
   if (!FILE_MEDIA_TYPES[f.media_type as string]?.(bytes)) throw new AppError("file_rejected", { detail: "content_mismatch" });
-  writeBytes(id, bytes);
+  await privateStore().put(id, bytes);
 }
 
 /** Confirms that the content arrived whole (POST /files/{id}/complete). From now on the file can be attached. */
@@ -96,8 +90,8 @@ export async function completeFile(actor: SessionActor, fileId: unknown, ctx: Re
   if (!f || f.owner_account !== actor.accountId) throw new AppError("not_found");
   if (f.state === "ready") return { state: "ready" };
   if (f.state !== "pending") throw new AppError("file_state");
-  if (!fs.existsSync(/* turbopackIgnore: true */ pathOf(id))) throw new AppError("file_state", { detail: "no_content" });
-  const bytes = fs.readFileSync(/* turbopackIgnore: true */ pathOf(id));
+  const bytes = await privateStore().get(id);
+  if (!bytes) throw new AppError("file_state", { detail: "no_content" });
   if (bytes.length !== Number(f.size_bytes)) throw new AppError("file_rejected", { detail: "size_mismatch" });
   await db.query("UPDATE file_object SET state = 'ready', sha256 = $2, completed_at = now() WHERE id = $1 AND state = 'pending'", [id, sha256(bytes)]);
   await recordAudit(db, { action: "file.complete", objectType: "file", objectId: id, actor: { accountId: actor.accountId, role: actor.role }, organizationId: actor.organizationId, outcome: "success", requestId: ctx.requestId, metadata: { purpose: f.purpose as string, size: bytes.length } });
@@ -110,7 +104,7 @@ export async function storeSystemFile(tx: Tx, f: { purpose: "proposal_snapshot" 
     `INSERT INTO file_object (purpose, name, media_type, size_bytes, sha256, state, object_type, object_id, owner_account, organization_id, upload_expires, completed_at)
      VALUES ($1, $2, $3, $4, $5, 'ready', $6, $7, $8, $9, now(), now()) RETURNING id`,
     [f.purpose, f.name, f.mediaType, f.bytes.length, sha256(f.bytes), f.objectType, f.objectId, f.owner, f.organizationId]);
-  writeBytes(row.id, f.bytes);
+  await privateStore().put(row.id, f.bytes);
   return row.id;
 }
 
@@ -198,8 +192,8 @@ export async function fileAccess(actor: SessionActor, fileId: unknown, ctx: Requ
 /** The content, for a reader who has the right at this moment. */
 export async function readFile(actor: SessionActor, fileId: unknown, ctx: RequestContext = {}): Promise<{ file: FileMeta; bytes: Buffer }> {
   const file = await decide(actor, fileId, ctx);
-  if (!fs.existsSync(/* turbopackIgnore: true */ pathOf(file.id))) throw new AppError("file_state", { detail: "content_missing" });
-  const bytes = fs.readFileSync(/* turbopackIgnore: true */ pathOf(file.id));
+  const bytes = await privateStore().get(file.id);
+  if (!bytes) throw new AppError("file_state", { detail: "content_missing" });
   // What is handed out is what was stored.
   if (sha256(bytes) !== file.sha256) throw new AppError("file_state", { detail: "content_changed" });
   return { file, bytes };
@@ -226,5 +220,5 @@ export async function removeFile(actor: SessionActor, fileId: unknown, ctx: Requ
     await tx.query("UPDATE file_object SET state = 'removed', removed_at = now() WHERE id = $1", [id]);
     await recordAudit(tx, { action: "file.remove", objectType: "file", objectId: id, actor: { accountId: actor.accountId, role: actor.role }, organizationId: actor.organizationId, outcome: "success", requestId: ctx.requestId });
   });
-  fs.rmSync(pathOf(id), { force: true });
+  await privateStore().remove(id);
 }

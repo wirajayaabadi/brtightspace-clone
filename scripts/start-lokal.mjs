@@ -17,7 +17,7 @@ const target = new URL(url);
 if (!/\/brightspace_test$/.test(target.pathname) || !["127.0.0.1", "localhost"].includes(target.hostname)) throw new Error("DATABASE_URL_TEST harus menunjuk database brightspace_test pada mesin ini.");
 if (!fs.existsSync(path.join(ROOT, ".next/BUILD_ID"))) throw new Error("Belum ada build. Jalankan `npm run build` lebih dulu.");
 
-const env = { ...process.env, DATABASE_URL: url, APP_BASE_URL: `http://localhost:${PORT}`, FILE_STORAGE_DIR: path.join(ROOT, "var/files-test") };
+const env = { ...process.env, DATABASE_URL: url, APP_BASE_URL: `http://localhost:${PORT}`, FILE_STORAGE: "disk", FILE_STORAGE_DIR: path.join(ROOT, "var/files-test") };
 console.log(`Aplikasi pada database uji lokal: http://localhost:${PORT}  (Ctrl+C untuk berhenti)`);
 const server = spawn(path.join(ROOT, "node_modules/.bin/next"), ["start", "-p", String(PORT)], { cwd: ROOT, env, stdio: "inherit" });
 for (const sinyal of ["SIGINT", "SIGTERM"]) process.once(sinyal, () => server.kill());

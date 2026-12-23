@@ -142,6 +142,7 @@ Diperiksa 23 Desember 2026. Hanya aspek yang berubah terhadap 3.0000.
 | Uji | `HANYA=m6` pada penjalan uji peramban; `tests/integration/22-release2` menjalankan lima flow F01 sampai F05; `tests/peramban/tinjau-m6.mjs` meninjau responsif, bahasa, aksesibilitas dan galat |
 | Kinerja dan pemulihan | Skrip ukur di `scripts/perf/`; latihan backup dan pemulihan `scripts/db/recovery-rehearsal.mjs`, hanya untuk database lokal |
 | Worker dan email | Tetap belum ada. Pemeriksaan berkala pemantauan ikut `npm run db:expiries` |
+| Berkas privat | Sejak 23 Desember 2026 (setelah M6): lapisan penyimpanan `src/shared/private-store.ts` dengan pilihan `disk` (bawaan) dan `r2` (bucket R2 privat, DEC-428). Deployment dan mesin pengembang masih memakai disk sampai `FILE_STORAGE=r2` dan `R2_PRIVATE_BUCKET` diisi. Alat `npm run files:r2` memeriksa bucket dan menyalin berkas lama |
 | Git | M6 di-commit sebagai `b6d40ad` dan di-push ke `origin/main` pada 23 Desember 2026 |
 
 ### 3.0000 Setelah M5
@@ -428,7 +429,7 @@ Sebelum M1 (riwayat). Nomor 1 dan 2 terjawab oleh otorisasi M1 (DEC-338, DEC-343
 | Kebocoran data privat tenant atau harga bid. | Uji akses lintas akun gagal. | Policy terpusat di server, uji negatif per slice, severity S0. |
 | Alokasi ganda. | Uji 50 pasang reservasi serentak gagal. | Ledger sel fisik dan constraint database sejak M2. Sejak M5 diuji: 50 dari 50 pasangan menghasilkan tepat satu penahanan. |
 | Kode dan skema database tidak sejalan pada deployment. | Kode M5 terpasang sebelum migrasi 0018 sampai 0021 ada di database cloud. | Migrasi cloud lebih dulu, lalu push. Keduanya menunggu keputusan pengguna. |
-| Dokumen kontrak hilang pada deployment serverless. | Kontrak ditandatangani pada deployment sebelum berkas dipindah. | TD-81: object storage privat sebelum M5 dipakai di sana. |
+| Dokumen kontrak hilang pada deployment serverless. | Kontrak ditandatangani pada deployment sebelum berkas dipindah. | TD-81: object storage privat sebelum M5 dipakai di sana. Kodenya tersedia sejak 23 Desember 2026 (DEC-428); risiko tetap ada sampai bucket dipasang pada deployment. |
 | Angka laporan dibaca sebagai fakta bisnis. | Occupancy 0 atau nilai kontrak sintetis dikutip di materi. | Setiap angka memuat penyebut, tanggal acuan dan label jenis nilai; data transaksi sintetis berlabel; TD-97. |
 | Kode M6 terpasang sebelum migrasinya. | Kode M6 di-push sebelum migrasi 0022 sampai 0024 ada di database cloud. | Migrasi cloud lebih dulu, lalu push. Dijalankan dalam urutan itu pada 23 Desember 2026 (RUN-20261223-10). |
 | Pulih dari kegagalan belum teruji di luar mesin pengembang. | Lingkungan pilot berjalan tanpa jadwal backup. | Latihan lokal lulus (RUN-20261223-09); TD-96 sebelum pilot. |
@@ -442,7 +443,7 @@ M6 selesai dengan catatan pada lingkungan lokal dan Release 2 ditinjau dengan ke
 2. Selesai 23 Desember 2026: commit, migrasi cloud 0022 sampai 0024, lalu push, dalam urutan itu (RUN-20261223-10). Yang tersisa: mencoba alur M6 pada deployment dengan akun uji coba.
 3. Demo lima flow mengikuti `DEMO_GUIDE.md` bagian 8 dan 9 pada server lokal, lalu UAT U01 sampai U15 bersama pengguna dengan `USER_GUIDE.md`.
 4. Verifikasi unit pada SPBU pilot agar occupancy terukur (TD-97).
-5. Sebelum pilot: object storage privat (TD-81), jadwal backup dan latihan pemulihan pada lingkungan itu (TD-96), zona waktu bisnis (TD-79), pengukuran kinerja pada database cloud (TD-64), cache laporan bila beban menuntut (TD-90).
+5. Sebelum pilot: nyalakan object storage privat (kodenya ada sejak 23 Desember 2026, DEC-428; yang tersisa pada TD-81: bucket dari pengguna, penyalinan berkas lama, percobaan pada deployment, dan jalur unggah di atas 4,5 MB), jadwal backup dan latihan pemulihan pada lingkungan itu (TD-96), zona waktu bisnis (TD-79), pengukuran kinerja pada database cloud (TD-64), cache laporan bila beban menuntut (TD-90).
 
 Riwayat (setelah M5). M5 selesai dengan catatan dan sudah dipasang pada database cloud serta deployment. M6 tidak dimulai sebelum ada instruksi. Urutan yang direkomendasikan saat itu:
 
@@ -505,3 +506,4 @@ Rincian persiapan ada di IMPLEMENTATION_PLAN.md bagian 10.
 | 2026-12-23 | Setelah M5: commit `0d383a2`, migrasi cloud 0018 sampai 0021 dan push dicatat (instruksi pengguna, RUN-20261223-08). Pernyataan "belum di-commit" dan "belum dipasang di cloud" pada ringkasan, tabel milestone, kondisi repository dan langkah berikutnya diganti. |
 | 2026-12-23 | M6 selesai dengan catatan pada lingkungan lokal dan Release 2 ditinjau (CONDITIONALLY READY): ringkasan, status milestone, kondisi repository 3.00000, keputusan nomor 36 sampai 45, risiko dan langkah berikutnya ditambahkan (RUN-20261223-09). Isi sebelum M6 dipertahankan sebagai riwayat. |
 | 2026-12-23 | Setelah M6: commit `b6d40ad`, migrasi cloud 0022 sampai 0024 dan push dicatat (instruksi pengguna, RUN-20261223-10). Pernyataan "belum di-commit" dan "belum dipasang di cloud" pada kepala dokumen, ringkasan, tabel milestone, kondisi repository, keputusan nomor 44 dan langkah berikutnya diganti. |
+| 2026-12-23 | Setelah M6: penyimpanan berkas privat di bucket R2 privat ditambahkan ke kode atas instruksi pengguna (DEC-428, RUN-20261223-11). Baris berkas privat pada 3.00000, risiko dokumen kontrak dan langkah nomor 5 diperbarui. Belum dinyalakan: menunggu bucket dari pengguna. |

@@ -173,7 +173,26 @@ Untuk host seperti itu, sertifikat diberikan lewat variabel lingkungan:
 | `DATABASE_CA_CERT` | Isi `var/supabase-ca.crt` sebagai teks PEM, atau base64-nya (`base64 -i var/supabase-ca.crt`) |
 | `DATABASE_POOL_MAX` | Jumlah koneksi per proses. Pada serverless gunakan angka kecil (misalnya 3): session pooler membatasi jumlah koneksi dan setiap instans membuka pool sendiri |
 | `APP_BASE_URL` | Alamat deployment |
-| `FILE_STORAGE_DIR` | Folder yang dapat ditulis. Di Vercel hanya `/tmp` yang dapat ditulis, dan isinya tidak bertahan |
+| `FILE_STORAGE` | `r2` agar berkas privat (dokumen kontrak, PDF proposal, lampiran) disimpan di bucket R2 privat. Tanpa ini berkas ditulis ke folder, dan di Vercel folder itu tidak bertahan |
+| `R2_PRIVATE_BUCKET` | Nama bucket privat. Harus berbeda dari `R2_BUCKET` (foto) dan tidak punya akses publik |
+| `R2_PRIVATE_ACCESS_KEY_ID`, `R2_PRIVATE_SECRET_ACCESS_KEY` | Opsional. Bila kosong dipakai `R2_ACCESS_KEY_ID` dan `R2_SECRET_ACCESS_KEY`, yang tokennya harus berizin baca dan tulis objek pada bucket privat |
+| `FILE_STORAGE_DIR` | Hanya untuk `FILE_STORAGE=disk`: folder yang dapat ditulis. Di Vercel hanya `/tmp` yang dapat ditulis, dan isinya tidak bertahan |
+
+Berkas privat di bucket R2 (DEC-428). Urutan memasangnya:
+
+1. Buat satu bucket R2 baru khusus berkas privat. Jangan nyalakan akses publik maupun alamat `r2.dev` untuknya.
+2. Pastikan token R2 berizin baca dan tulis objek pada bucket itu, atau buat token terpisah untuk `R2_PRIVATE_*`.
+3. Isi `FILE_STORAGE=r2` dan `R2_PRIVATE_BUCKET` di `.env.local`, lalu `npm run files:r2 -- check`. Perintah ini
+   menulis, membaca dan menghapus satu objek uji, memastikan permintaan tanpa tanda tangan ditolak, lalu menyebutkan
+   untuk setiap berkas siap pada database apakah isinya sudah di bucket, masih di folder lokal, atau tidak ditemukan.
+4. `npm run files:r2 -- copy --dry-run`, lalu `npm run files:r2 -- copy`. Hanya isi yang cocok dengan checksum di
+   database yang disalin, dan setiap salinan dibaca ulang. Tidak ada yang dihapus dari folder. Aman dijalankan ulang.
+5. Isi variabel yang sama pada environment deployment, pasang ulang, lalu coba satu unggah dan satu unduh.
+
+Bila `FILE_STORAGE=r2` tetapi pengaturannya belum lengkap, unggah dan baca berkas dijawab 503 dan log menyebut nama
+variabel yang kurang; aplikasi tidak pindah diam-diam ke folder. Dengan database lokal (127.0.0.1) berkas selalu di
+folder, apa pun isi `FILE_STORAGE`, sehingga uji dan demo lokal tidak menulis ke bucket. Di Vercel, permintaan di atas
+sekitar 4,5 MB ditolak platform sebelum sampai ke aplikasi (TD-81).
 
 Nilai `DATABASE_CA_CERT` yang bentuknya rusak saat ditempel (baris baru hilang atau menjadi spasi, tanda kutip) dibangun
 ulang saat dibaca. Bentuk base64 tetap yang paling aman karena hanya satu baris. Bila muncul

@@ -25,7 +25,19 @@ await client.end();
 // Berkas privat instans uji disimpan di folder tersendiri, dikosongkan bersama database uji.
 const BERKAS = path.join(ROOT, "var/files-test");
 if (!process.env.PAKAI_DB) fs.rmSync(BERKAS, { recursive: true, force: true });
-const env = { ...process.env, DATABASE_URL: url, APP_BASE_URL: ASAL, LOG_LEVEL: "error", FILE_STORAGE_DIR: BERKAS };
+// BERKAS_R2=1: berkas privat instans uji disimpan di tiruan bucket S3 pada mesin ini (tests/helpers/s3-double.mjs),
+// bukan di folder, sehingga jalur penyimpanan R2 ikut teruji lewat HTTP dan peramban. Tidak ada yang keluar dari mesin ini.
+let tiruan = null, alamatTiruan = "";
+let simpan = { FILE_STORAGE: "disk" };
+if (process.env.BERKAS_R2) {
+  tiruan = spawn(process.execPath, [path.join(ROOT, "tests/helpers/s3-double.mjs")], { stdio: ["ignore", "pipe", "inherit"] });
+  alamatTiruan = await new Promise((resolve, reject) => {
+    tiruan.stdout.once("data", (d) => resolve(String(d).trim()));
+    tiruan.once("exit", () => reject(new Error("tiruan bucket berhenti sebelum siap")));
+  });
+  simpan = { FILE_STORAGE: "r2", R2_PRIVATE_ENDPOINT: alamatTiruan, R2_PRIVATE_BUCKET: "privat-uji", R2_PRIVATE_ACCESS_KEY_ID: "KUNCIUJI", R2_PRIVATE_SECRET_ACCESS_KEY: "rahasia-uji" };
+}
+const env = { ...process.env, DATABASE_URL: url, APP_BASE_URL: ASAL, LOG_LEVEL: "error", ...simpan, FILE_STORAGE_DIR: BERKAS };
 const next = path.join(ROOT, "node_modules/.bin/next");
 if (!process.env.LEWATI_BUILD) {
   const build = spawnSync(next, ["build"], { cwd: ROOT, env, stdio: ["ignore", "ignore", "inherit"] });
@@ -33,7 +45,7 @@ if (!process.env.LEWATI_BUILD) {
 }
 
 const server = spawn(next, ["start", "-p", String(PORT)], { cwd: ROOT, env, stdio: ["ignore", "ignore", "inherit"] });
-const hentikan = () => { try { server.kill(); } catch {} };
+const hentikan = () => { try { server.kill(); } catch {} try { tiruan?.kill(); } catch {} };
 process.once("exit", hentikan);
 for (const sinyal of ["SIGINT", "SIGTERM"]) process.once(sinyal, () => { hentikan(); process.exit(130); });
 
@@ -82,6 +94,14 @@ if (jalan("m5")) {
 if (jalan("m6")) {
   const m6 = spawnSync(process.execPath, [path.join(ROOT, "tests/peramban/uji-m6.mjs")], { cwd: ROOT, stdio: "inherit", env: envUji });
   status ||= m6.status ?? 1;
+}
+if (tiruan) {
+  // Dengan BERKAS_R2 semua isi berkas harus berada di tiruan bucket dan tidak satu pun di folder.
+  const objek = Number(await (await fetch(alamatTiruan + "/__count")).text());
+  const diFolder = fs.existsSync(BERKAS) ? fs.readdirSync(BERKAS, { recursive: true }).filter((n) => fs.statSync(path.join(BERKAS, n)).isFile()).length : 0;
+  const baik = objek > 0 && diFolder === 0;
+  console.log(`${baik ? "LOLOS" : "GAGAL"} berkas privat: ${objek} objek di tiruan bucket, ${diFolder} berkas di folder`);
+  if (!baik) status ||= 1;
 }
 hentikan();
 process.exit(status);

@@ -24,6 +24,7 @@
     "db:expiries": "node --env-file=.env.local scripts/db/expiries.mjs",
     "db:configure": "node --env-file=.env.local scripts/db/db.mjs configure",
     "db:cloud": "node --env-file=.env.local scripts/db/cloud.mjs",
+    "files:r2": "node --env-file=.env.local scripts/db/files-r2.mjs",
     "matching:evaluate": "node --env-file=.env.local scripts/db/evaluate.mjs",
     "geo:stations": "node --env-file=.env.local scripts/geo/enrich.mjs stations",
     "geo:enrich": "node --env-file=.env.local scripts/geo/enrich.mjs",

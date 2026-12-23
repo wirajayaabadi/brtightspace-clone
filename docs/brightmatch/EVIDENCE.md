@@ -621,3 +621,23 @@ Acceptance criteria M4:
 - Yang tidak dijalankan: membuka halaman pada deployment (alamatnya tidak ada di repository) dan alur M6 pada deployment; uji yang menulis data tidak dijalankan terhadap database cloud.
 - Catatan: migrasi dipasang sebelum push, sehingga deployment tidak pernah menjalankan kode M6 tanpa tabelnya. TD-81 tetap berlaku pada deployment. Temuan terbuka Release 2 (TD-97, TD-98, UAT) tidak berubah oleh pemasangan ini.
 - Reviewer dan tanggal penerimaan: belum ditinjau.
+
+### RUN-20261223-11 • Berkas privat di bucket R2 privat (kode dan uji lokal)
+
+- Run ID, waktu dan zona waktu: RUN-20261223-11, 23 Desember 2026, WIB (UTC+7).
+- Dasar: instruksi pengguna ("iya" atas tawaran memindahkan berkas privat ke R2, setelah pertanyaan tentang TD-81). Keputusan DEC-428.
+- Environment: mesin pengembang, database uji lokal `brightspace_test`, build produksi pada port 3223. Bucket diwakili tiruan S3 pada 127.0.0.1 (`tests/helpers/s3-double.mjs`). Tidak ada permintaan ke Cloudflare R2 dan tidak ada tulisan ke database cloud.
+
+| Pemeriksaan | Hasil aktual | Status |
+|---|---|---|
+| `npx tsc --noEmit -p .` | Keluar 0 | Lulus |
+| `npm test` | 189 dari 189 (7 uji baru lapisan penyimpanan: disk, bolak-balik R2 dengan permintaan bertanda tangan, bucket mati dibedakan dari berkas tidak ada, aturan pemilihan penyimpanan) | Lulus |
+| `npm run test:integration` | 192 dari 192 pada 23 berkas (6 uji baru: unggah masuk bucket dan tidak ke disk; hanya pemilik membaca, orang luar dan admin ditolak dan tercatat; bucket mati dijawab tidak tersedia; isi berubah dan isi hilang ditolak; PDF buatan sistem; penghapusan; R2 tanpa bucket menolak dan log hanya menyebut nama variabel; alat salin) | Lulus |
+| Alat `files:r2` terhadap tiruan bucket | `copy --dry-run` tidak menulis berkas; `copy` menyalin 1 berkas dan memeriksa ulang; berkas yang isinya hilang disebutkan; dijalankan ulang menyalin 0; isi yang tidak cocok dengan checksum tidak disalin dan alat keluar 1; objek uji terhapus; tidak ada nilai kredensial pada keluaran | Lulus |
+| Regresi penuh dengan penyimpanan disk (`npm run uji-peramban`, termasuk build) | Uji API 29 dari 29; peramban 158, 103, 153, 124, 106, 107 = 751 pemeriksaan, 0 gagal | Lulus |
+| Uji API dengan `BERKAS_R2=1` | 29 dari 29; 13 objek di tiruan bucket, 0 berkas di folder | Lulus |
+| Regresi penuh dengan `BERKAS_R2=1` (aplikasi hasil build menyimpan berkas di tiruan bucket) | Uji API 29 dari 29; peramban 158, 103, 153, 124, 106, 107 = 751 pemeriksaan, 0 gagal, termasuk unggah lewat formulir workspace, unduhan proposal dan dokumen kontrak; di akhir 27 objek di tiruan bucket dan 0 berkas di folder | Lulus |
+
+- Yang tidak dijalankan: apa pun terhadap bucket R2 sungguhan (bucket privat belum ada; izin token, perilaku R2 yang berbeda dari tiruan dan waktu tanggap belum teruji); `files:r2` terhadap database cloud; unggah dan unduh pada deployment Vercel; berkas di atas 4,5 MB pada deployment.
+- Catatan: tiruan bucket tidak memeriksa tanda tangan permintaan; uji unit hanya memastikan permintaan membawa tanda tangan AWS4. Karena itu kelulusan di atas membuktikan perilaku aplikasi, bukan kesesuaian dengan R2. Tidak ada pemeriksaan lama yang diubah atau dilonggarkan. Belum di-commit dan belum di-push saat catatan ini ditulis.
+- Reviewer dan tanggal penerimaan: belum ditinjau.

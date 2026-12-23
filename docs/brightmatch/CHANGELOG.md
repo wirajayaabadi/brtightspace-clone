@@ -2,6 +2,29 @@
 
 Perubahan dicatat per tanggal, yang terbaru di atas. Setiap entri menyebut milestone, ID requirement bila ada, dan bukti di EVIDENCE.md. Perubahan yang belum diuji ditandai demikian.
 
+## 2026-12-23 • Setelah M6 • Berkas privat di bucket R2 privat (TD-66, TD-81)
+
+Bukti RUN-20261223-11. Keputusan DEC-428. Dikerjakan atas instruksi pengguna. Diuji pada database lokal dengan tiruan bucket di mesin yang sama. **Belum dijalankan pada bucket R2 sungguhan dan belum dinyalakan pada deployment**: menunggu bucket privat dari pengguna. Tidak ada perubahan skema database.
+
+### Ditambahkan
+
+- `src/shared/private-store.ts`: satu lapisan penyimpanan isi berkas privat dengan dua pilihan, `disk` (bawaan) dan `r2` (bucket Cloudflare R2 privat lewat S3 API dengan kredensial sisi server). Variabel: `FILE_STORAGE`, `R2_PRIVATE_BUCKET`, opsional `R2_PRIVATE_ACCESS_KEY_ID` dan `R2_PRIVATE_SECRET_ACCESS_KEY` (bila kosong dipakai kredensial bucket foto).
+- Aturan pengaman: bucket privat tidak boleh sama dengan bucket foto; R2 yang diminta tetapi belum lengkap menolak unggah dan baca (503), tidak pindah diam-diam ke disk; bucket yang tidak menjawab dilaporkan sebagai layanan tidak tersedia, bukan berkas hilang; dengan database lokal berkas selalu di disk; nilai kredensial tidak pernah dicatat di log.
+- `npm run files:r2 -- check | copy [--dry-run]` (`scripts/db/files-r2.mjs`): memeriksa bucket (tulis, baca, hapus satu objek uji; permintaan tanpa tanda tangan), menyebutkan letak isi setiap berkas siap, dan menyalin berkas lama dari folder ke bucket dengan pemeriksaan checksum sebelum dan sesudah. Tidak menghapus apa pun dari folder.
+- Uji: 7 uji unit (`tests/unit/private-store.test.mjs`), 6 uji integrasi (`tests/integration/23-file-storage.test.mjs`), tiruan S3 `tests/helpers/s3-double.mjs`, dan pilihan `BERKAS_R2=1` pada penjalan uji peramban agar seluruh rangkaian API dan peramban berjalan dengan berkas di tiruan bucket.
+
+### Diubah
+
+- `src/modules/pipeline/application/files.ts` menulis, membaca dan menghapus isi lewat lapisan itu. Hak baca, pencatatan `file_access`, batas ukuran, pemeriksaan jenis isi dan checksum tidak berubah; alamat yang diberikan ke peramban tetap rute aplikasi (`/api/v1/files/{id}/content`), tanpa tautan publik maupun tautan bertanda tangan.
+- Penjalan uji (`scripts/test-integration.mjs`, `tests/peramban/jalankan.mjs`, `scripts/start-lokal.mjs`) menyebut `FILE_STORAGE=disk` secara eksplisit.
+- `.env.example`, `README.md`, `db/README.md` (urutan pemasangan bucket), `DECISIONS.md` (DEC-428), `TECHNICAL_DEBT.md` (TD-66 dan TD-81 menjadi sebagian, TD-77 diberi rujukan), `KNOWN_LIMITATIONS.md`, `DEVELOPMENT_STATUS.md`.
+
+### Belum ada
+
+- Jalur unggah untuk berkas di atas batas permintaan platform Vercel (sekitar 4,5 MB); batas aplikasi tetap 10 MB.
+- Pemindaian malware dan pembersihan terjadwal untuk objek tanpa baris database.
+- Pemulihan berkas yang sudah hilang dari disk deployment sebelum pengalihan: tidak mungkin; `files:r2 check` menyebutkannya.
+
 ## 2026-12-23 • M6 • Performance Monitoring, Business Intelligence & Stabilization (Release 2)
 
 Bukti RUN-20261223-09. Laporan di `milestones/M6.md` bagian 8, tinjauan dan keputusan kesiapan di `RELEASE_2_REVIEW.md` (CONDITIONALLY READY). Dikerjakan dan diuji pada database lokal. Belum di-commit, belum dipasang pada database cloud dan belum di-push saat ditutup. Pada hari yang sama, atas instruksi pengguna: di-commit (`b6d40ad`), migrasi 0022 sampai 0024 dipasang pada database cloud, lalu di-push (RUN-20261223-10).

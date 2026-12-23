@@ -23,6 +23,6 @@ fs.rmSync(FILES, { recursive: true, force: true });
 const only = process.argv.slice(2);
 const result = spawnSync(process.execPath, ["--test", "--test-concurrency=1", ...(only.length ? only : files)], {
   cwd: ROOT, stdio: "inherit",
-  env: { ...process.env, DATABASE_URL: url, NODE_ENV: "test", LOG_LEVEL: "silent", APP_BASE_URL: "http://localhost:3223", FILE_STORAGE_DIR: FILES },
+  env: { ...process.env, DATABASE_URL: url, NODE_ENV: "test", LOG_LEVEL: "silent", APP_BASE_URL: "http://localhost:3223", FILE_STORAGE: "disk", FILE_STORAGE_DIR: FILES },
 });
 process.exit(result.status ?? 1);

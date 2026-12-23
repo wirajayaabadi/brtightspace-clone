@@ -165,7 +165,9 @@ npm run perf:m3                                # pengukuran kinerja pada databas
 - Masukan finansial tenant privat. NFR membaca metrik yang diizinkan tenant per akun, sampai izin dicabut atau
   kedaluwarsa. Semua angka berlabel simulasi.
 - Berkas privat (PDF proposal, lampiran pesan) disimpan di `var/files` (`FILE_STORAGE_DIR`) dan hanya dibaca lewat
-  rute aplikasi yang memeriksa hak pada setiap unduhan.
+  rute aplikasi yang memeriksa hak pada setiap unduhan. Dengan `FILE_STORAGE=r2` berkas itu disimpan di bucket R2
+  privat (`R2_PRIVATE_BUCKET`, bukan bucket foto) dan tetap hanya dibaca lewat rute yang sama; lihat `.env.example`
+  dan `db/README.md`. Database lokal selalu memakai folder.
 - Uji demo dua belas langkah: `HANYA=m4 npm run uji-peramban` (sekitar 25 menit).
 - Negosiasi, bidding, reservasi dan kontrak tersedia sejak M5 (bagian berikutnya).
 - Dokumen: `docs/brightmatch/milestones/M4.md`, `FINANCIAL_METHODOLOGY.md`, `DEMO_GUIDE.md`, `RELEASE_1_REVIEW.md`,

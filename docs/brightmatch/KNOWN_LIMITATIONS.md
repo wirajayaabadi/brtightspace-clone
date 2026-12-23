@@ -72,7 +72,7 @@ Cara membaca kolom **Jenis**:
 
 | Keterbatasan | Jenis | Rujukan |
 |---|---|---|
-| Berkas privat (PDF proposal, dokumen kontrak, salinan bertanda tangan, lampiran) disimpan di disk server. Pada pemasangan Vercel berkas itu tidak bertahan. | Operasional | TD-66; TD-77; TD-81 |
+| Berkas privat (PDF proposal, dokumen kontrak, salinan bertanda tangan, lampiran) disimpan di disk server selama `FILE_STORAGE=r2` belum dipasang; pada pemasangan Vercel berkas di disk tidak bertahan. Penyimpanan di bucket R2 privat sudah ada di kode dan lulus uji terhadap tiruan bucket, belum dijalankan pada bucket sungguhan. Pada Vercel, berkas di atas sekitar 4,5 MB ditolak platform walau batas aplikasi 10 MB. Belum ada pemindaian malware. | Operasional | DEC-428; TD-66; TD-77; TD-81 |
 | Tidak ada worker dan penjadwal. Matching berjalan di dalam permintaan (p95 0,55 detik untuk 5.924 kandidat), dan tugas berkala dijalankan orang. | Operasional | TD-45; TD-51 |
 | Tidak ada pengiriman email nyata. Aktivasi, reset dan undangan memakai outbox sandbox. | Operasional | G14; TD-36 |
 | Latihan backup dan pemulihan dilakukan pada database **uji lokal**. Backup terjadwal, penyimpanan di luar mesin dan pemulihan pada database cloud belum diatur. RPO sama dengan jarak antarbackup. | Operasional | NFR-06; TEST_REPORT.md bagian 7 |
@@ -131,3 +131,4 @@ Hal berikut berjalan dengan asumsi kerja. Tidak ada yang diubah menjadi *Confirm
 | 2026-12-23 | Dibuat pada penutupan M6 (RUN-20261223-09). |
 | 2026-12-23 | Ditambahkan dari regresi penuh: status gerai setelah kontrak berakhir (TD-98) dan syarat tab terlihat pada uji peramban (TD-99). |
 | 2026-12-23 | Temuan tinjauan aksesibilitas, responsif dan galat ditambahkan (TD-100). |
+| 2026-12-23 | Setelah M6: baris berkas privat diperbarui (penyimpanan R2 privat tersedia di kode, belum dinyalakan; DEC-428). |
