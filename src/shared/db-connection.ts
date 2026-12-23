@@ -160,6 +160,22 @@ export function connectionPlan(url: string, environmentCa: string | null = caFro
   return { connectionString: changed ? u.toString() : url, searchPath, remote, host: u.hostname, tls, ca, caSource };
 }
 
+/**
+ * A missing table on a remote database whose URL names no schema almost always means the `search_path`
+ * parameter was lost when the URL was copied. The server's message is kept and the hint is added.
+ */
+export function explainMissingRelation(error: unknown, plan: ConnectionPlan): unknown {
+  const e = error as { code?: unknown; message?: unknown } | null;
+  if (e?.code !== "42P01" || !plan.remote || plan.searchPath) return error;
+  const explained = new Error(
+    `${String(e.message)}. The database URL has no search_path parameter, so only the default schema was searched. ` +
+      "Add the schema of this application to DATABASE_URL, for example &search_path=brightspace,extensions.",
+    { cause: error },
+  ) as Error & { code: string };
+  explained.code = "42P01";
+  return explained;
+}
+
 export function searchPathSql(searchPath: string[]): string {
   return `SET search_path TO ${searchPath.map((s) => `"${s}"`).join(", ")}`;
 }

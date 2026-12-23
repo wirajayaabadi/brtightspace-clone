@@ -2,7 +2,7 @@
 // The URLs below are made up; no connection is opened.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { caFingerprints, caFromEnvironment, connectionPlan, explainCertificateError, isLocalHost, poolConfig, poolMax, searchPathSql, tlsOptions } from "../../src/shared/db-connection.ts";
+import { caFingerprints, caFromEnvironment, connectionPlan, explainCertificateError, explainMissingRelation, isLocalHost, poolConfig, poolMax, searchPathSql, tlsOptions } from "../../src/shared/db-connection.ts";
 
 const LOCAL = "postgresql://app:secret@127.0.0.1:55432/brightspace_dev";
 const REMOTE = "postgresql://postgres.abcdefgh:secret@aws-0-ap-southeast-1.pooler.example.com:5432/postgres";
@@ -164,4 +164,17 @@ test("without a CA from the environment nothing changes, and a local database ne
 test("the pool size comes from DATABASE_POOL_MAX and defaults to ten", () => {
   assert.deepEqual([poolMax(undefined), poolMax(""), poolMax("2"), poolMax("50")], [10, 10, 2, 50]);
   for (const bad of ["0", "51", "2.5", "banyak"]) assert.throws(() => poolMax(bad), /DATABASE_POOL_MAX/);
+});
+
+test("a missing table on a remote database without search_path is explained, and nothing else is touched", () => {
+  const missing = Object.assign(new Error('relation "catalog_state" does not exist'), { code: "42P01" });
+  const bare = connectionPlan(`${REMOTE}?sslmode=verify-full`, PEM);
+  const e = explainMissingRelation(missing, bare);
+  assert.match(e.message, /^relation "catalog_state" does not exist\. The database URL has no search_path parameter/);
+  assert.deepEqual([e.code, e.cause, /postgres\.|secret/.test(e.message)], ["42P01", missing, false]);
+  // With a search path the table is really missing; a local database uses its default schema on purpose.
+  assert.equal(explainMissingRelation(missing, connectionPlan(`${REMOTE}?sslmode=verify-full&search_path=brightspace`, PEM)), missing);
+  assert.equal(explainMissingRelation(missing, connectionPlan(LOCAL, null)), missing);
+  const other = Object.assign(new Error("syntax error"), { code: "42601" });
+  assert.equal(explainMissingRelation(other, bare), other);
 });

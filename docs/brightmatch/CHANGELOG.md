@@ -19,6 +19,12 @@ Setelah variabel diisi, deployment pengguna masih gagal dengan `self-signed cert
 - `DATABASE_CA_CERT` kini dibangun ulang dari isi base64-nya dan diurai saat dibaca. Nilai yang rusak bentuknya diperbaiki; nilai yang tidak dapat dibaca ditolak dengan pesan yang jelas.
 - Sertifikat server yang tidak dipercaya kini dilaporkan bersama asal sertifikat CA (variabel kosong, berkas `sslrootcert`, atau variabel yang isinya bukan CA server itu, dengan awal sidik jari SHA-256). Pesan tidak memuat URL maupun isi sertifikat.
 
+### Diperbaiki (lanjutan, RUN-20261223-04)
+
+Setelah TLS tersambung, deployment pengguna gagal dengan `relation "catalog_state" does not exist`. Keadaan yang sama direproduksi dengan `DATABASE_URL` tanpa parameter `search_path`: aplikasi mencari tabel di skema bawaan.
+
+- Tabel yang tidak ditemukan pada database jauh yang URL-nya tidak memuat `search_path` kini dilaporkan bersama petunjuk untuk menambahkan parameter itu. Pesan asli server dipertahankan.
+
 ### Diketahui belum ada
 
 - Penyimpanan berkas privat yang bertahan, aktivasi akun baru dan uji otomatis pada deployment (TD-77).

@@ -454,3 +454,19 @@ Acceptance criteria M4:
 - Yang tidak dijalankan: uji pada deployment Vercel itu sendiri. Uji integrasi lain dan uji peramban tidak diulang.
 - Reviewer dan tanggal penerimaan: belum ditinjau.
 
+### RUN-20261223-04 • URL database tanpa `search_path` (DEC-405)
+
+- Run ID, waktu dan zona waktu: RUN-20261223-04, 23 Desember 2026, WIB (UTC+7).
+- Environment, revisi aplikasi dan versi kontrak: mesin pengembang, Node 24.4.1. Database development di Supabase cloud (hanya membaca). Revisi git lokal: commit di atas 4761562.
+- ID FR, BR, story, AC, TC atau CT, UAT atau NFR: NFR-09. Laporan galat ketiga dari deployment pengguna: `42P01 relation "catalog_state" does not exist`.
+
+| Pemeriksaan | Hasil aktual | Status |
+|---|---|---|
+| Pool aplikasi dengan `DATABASE_URL` tanpa `search_path`, membaca `catalog_state` | Gagal dengan `42P01`, sama dengan laporan pengguna. Pesan kini memuat petunjuk `search_path` | Penyebab direproduksi |
+| Pool aplikasi dengan `search_path=brightspace,extensions` (RUN-20261223-03) | Tersambung, tabel terbaca | Lulus |
+| `npx tsc --noEmit` | exit code 0 | Lulus |
+| `npm test` (unit) | 119 test, 119 lulus. Satu uji baru | Lulus |
+
+- Yang tidak dijalankan: uji pada deployment Vercel itu sendiri; build, uji integrasi, API dan peramban tidak diulang setelah perubahan kecil ini.
+- Reviewer dan tanggal penerimaan: belum ditinjau.
+

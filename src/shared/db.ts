@@ -4,7 +4,7 @@
  */
 import pg from "pg";
 import { config } from "./config.ts";
-import { applySearchPathOnConnect, connectionPlan, explainCertificateError, poolConfig, type ConnectionPlan } from "./db-connection.ts";
+import { applySearchPathOnConnect, connectionPlan, explainCertificateError, explainMissingRelation, poolConfig, type ConnectionPlan } from "./db-connection.ts";
 
 export type Row = Record<string, unknown>;
 export type Db = { query: <T extends Row = Row>(text: string, params?: unknown[]) => Promise<T[]> };
@@ -25,9 +25,9 @@ export function getPool(): pg.Pool {
   return holder.pool;
 }
 
-/** A server certificate that is not trusted is reported with the setting that causes it. */
+/** A server certificate that is not trusted, or a table that is not found for want of a schema, is reported with the setting that causes it. */
 function explained(error: unknown): unknown {
-  return holder.plan ? explainCertificateError(error, holder.plan) : error;
+  return holder.plan ? explainMissingRelation(explainCertificateError(error, holder.plan), holder.plan) : error;
 }
 
 export const db: Db = {
