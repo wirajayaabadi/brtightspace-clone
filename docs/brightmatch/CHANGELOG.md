@@ -14,7 +14,7 @@ Pada deployment Vercel pengguna, foto SPBU, foto lahan dan logo tidak tampil: ru
 
 ### Diketahui belum ada
 
-- Uji terhadap bucket R2 sungguhan: kredensial R2 belum ada di environment brightspace-v2.
+- Uji pada deployment Vercel itu sendiri. Pengambilan dari bucket R2 sungguhan sudah lulus di mesin pengembang.
 
 ## 2026-12-23 • Setelah M4 • Koneksi database untuk host tanpa berkas sertifikat
 

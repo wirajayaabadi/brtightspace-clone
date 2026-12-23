@@ -6,7 +6,8 @@ import { AwsClient } from "aws4fetch";
  * (`<account>.r2.cloudflarestorage.com`) with server-side credentials: public r2.dev addresses are blocked on
  * some Indonesian networks, so photos are always served through the application.
  *
- * Read-only: a token with read permission is enough. Credential values are never logged.
+ * Read-only: a token with read permission is enough. Credential values are never logged. A server error of the
+ * bucket is retried twice (the library default is ten, with growing waits), so a page never waits long for a photo.
  */
 type R2 = { aws: AwsClient; base: string };
 
@@ -20,7 +21,7 @@ function client(): R2 | null {
   const account = (R2_ACCOUNT_ID ?? "").toLowerCase().match(/[0-9a-f]{32}/)?.[0];
   const made =
     account && id && secret && bucket
-      ? { aws: new AwsClient({ accessKeyId: id, secretAccessKey: secret, service: "s3", region: "auto" }), base: `https://${account}.r2.cloudflarestorage.com/${bucket}` }
+      ? { aws: new AwsClient({ accessKeyId: id, secretAccessKey: secret, service: "s3", region: "auto", retries: 2 }), base: `https://${account}.r2.cloudflarestorage.com/${bucket}` }
       : null;
   cached = { key, client: made };
   return made;
@@ -38,7 +39,9 @@ export async function photoFromR2(sha: string, small: boolean): Promise<Response
   try {
     const res = await r2.aws.fetch(`${r2.base}/${photoKey(sha, small)}`, { signal: AbortSignal.timeout(10_000) });
     if (res.ok && res.body) return res;
-    await res.body?.cancel();
+    // The error body is a small XML document. It is read to the end: cancelling it instead stalled the request
+    // inside the Next server until the timeout.
+    await res.arrayBuffer().catch(() => undefined);
     return null;
   } catch {
     return null;

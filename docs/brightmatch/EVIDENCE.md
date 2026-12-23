@@ -484,7 +484,12 @@ Acceptance criteria M4:
 | `next start` dengan folder foto lokal: `/foto/<sha>` dan `?k=1` | 200 `image/webp` (10.286 dan 6.062 byte) | Lulus |
 | `next start` tanpa folder foto dan tanpa R2 (keadaan Vercel saat ini) | 307 ke `/assets/placeholder.webp`, yang menjawab 200 `image/webp` | Lulus |
 | Hash tidak sah | 404 | Lulus |
+| Modul `photo-store` terhadap bucket R2 sungguhan (setelah pengguna menambahkan `R2_*` ke `.env.local`): tiga logo dan tiga foto lahan, ukuran kecil dan besar | 12 dari 12 terambil, 229 sampai 846 ms per foto | Lulus |
+| `next start` tanpa folder foto, dengan R2: `/foto/<sha>` dan `?k=1` | 200 `image/webp`, isi identik byte demi byte dengan berkas lokal, `Cache-Control: public, max-age=31536000, immutable` | Lulus |
+| Hash yang tidak ada di bucket, percobaan pertama | 20 detik sampai macet: badan jawaban 404 dibatalkan dengan `body.cancel()`, yang tertahan di dalam server Next | Gagal, diperbaiki |
+| Hash yang tidak ada di bucket, setelah perbaikan (badan galat dibaca habis, pengulangan 5xx dibatasi 2 kali) | 307 ke gambar pengganti dalam 0,3 sampai 0,4 detik, tiga hash | Lulus |
+| Semua foto pada halaman `/mitra` dan beranda, server tanpa folder foto | 30 dari 30 dan 106 dari 106 menjawab 200 dari R2 | Lulus |
 
-- Yang tidak dijalankan: pengambilan dari bucket R2 sungguhan (kredensial belum ada di environment brightspace-v2), uji pada deployment Vercel, uji integrasi, API dan peramban.
+- Yang tidak dijalankan: uji pada deployment Vercel, uji integrasi, API dan peramban.
 - Reviewer dan tanggal penerimaan: belum ditinjau.
 
