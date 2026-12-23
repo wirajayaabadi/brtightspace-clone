@@ -28,6 +28,7 @@ Setelah M4 (23 Desember 2026):
 - Bukti RUN-20261223-01: type check bersih, 112 dari 112 unit test, 112 dari 112 integration test, 24 dari 24 contract test, peramban M1 158, M2 103, M3 152 dan M4 124 pemeriksaan, semuanya lulus.
 - RTM: 76 baris dikerjakan (64 Selesai, 12 Selesai sebagian), 18 Draft. Selesai berarti terimplementasi dan teruji, belum disahkan pemilik produk.
 - Gap: G04 dan G08 ditutup dengan asumsi kerja. G03 diperbarui.
+- Setelah M4 (RUN-20261223-02): pengguna memasang aplikasi di Vercel. Koneksi database kini dapat memakai sertifikat CA dari `DATABASE_CA_CERT` (DEC-405). Batasan deployment serverless dicatat pada TD-77. Deployment itu sendiri belum diuji.
 - Yang belum ada: negosiasi, bidding, reservasi, kontrak, pencatatan outlet, laporan BI, email, worker latar. Itu lingkup M5 dan M6.
 
 Setelah M3 (22 Desember 2026):
@@ -275,6 +276,7 @@ Setelah M4. Semua nomor pada tabel M1 sampai M3 yang belum dijawab tetap berlaku
 | 25 | Rencana kerja NFR untuk mitra aktif (DEC-404, merevisi sebagian DEC-386). | M5 | Sudah berjalan karena diminta skenario demo. |
 | 26 | Penyimpanan berkas privat dan kebijakan email (DEC-397, TD-66, TD-67). | M6 | Disk lokal dan notifikasi di dalam aplikasi. |
 | 27 | Penyimpangan kontrak API M4 nomor 27 sampai 36 (`API_M4.md`). | M6 | Putuskan: ubah kontrak atau ubah perilaku. |
+| 28 | Cakupan deployment Vercel (DEC-405, TD-77): demo tertutup atau terbuka, dan siapa yang boleh masuk. | Alamat deployment dibagikan ke orang lain | Pengguna sudah memasang aplikasi di Vercel. Rekomendasi: aktifkan perlindungan akses Vercel, pertahankan pita "Replika prototipe" dan noindex, pastikan repository GitHub privat. DEC-339 mengandaikan pemakaian lokal dan perlu ditinjau ulang. |
 
 Setelah M3. Nomor 8 sampai 13 pada tabel M2 dan nomor 1 sampai 4 dan 7 pada tabel M1 belum dijawab dan tetap berlaku:
 
@@ -384,3 +386,4 @@ Rincian persiapan ada di IMPLEMENTATION_PLAN.md bagian 10.
 | 2026-12-22 | Setelah M3: keputusan pindah ke Supabase cloud (DEC-391), keputusan nomor 21 dan 22, langkah berikutnya nomor 2 diperbarui. Nomor 15 dipertahankan sebagai riwayat. |
 | 2026-12-22 | `switch` dijalankan: aplikasi memakai database cloud di Tokyo. Nomor 21 terjawab. TD-64 dan TD-65 mencatat dampak kinerja. |
 | 2026-12-23 | M4 selesai dengan catatan dan Release 1 ditinjau: ringkasan, status milestone, kondisi repository 3.000, keputusan nomor 21 sampai 27 dan langkah berikutnya ditambahkan. Isi sebelum M4 dipertahankan sebagai riwayat. |
+| 2026-12-23 | Setelah M4: deployment Vercel oleh pengguna dicatat (DEC-405, TD-77), keputusan nomor 28 ditambahkan. |

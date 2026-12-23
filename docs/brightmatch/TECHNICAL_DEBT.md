@@ -84,6 +84,7 @@ Dampak: Tinggi berarti menghalangi milestone atau menyangkut keamanan dan integr
 | TD-74 | Uji peramban M4 berjalan pada keadaan yang ditinggalkan uji API dan uji M1 sampai M3. Unit demo dipilih dari unit fixture yang belum terikat peluang, sehingga demo satu proposal dua lokasi hanya diuji pada uji integrasi. | Rendah | Beri uji M4 kumpulan data awal sendiri. | M6 | Terbuka |
 | TD-75 | Kinerja halaman M4 pada database cloud belum diukur. Halaman peluang menjalankan beberapa kueri berurutan dan terkena latensi pada TD-64. | Sedang | Ukur bersama TD-64 dan gabungkan kueri yang berurutan. | M5 | Terbuka |
 | TD-76 | Daftar kandidat dan papan Kanban dibatasi 300 baris tanpa penomoran halaman di workspace. | Rendah | Tambahkan penomoran halaman dan saringan bila jumlah peluang mendekati batas. | M6 | Terbuka |
+| TD-77 | Aplikasi dirancang untuk berjalan lokal dan kini juga dipasang di Vercel oleh pengguna (DEC-405). Pada serverless: berkas privat hanya dapat ditulis ke `/tmp` yang tidak bertahan dan tidak dibagi antarinstans (PDF proposal terkirim dan lampiran dapat hilang, lihat TD-66); kotak surat sandbox mati saat `NODE_ENV=production` sehingga akun baru tidak dapat diaktifkan; katalog dimuat ke memori pada permintaan pertama tiap instans (TD-58, TD-64); setiap instans membuka pool sendiri pada session pooler; pengaman "hanya lokal" pada DEC-339 tidak lagi berlaku dengan sendirinya. Belum ada uji otomatis pada deployment. | Tinggi | Putuskan cakupan deployment (demo tertutup atau terbuka). Aktifkan perlindungan akses, pindahkan berkas ke object storage privat, tetapkan cara aktivasi akun, samakan region fungsi dengan database. | Sebelum deployment dipakai orang lain | Terbuka |
 
 ## Keterbatasan data yang tidak bisa diselesaikan lewat kode
 
@@ -109,3 +110,4 @@ Butir ini berasal dari Paket 1 bagian 03 dan tetap berlaku sampai ada sumber res
 | 2026-12-22 | Setelah M3: TD-62 sampai TD-64 ditambahkan untuk pemindahan database ke Supabase cloud (DEC-391). |
 | 2026-12-22 | Setelah `switch`: TD-64 diperbarui dengan hasil ukur dan dinaikkan, TD-65 ditambahkan. |
 | 2026-12-23 | M4: TD-66 sampai TD-76 ditambahkan. TD-42 diperbarui: layanan file sudah ada, operasi yang tertahan dipindah ke TD-71. |
+| 2026-12-23 | Setelah M4: TD-77 ditambahkan untuk deployment Vercel oleh pengguna (DEC-405). |

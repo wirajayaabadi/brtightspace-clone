@@ -118,6 +118,30 @@ Aturan yang dijaga kode (`src/shared/db-connection.ts`, teruji di `tests/unit/db
 Alat ini tidak menampilkan connection string, password maupun kunci. Yang dicetak hanya nama host,
 database dan skema.
 
+### Host tanpa berkas sertifikat (misalnya Vercel)
+
+Di mesin pengembang, `DATABASE_URL` menunjuk berkas sertifikat CA lewat `sslrootcert=<jalur>`. Jalur itu hanya ada di
+mesin tersebut. Pada host yang tidak memiliki berkasnya, driver berhenti dengan `ENOENT ... supabase-ca.crt`.
+
+Untuk host seperti itu, sertifikat diberikan lewat variabel lingkungan:
+
+| Variabel | Isi |
+|---|---|
+| `DATABASE_URL` | Sama seperti di `.env.local`. Parameter `sslrootcert` boleh tetap ada: ia diabaikan bila `DATABASE_CA_CERT` diisi |
+| `DATABASE_CA_CERT` | Isi `var/supabase-ca.crt` sebagai teks PEM, atau base64-nya (`base64 -i var/supabase-ca.crt`) |
+| `DATABASE_POOL_MAX` | Jumlah koneksi per proses. Pada serverless gunakan angka kecil (misalnya 3): session pooler membatasi jumlah koneksi dan setiap instans membuka pool sendiri |
+| `APP_BASE_URL` | Alamat deployment |
+| `FILE_STORAGE_DIR` | Folder yang dapat ditulis. Di Vercel hanya `/tmp` yang dapat ditulis, dan isinya tidak bertahan |
+
+Server tetap diverifikasi penuh (rantai sertifikat dan nama host). Sertifikat CA lain ditolak; ini diperiksa terhadap
+database sungguhan pada RUN-20261223-02. Sertifikat CA adalah bahan publik, bukan rahasia. Password database tetap
+hanya berada di `DATABASE_URL`.
+
+Keterbatasan yang diketahui pada deployment serverless (TD-77): berkas privat di `/tmp` tidak bertahan dan tidak
+dibagi antarinstans, kotak surat sandbox tidak tersedia saat `NODE_ENV=production` sehingga pendaftaran akun baru
+tidak dapat diaktifkan, permintaan pertama setelah instans menyala memuat katalog ke memori dan dapat memakan
+puluhan detik, dan region fungsi sebaiknya sama dengan region database (Tokyo).
+
 ## PostGIS
 
 Sejak DEC-391: PostGIS akan diaktifkan pada database cloud oleh `npm run db:cloud prepare`. Klaster lokal (dan database uji) tetap tanpa PostGIS, lihat TD-62. `scripts/db/postgis.sh` menyiapkan build dari sumber untuk klaster lokal: `fetch` sudah teruji, `build` dan `install` belum pernah dijalankan.

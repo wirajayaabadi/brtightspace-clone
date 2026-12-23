@@ -2,7 +2,7 @@
 // The URLs below are made up; no connection is opened.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { connectionPlan, isLocalHost, searchPathSql } from "../../src/shared/db-connection.ts";
+import { caFromEnvironment, connectionPlan, isLocalHost, poolConfig, poolMax, searchPathSql, tlsOptions } from "../../src/shared/db-connection.ts";
 
 const LOCAL = "postgresql://app:secret@127.0.0.1:55432/brightspace_dev";
 const REMOTE = "postgresql://postgres.abcdefgh:secret@aws-0-ap-southeast-1.pooler.example.com:5432/postgres";
@@ -79,4 +79,41 @@ test("placeholders and non-URLs are refused with a message that holds no secret"
   } catch (e) {
     assert.equal(String(e.message).includes("topsecret"), false);
   }
+});
+
+// A made-up certificate body: only its shape matters here, no connection is opened.
+const PEM = "-----BEGIN CERTIFICATE-----\nMIIBfakecertificatebodyAAAA\n-----END CERTIFICATE-----\n";
+
+test("a CA certificate from the environment is read as PEM text, with escaped line breaks, or as base64", () => {
+  assert.equal(caFromEnvironment(""), null);
+  assert.equal(caFromEnvironment(undefined), null);
+  assert.equal(caFromEnvironment(PEM), PEM);
+  assert.equal(caFromEnvironment(PEM.replace(/\n/g, "\\n")), PEM);
+  assert.equal(caFromEnvironment(Buffer.from(PEM).toString("base64")), PEM);
+  for (const bad of ["not a certificate", "-----BEGIN CERTIFICATE-----"]) assert.throws(() => caFromEnvironment(bad), /PEM certificate/);
+});
+
+test("with a CA from the environment the URL carries no certificate path and the driver still verifies the server", () => {
+  const plan = connectionPlan(`${REMOTE}?sslmode=verify-full&sslrootcert=%2FUsers%2Fsomebody%2Fvar%2Fca.crt&search_path=brightspace`, PEM);
+  const u = new URL(plan.connectionString);
+  assert.deepEqual([u.searchParams.get("sslrootcert"), u.searchParams.get("sslmode"), u.searchParams.get("search_path")], [null, null, null]);
+  assert.deepEqual([plan.tls, plan.ca, plan.searchPath], ["verified", PEM, ["brightspace"]]);
+  assert.deepEqual(tlsOptions(plan), { ssl: { ca: PEM, rejectUnauthorized: true } });
+  assert.deepEqual(poolConfig(plan).ssl, { ca: PEM, rejectUnauthorized: true });
+  // Weak modes are still refused, and an explicit no-verify is not silently upgraded or given the certificate.
+  assert.throws(() => connectionPlan(`${REMOTE}?sslmode=disable`, PEM), /not allowed for a remote database/);
+  assert.deepEqual([connectionPlan(`${REMOTE}?sslmode=no-verify`, PEM).ca, connectionPlan(`${REMOTE}?sslmode=no-verify`, PEM).tls], [null, "unverified"]);
+});
+
+test("without a CA from the environment nothing changes, and a local database never gets one", () => {
+  const kept = connectionPlan(`${REMOTE}?sslmode=verify-full&sslrootcert=/tmp/ca.crt`, null);
+  assert.equal(new URL(kept.connectionString).searchParams.get("sslrootcert"), "/tmp/ca.crt");
+  assert.deepEqual([kept.ca, tlsOptions(kept)], [null, {}]);
+  const local = connectionPlan(LOCAL, PEM);
+  assert.deepEqual([local.connectionString, local.ca, local.tls], [LOCAL, null, "none"]);
+});
+
+test("the pool size comes from DATABASE_POOL_MAX and defaults to ten", () => {
+  assert.deepEqual([poolMax(undefined), poolMax(""), poolMax("2"), poolMax("50")], [10, 10, 2, 50]);
+  for (const bad of ["0", "51", "2.5", "banyak"]) assert.throws(() => poolMax(bad), /DATABASE_POOL_MAX/);
 });

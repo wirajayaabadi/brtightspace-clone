@@ -2,6 +2,20 @@
 
 Perubahan dicatat per tanggal, yang terbaru di atas. Setiap entri menyebut milestone, ID requirement bila ada, dan bukti di EVIDENCE.md. Perubahan yang belum diuji ditandai demikian.
 
+## 2026-12-23 • Setelah M4 • Koneksi database untuk host tanpa berkas sertifikat
+
+Pengguna memasang aplikasi di Vercel dan mendapat `ENOENT ... var/supabase-ca.crt`: `DATABASE_URL` menunjuk berkas sertifikat yang hanya ada di mesin pengembang. Bukti RUN-20261223-02. DEC-405.
+
+### Ditambahkan
+
+- `DATABASE_CA_CERT`: sertifikat CA sebagai teks PEM atau base64. Bila diisi, `sslrootcert` pada URL diabaikan dan sertifikat diberikan langsung ke driver. Verifikasi server tetap penuh.
+- `DATABASE_POOL_MAX`: ukuran pool per proses (bawaan 10).
+- Empat uji unit pada `tests/unit/db-connection.test.mjs`. Bagian baru pada `db/README.md` dan `.env.example`.
+
+### Diketahui belum ada
+
+- Penyimpanan berkas privat yang bertahan, aktivasi akun baru dan uji otomatis pada deployment (TD-77).
+
 ## 2026-12-23 • M4 • Commercial pipeline dan financial feasibility (Release 1)
 
 Bukti RUN-20261223-01. M4 selesai dengan catatan. Release 1 ditinjau di `RELEASE_1_REVIEW.md`. Integrated MVP belum selesai: M5 dan M6 belum dimulai.

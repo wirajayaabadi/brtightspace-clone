@@ -411,3 +411,23 @@ Acceptance criteria M4:
 - Yang tidak dijalankan: alur demo pada database development cloud. UAT U04 sampai U06, U09 dan U10. Pengukuran NFR formal dan uji beban. Tinjauan keamanan independen. PostGIS (DEC-372, TD-62). `npm audit` dan `npm outdated`.
 - Reviewer dan tanggal penerimaan: belum ditinjau.
 
+### RUN-20261223-02 • Koneksi database dengan sertifikat dari environment (DEC-405)
+
+- Run ID, waktu dan zona waktu: RUN-20261223-02, 23 Desember 2026, WIB (UTC+7).
+- Environment, revisi aplikasi dan versi kontrak: mesin pengembang, Node 24.4.1, `pg` 8.23.1. Database development di Supabase cloud. Revisi git lokal: commit di atas d93b154.
+- ID FR, BR, story, AC, TC atau CT, UAT atau NFR: NFR-09 (konfigurasi dan rahasia). Laporan galat pengguna dari deployment Vercel: `ENOENT ... var/supabase-ca.crt`.
+- Aktor, scope dan versi fixture: developer. Hanya membaca (`SELECT count(*) FROM station`).
+- Precondition, tindakan, hasil yang diharapkan: `DATABASE_URL` tanpa `sslrootcert`, sertifikat diberikan lewat nilai yang setara dengan `DATABASE_CA_CERT`. Sambungan harus berhasil dengan TLS terverifikasi, dan sertifikat CA lain harus ditolak.
+
+| Pemeriksaan | Hasil aktual | Status |
+|---|---|---|
+| `npx tsc --noEmit` | exit code 0 | Lulus |
+| `npm test` (unit) | 116 test, 116 lulus. Empat uji baru: bentuk sertifikat, URL tanpa jalur sertifikat, tanpa variabel tidak ada yang berubah, ukuran pool | Lulus |
+| Sambungan dengan sertifikat sebagai teks PEM | Tersambung, TLS terverifikasi, 6.630 SPBU terbaca | Lulus |
+| Sambungan dengan sertifikat sebagai base64 | Tersambung, TLS terverifikasi | Lulus |
+| Sambungan dengan sertifikat CA lain | Ditolak (`SELF_SIGNED_CERT_IN_CHAIN`) | Lulus |
+
+- Hasil aktual dan bukti tersamarkan: keluaran tidak memuat URL koneksi, password maupun isi sertifikat.
+- Yang tidak dijalankan: uji pada deployment Vercel itu sendiri (saya tidak memiliki akses ke sana). Uji integrasi, API dan peramban tidak diulang: perubahan hanya menyentuh `db-connection.ts`, dan tanpa `DATABASE_CA_CERT` perilakunya tidak berubah (uji unit).
+- Reviewer dan tanggal penerimaan: belum ditinjau.
+
