@@ -2,7 +2,7 @@
 // The URLs below are made up; no connection is opened.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { caFromEnvironment, connectionPlan, isLocalHost, poolConfig, poolMax, searchPathSql, tlsOptions } from "../../src/shared/db-connection.ts";
+import { caFingerprints, caFromEnvironment, connectionPlan, explainCertificateError, isLocalHost, poolConfig, poolMax, searchPathSql, tlsOptions } from "../../src/shared/db-connection.ts";
 
 const LOCAL = "postgresql://app:secret@127.0.0.1:55432/brightspace_dev";
 const REMOTE = "postgresql://postgres.abcdefgh:secret@aws-0-ap-southeast-1.pooler.example.com:5432/postgres";
@@ -81,16 +81,64 @@ test("placeholders and non-URLs are refused with a message that holds no secret"
   }
 });
 
-// A made-up certificate body: only its shape matters here, no connection is opened.
-const PEM = "-----BEGIN CERTIFICATE-----\nMIIBfakecertificatebodyAAAA\n-----END CERTIFICATE-----\n";
+// A throwaway self-signed certificate made for this test (CN=unit-test-ca). It signs nothing; no connection is opened.
+const PEM = [
+  "-----BEGIN CERTIFICATE-----",
+  "MIIBZDCCAQqgAwIBAgIUWure1HbdPvcxTg/2O4eXXmq/N0AwCgYIKoZIzj0EAwIw",
+  "FzEVMBMGA1UEAwwMdW5pdC10ZXN0LWNhMCAXDTI2MTIyMzAxMDg1MVoYDzIxMjYx",
+  "MTI5MDEwODUxWjAXMRUwEwYDVQQDDAx1bml0LXRlc3QtY2EwWTATBgcqhkjOPQIB",
+  "BggqhkjOPQMBBwNCAAQ+pCDoEZ9lWUk4n4xriIyJhrkIr68XQvDue19DPSOzy6NL",
+  "BOjWqbnXMYs2FKAVGGjRQcs0sCS+SFQPLCtPXwqYozIwMDAdBgNVHQ4EFgQUw5P8",
+  "Z/7Rq1fEdFCm335Hrl+J16kwDwYDVR0TAQH/BAUwAwEB/zAKBggqhkjOPQQDAgNI",
+  "ADBFAiEA5iYF/NEG4CxecuBJjUXizkQfslKwb3jzJzPyDIOJZEoCIC8QNbXkNE6x",
+  "gV2y+XC7Q3xlboyBw5OpN3RWtxHOK6cl",
+  "-----END CERTIFICATE-----",
+  "",
+].join("\n");
 
-test("a CA certificate from the environment is read as PEM text, with escaped line breaks, or as base64", () => {
+test("a CA certificate from the environment is read as PEM text or as base64", () => {
   assert.equal(caFromEnvironment(""), null);
   assert.equal(caFromEnvironment(undefined), null);
   assert.equal(caFromEnvironment(PEM), PEM);
-  assert.equal(caFromEnvironment(PEM.replace(/\n/g, "\\n")), PEM);
   assert.equal(caFromEnvironment(Buffer.from(PEM).toString("base64")), PEM);
+  assert.equal(caFromEnvironment(PEM + PEM), PEM + PEM);
   for (const bad of ["not a certificate", "-----BEGIN CERTIFICATE-----"]) assert.throws(() => caFromEnvironment(bad), /PEM certificate/);
+});
+
+test("a certificate that lost its shape when pasted is rebuilt, and one that cannot be read is refused", () => {
+  const oneLine = PEM.trim();
+  const pasted = {
+    "escaped line breaks": oneLine.replace(/\n/g, "\\n"),
+    "line breaks turned into spaces": oneLine.replace(/\n/g, " "),
+    "line breaks removed": oneLine.replace(/\n/g, ""),
+    "Windows line breaks": PEM.replace(/\n/g, "\r\n"),
+    "wrapped in double quotes": `"${oneLine}"`,
+    "wrapped in single quotes": `'${oneLine}'`,
+    "base64 in quotes": `"${Buffer.from(PEM).toString("base64")}"`,
+    "base64 with line breaks": Buffer.from(PEM).toString("base64").replace(/(.{76})/g, "$1\n"),
+  };
+  for (const [name, value] of Object.entries(pasted)) assert.equal(caFromEnvironment(value), PEM, name);
+  const cut = "-----BEGIN CERTIFICATE-----\n" + PEM.split("\n").slice(1, 4).join("\n") + "\n-----END CERTIFICATE-----";
+  assert.throws(() => caFromEnvironment(cut), /cannot be read/);
+});
+
+test("a server certificate that is not trusted is explained by where the CA came from", () => {
+  const refused = Object.assign(new Error("self-signed certificate in certificate chain"), { code: "SELF_SIGNED_CERT_IN_CHAIN" });
+  const none = connectionPlan(`${REMOTE}?sslmode=verify-full`, null);
+  const file = connectionPlan(`${REMOTE}?sslmode=verify-full&sslrootcert=/tmp/ca.crt`, null);
+  const env = connectionPlan(`${REMOTE}?sslmode=verify-full&sslrootcert=/tmp/ca.crt`, PEM);
+  assert.deepEqual([none.caSource, file.caSource, env.caSource, connectionPlan(LOCAL, PEM).caSource], ["system", "file", "environment", "none"]);
+  const a = explainCertificateError(refused, none);
+  assert.match(a.message, /DATABASE_CA_CERT is empty in this environment/);
+  assert.deepEqual([a.code, a.cause], ["SELF_SIGNED_CERT_IN_CHAIN", refused]);
+  assert.match(explainCertificateError(refused, file).message, /file named by sslrootcert/);
+  const c = explainCertificateError(refused, env);
+  assert.match(c.message, /DATABASE_CA_CERT was used \(SHA-256 starts [0-9A-F:]{23}\)/);
+  assert.equal(caFingerprints(PEM).length, 1);
+  // Neither the URL nor the certificate body appears, and other errors pass through untouched.
+  for (const e of [a, c]) assert.equal(/postgres|MIIB/.test(e.message), false);
+  const other = Object.assign(new Error("timeout"), { code: "ETIMEDOUT" });
+  assert.equal(explainCertificateError(other, none), other);
 });
 
 test("with a CA from the environment the URL carries no certificate path and the driver still verifies the server", () => {

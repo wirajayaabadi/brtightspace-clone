@@ -18,6 +18,7 @@
  *
  * A local URL without parameters passes through unchanged.
  */
+import { X509Certificate } from "node:crypto";
 import pg from "pg";
 
 export type ConnectionPlan = {
@@ -31,21 +32,68 @@ export type ConnectionPlan = {
   tls: "none" | "verified" | "unverified";
   /** CA certificate (PEM) taken from the environment for a remote host; null when the URL names its own or none is needed. */
   ca: string | null;
+  /** Where the CA certificate comes from: the environment, the file of the URL, or the system store when neither is given. */
+  caSource: "environment" | "file" | "system" | "none";
 };
 
 /**
- * The CA certificate given through the environment: PEM text (line breaks may be written as `\n`)
- * or the same text in base64. Returns null when the variable is empty. The certificate is public
- * material, not a secret, but it is never logged.
+ * The CA certificate given through the environment: PEM text or the same text in base64. Returns null
+ * when the variable is empty. The certificate is public material, not a secret, but it is never logged.
+ *
+ * A value pasted into a hosting dashboard often loses its shape: line breaks become spaces, `\n` or
+ * nothing, or quotes are added. TLS then ignores the certificate without a word and the connection fails
+ * with "self-signed certificate in certificate chain". So every certificate is rebuilt from its base64
+ * body and parsed here; a value that holds no readable certificate is refused with a clear message.
  */
 export function caFromEnvironment(value: string | undefined = process.env.DATABASE_CA_CERT): string | null {
-  const raw = (value ?? "").trim();
+  const raw = (value ?? "").trim().replace(/^["']+|["']+$/g, "").trim();
   if (!raw) return null;
-  const pem = raw.includes("BEGIN CERTIFICATE") ? raw.replace(/\\n/g, "\n") : Buffer.from(raw, "base64").toString("utf8");
-  if (!/-----BEGIN CERTIFICATE-----[\s\S]+-----END CERTIFICATE-----/.test(pem)) {
-    throw new Error("DATABASE_CA_CERT must hold a PEM certificate, as text or in base64.");
+  const text = raw.includes("BEGIN CERTIFICATE") ? raw : Buffer.from(raw, "base64").toString("utf8");
+  const blocks = [...text.matchAll(/-----BEGIN CERTIFICATE-----([\s\S]*?)-----END CERTIFICATE-----/g)];
+  if (!blocks.length) throw new Error("DATABASE_CA_CERT must hold a PEM certificate, as text or in base64.");
+  return blocks
+    .map((m) => {
+      const body = m[1].replace(/\\[nr]/g, "").replace(/[^A-Za-z0-9+/=]/g, "");
+      const pem = `-----BEGIN CERTIFICATE-----\n${body.match(/.{1,64}/g)?.join("\n") ?? ""}\n-----END CERTIFICATE-----\n`;
+      try {
+        new X509Certificate(pem);
+      } catch {
+        throw new Error("DATABASE_CA_CERT holds a certificate that cannot be read. Copy the whole file again, or give it in base64.");
+      }
+      return pem;
+    })
+    .join("");
+}
+
+/** SHA-256 fingerprints of the certificates of a PEM text. Public, safe to show in an error message. */
+export function caFingerprints(pem: string): string[] {
+  return [...pem.matchAll(/-----BEGIN CERTIFICATE-----[\s\S]*?-----END CERTIFICATE-----/g)].map((m) => new X509Certificate(m[0]).fingerprint256);
+}
+
+const CERTIFICATE_ERRORS = new Set([
+  "SELF_SIGNED_CERT_IN_CHAIN", "DEPTH_ZERO_SELF_SIGNED_CERT", "UNABLE_TO_VERIFY_LEAF_SIGNATURE",
+  "UNABLE_TO_GET_ISSUER_CERT", "UNABLE_TO_GET_ISSUER_CERT_LOCALLY", "CERT_UNTRUSTED",
+]);
+
+/**
+ * Says where the CA certificate came from when the server certificate was not trusted, so that the
+ * log of a deployment names the setting to correct. Other errors are returned unchanged.
+ */
+export function explainCertificateError(error: unknown, plan: ConnectionPlan): unknown {
+  const code = (error as { code?: unknown } | null)?.code;
+  if (typeof code !== "string" || !CERTIFICATE_ERRORS.has(code)) return error;
+  let source: string;
+  if (plan.ca) {
+    const prints = caFingerprints(plan.ca).map((f) => f.slice(0, 23)).join(", ");
+    source = `DATABASE_CA_CERT was used (SHA-256 starts ${prints}) but it is not the authority that signed the server certificate. Set it to the CA certificate of this database.`;
+  } else if (plan.caSource === "file") {
+    source = "the file named by sslrootcert was used but it is not the authority that signed the server certificate.";
+  } else {
+    source = "no CA certificate was given: DATABASE_CA_CERT is empty in this environment and the URL has no sslrootcert. Set DATABASE_CA_CERT for this environment and deploy again.";
   }
-  return pem.trim() + "\n";
+  const explained = new Error(`Database server certificate not trusted (${code}): ${source}`, { cause: error }) as Error & { code: string };
+  explained.code = code;
+  return explained;
 }
 
 /** Largest number of connections of the pool: `DATABASE_POOL_MAX` (1 to 50), 10 when not set. */
@@ -102,13 +150,14 @@ export function connectionPlan(url: string, environmentCa: string | null = caFro
   // A certificate from the environment replaces the file of the URL. The driver lets URL parameters override
   // its options, so both TLS parameters leave the URL and the options carry them (see `tlsOptions`).
   const ca = remote && tls === "verified" ? environmentCa : null;
+  const caSource: ConnectionPlan["caSource"] = tls !== "verified" ? "none" : ca ? "environment" : u.searchParams.get("sslrootcert") ? "file" : "system";
   if (ca) {
     u.searchParams.delete("sslrootcert");
     u.searchParams.delete("sslmode");
   }
 
   const changed = rawPath !== null || remote;
-  return { connectionString: changed ? u.toString() : url, searchPath, remote, host: u.hostname, tls, ca };
+  return { connectionString: changed ? u.toString() : url, searchPath, remote, host: u.hostname, tls, ca, caSource };
 }
 
 export function searchPathSql(searchPath: string[]): string {

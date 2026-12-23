@@ -133,6 +133,11 @@ Untuk host seperti itu, sertifikat diberikan lewat variabel lingkungan:
 | `APP_BASE_URL` | Alamat deployment |
 | `FILE_STORAGE_DIR` | Folder yang dapat ditulis. Di Vercel hanya `/tmp` yang dapat ditulis, dan isinya tidak bertahan |
 
+Nilai `DATABASE_CA_CERT` yang bentuknya rusak saat ditempel (baris baru hilang atau menjadi spasi, tanda kutip) dibangun
+ulang saat dibaca. Bentuk base64 tetap yang paling aman karena hanya satu baris. Bila muncul
+`Database server certificate not trusted`, pesannya menyebut penyebabnya: variabel kosong pada environment itu (di
+Vercel: belum dicentang untuk Production, atau belum Redeploy), atau isinya bukan sertifikat CA database ini.
+
 Server tetap diverifikasi penuh (rantai sertifikat dan nama host). Sertifikat CA lain ditolak; ini diperiksa terhadap
 database sungguhan pada RUN-20261223-02. Sertifikat CA adalah bahan publik, bukan rahasia. Password database tetap
 hanya berada di `DATABASE_URL`.

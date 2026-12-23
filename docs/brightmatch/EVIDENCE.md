@@ -431,3 +431,26 @@ Acceptance criteria M4:
 - Yang tidak dijalankan: uji pada deployment Vercel itu sendiri (saya tidak memiliki akses ke sana). Uji integrasi, API dan peramban tidak diulang: perubahan hanya menyentuh `db-connection.ts`, dan tanpa `DATABASE_CA_CERT` perilakunya tidak berubah (uji unit).
 - Reviewer dan tanggal penerimaan: belum ditinjau.
 
+### RUN-20261223-03 • Sertifikat CA yang rusak saat ditempel dan pesan galat TLS (DEC-405)
+
+- Run ID, waktu dan zona waktu: RUN-20261223-03, 23 Desember 2026, WIB (UTC+7).
+- Environment, revisi aplikasi dan versi kontrak: mesin pengembang, Node 24.4.1, `pg` 8.23.1. Database development di Supabase cloud (hanya membaca) dan database uji lokal. Revisi git lokal: commit di atas d7e4d95.
+- ID FR, BR, story, AC, TC atau CT, UAT atau NFR: NFR-09. Laporan galat kedua dari deployment pengguna: `SELF_SIGNED_CERT_IN_CHAIN`.
+- Aktor, scope dan versi fixture: developer.
+- Precondition, tindakan, hasil yang diharapkan: `DATABASE_URL` tanpa `sslrootcert`. Sertifikat diberikan dalam sembilan bentuk. Setiap bentuk yang masih memuat sertifikat utuh harus tersambung; tanpa sertifikat, pesan harus menyebut penyebabnya.
+
+| Pemeriksaan | Hasil aktual | Status |
+|---|---|---|
+| Sebelum perbaikan: tanpa variabel, baris baru menjadi spasi, baris baru hilang, dalam tanda kutip | Keempatnya gagal dengan pesan yang sama, `SELF_SIGNED_CERT_IN_CHAIN` | Penyebab terkonfirmasi |
+| Sesudah perbaikan: PEM utuh, baris baru menjadi spasi, baris baru hilang, tanda kutip, `\r\n`, base64, base64 dalam tanda kutip | Semuanya tersambung dengan TLS terverifikasi | Lulus |
+| Sesudah perbaikan, lewat pool aplikasi (`src/shared/db.ts`): spasi dan tanda kutip | Tersambung, 6.630 SPBU terbaca | Lulus |
+| Sesudah perbaikan, lewat pool aplikasi: tanpa variabel dan tanpa `sslrootcert` | Ditolak. Pesan menyebut `DATABASE_CA_CERT` kosong pada environment itu | Lulus |
+| `npx tsc --noEmit` | exit code 0 | Lulus |
+| `npm test` (unit) | 118 test, 118 lulus. Dua uji baru: sertifikat yang rusak bentuknya, dan penjelasan galat | Lulus |
+| `npm run test:integration` untuk `01-auth` | 10 dari 10 | Lulus |
+| `npm run test:api` (build produksi lalu uji kontrak) | Build berhasil, 24 dari 24 | Lulus |
+
+- Hasil aktual dan bukti tersamarkan: keluaran tidak memuat URL koneksi, password maupun isi sertifikat.
+- Yang tidak dijalankan: uji pada deployment Vercel itu sendiri. Uji integrasi lain dan uji peramban tidak diulang.
+- Reviewer dan tanggal penerimaan: belum ditinjau.
+

@@ -12,6 +12,13 @@ Pengguna memasang aplikasi di Vercel dan mendapat `ENOENT ... var/supabase-ca.cr
 - `DATABASE_POOL_MAX`: ukuran pool per proses (bawaan 10).
 - Empat uji unit pada `tests/unit/db-connection.test.mjs`. Bagian baru pada `db/README.md` dan `.env.example`.
 
+### Diperbaiki (lanjutan, RUN-20261223-03)
+
+Setelah variabel diisi, deployment pengguna masih gagal dengan `self-signed certificate in certificate chain`. Pesan yang sama muncul pada dua keadaan: `DATABASE_CA_CERT` tidak terbaca oleh deployment, atau isinya rusak saat ditempel (baris baru hilang atau menjadi spasi, atau ada tanda kutip). TLS mengabaikan sertifikat yang rusak tanpa pesan.
+
+- `DATABASE_CA_CERT` kini dibangun ulang dari isi base64-nya dan diurai saat dibaca. Nilai yang rusak bentuknya diperbaiki; nilai yang tidak dapat dibaca ditolak dengan pesan yang jelas.
+- Sertifikat server yang tidak dipercaya kini dilaporkan bersama asal sertifikat CA (variabel kosong, berkas `sslrootcert`, atau variabel yang isinya bukan CA server itu, dengan awal sidik jari SHA-256). Pesan tidak memuat URL maupun isi sertifikat.
+
 ### Diketahui belum ada
 
 - Penyimpanan berkas privat yang bertahan, aktivasi akun baru dan uji otomatis pada deployment (TD-77).
