@@ -640,4 +640,5 @@ Acceptance criteria M4:
 
 - Yang tidak dijalankan: apa pun terhadap bucket R2 sungguhan (bucket privat belum ada; izin token, perilaku R2 yang berbeda dari tiruan dan waktu tanggap belum teruji); `files:r2` terhadap database cloud; unggah dan unduh pada deployment Vercel; berkas di atas 4,5 MB pada deployment.
 - Catatan: tiruan bucket tidak memeriksa tanda tangan permintaan; uji unit hanya memastikan permintaan membawa tanda tangan AWS4. Karena itu kelulusan di atas membuktikan perilaku aplikasi, bukan kesesuaian dengan R2. Tidak ada pemeriksaan lama yang diubah atau dilonggarkan. Belum di-commit dan belum di-push saat catatan ini ditulis.
+- Pemasangan (instruksi pengguna "commit dan push", 23 Desember 2026): berkas yang di-commit diperiksa, hanya nama variabel dan kunci uji tiruan di dalamnya; commit `c24615c` di atas `d5c8a68`; `git push origin main` `d5c8a68..c24615c`; status commit di GitHub: Vercel success, "Deployment has completed". Tidak ada migrasi. Deployment tetap memakai disk karena `FILE_STORAGE` dan `R2_PRIVATE_BUCKET` belum diisi di sana; halaman pada deployment tidak dibuka.
 - Reviewer dan tanggal penerimaan: belum ditinjau.

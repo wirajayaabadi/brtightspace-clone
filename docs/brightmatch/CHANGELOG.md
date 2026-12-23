@@ -4,7 +4,7 @@ Perubahan dicatat per tanggal, yang terbaru di atas. Setiap entri menyebut miles
 
 ## 2026-12-23 • Setelah M6 • Berkas privat di bucket R2 privat (TD-66, TD-81)
 
-Bukti RUN-20261223-11. Keputusan DEC-428. Dikerjakan atas instruksi pengguna. Diuji pada database lokal dengan tiruan bucket di mesin yang sama. **Belum dijalankan pada bucket R2 sungguhan dan belum dinyalakan pada deployment**: menunggu bucket privat dari pengguna. Tidak ada perubahan skema database.
+Bukti RUN-20261223-11. Keputusan DEC-428. Dikerjakan atas instruksi pengguna. Diuji pada database lokal dengan tiruan bucket di mesin yang sama. **Belum dijalankan pada bucket R2 sungguhan dan belum dinyalakan pada deployment**: menunggu bucket privat dari pengguna. Tidak ada perubahan skema database. Di-commit sebagai `c24615c` dan di-push pada hari yang sama atas instruksi pengguna; deployment tetap memakai disk sampai variabelnya diisi.
 
 ### Ditambahkan
 

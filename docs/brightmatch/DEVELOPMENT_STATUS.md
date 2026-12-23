@@ -143,7 +143,7 @@ Diperiksa 23 Desember 2026. Hanya aspek yang berubah terhadap 3.0000.
 | Kinerja dan pemulihan | Skrip ukur di `scripts/perf/`; latihan backup dan pemulihan `scripts/db/recovery-rehearsal.mjs`, hanya untuk database lokal |
 | Worker dan email | Tetap belum ada. Pemeriksaan berkala pemantauan ikut `npm run db:expiries` |
 | Berkas privat | Sejak 23 Desember 2026 (setelah M6): lapisan penyimpanan `src/shared/private-store.ts` dengan pilihan `disk` (bawaan) dan `r2` (bucket R2 privat, DEC-428). Deployment dan mesin pengembang masih memakai disk sampai `FILE_STORAGE=r2` dan `R2_PRIVATE_BUCKET` diisi. Alat `npm run files:r2` memeriksa bucket dan menyalin berkas lama |
-| Git | M6 di-commit sebagai `b6d40ad` dan di-push ke `origin/main` pada 23 Desember 2026 |
+| Git | M6 di-commit sebagai `b6d40ad` dan di-push ke `origin/main` pada 23 Desember 2026. Penyimpanan berkas privat R2 di-commit sebagai `c24615c` dan di-push pada hari yang sama |
 
 ### 3.0000 Setelah M5
 
