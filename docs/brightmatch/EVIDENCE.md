@@ -493,3 +493,21 @@ Acceptance criteria M4:
 - Yang tidak dijalankan: uji pada deployment Vercel, uji integrasi, API dan peramban.
 - Reviewer dan tanggal penerimaan: belum ditinjau.
 
+### RUN-20261223-06 • Data uji coba dengan SPBU dan brand asli (DEC-406)
+
+- Run ID, waktu dan zona waktu: RUN-20261223-06, 23 Desember 2026, WIB (UTC+7).
+- Environment, revisi aplikasi dan versi kontrak: database uji lokal (dibangun ulang dengan `db.mjs reset --test`) lalu database development di Supabase cloud yang juga dipakai deployment Vercel. Revisi git lokal: commit di atas d31afca.
+- ID FR, BR, story, AC, TC atau CT, UAT atau NFR: permintaan pengguna untuk uji coba mentor; aturan bisnis 22 (brief tidak diturunkan dari profil historis).
+
+| Pemeriksaan | Hasil aktual | Status |
+|---|---|---|
+| `uji-coba.mjs` pada database uji, dua kali | Jalan pertama 11 perubahan, jalan kedua tidak ada perubahan | Lulus |
+| Database uji yang keanggotaan tenant02-nya sudah diakhiri uji lain | Ditolak dengan pesan jelas, transaksi dibatalkan, tidak ada perubahan | Lulus |
+| `uji-coba.mjs` pada database cloud, dua kali | 11 perubahan, lalu tidak ada perubahan | Lulus |
+| Lewat use case aplikasi (login, `listMandates`, `getStationWorkspace`) di cloud | dealer01 memegang 5 mandat (4 SPBU pilot dan S1) dan dapat mengelola unit, tarif dan ketersediaan | Lulus |
+| Matching resmi lewat `runMatching` di cloud | Kiosk Grab & Go: 56 lolos dari 5.924 unit, skor tertinggi 76,9. Store: 468 lolos, 88,2. Kiosk Tomoro: 78 lolos, 69,6. Ketiganya memuat kandidat di SPBU pilot | Lulus |
+| Berkas Excel: arsip, XML dan rumus | Arsip utuh, 14 bagian XML valid, 21 hasil rumus cocok dengan hitungan terpisah, tidak ada password di dalam berkas. Excel sendiri tidak dijalankan; pratinjau Quick Look membaca berkas dan menampilkan nilainya | Lulus |
+
+- Yang tidak dijalankan: pemeriksaan tampilan di deployment Vercel dan di Microsoft Excel.
+- Reviewer dan tanggal penerimaan: belum ditinjau.
+

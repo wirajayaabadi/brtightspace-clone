@@ -18,6 +18,7 @@
     "db:reset": "node --env-file=.env.local scripts/db/db.mjs reset",
     "db:seed": "node --env-file=.env.local scripts/db/db.mjs seed",
     "db:status": "node --env-file=.env.local scripts/db/db.mjs status",
+    "db:uji-coba": "node --env-file=.env.local scripts/db/uji-coba.mjs",
     "db:import": "node --env-file=.env.local scripts/db/import.mjs",
     "db:expiries": "node --env-file=.env.local scripts/db/expiries.mjs",
     "db:configure": "node --env-file=.env.local scripts/db/db.mjs configure",

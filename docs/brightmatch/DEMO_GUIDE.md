@@ -27,6 +27,8 @@ Alur ini adalah demonstrasi Release 1. Negosiasi, bidding, reservasi, kontrak da
 | Dealer Owner tanpa mandat | `dealer02@brightspace.test` | Dealer Uji Dua (simulasi) |
 | Technical Administrator | `admin.uji@brightspace.test` | — |
 
+Catatan database development (DEC-406, sejak 23 Desember 2026): untuk uji coba mentor, organisasi `tenant01` dan `tenant02` bernama "Kopi Kenangan (simulasi uji coba)" dan "Tomoro Coffee (simulasi uji coba)", dan `dealer01` juga memegang mandat atas empat SPBU pilot. Brand Uji, SPBU Simulasi S1 dan unit FX-* tetap ada, jadi langkah di bawah tetap berlaku. Data ini dipasang dengan `npm run db:uji-coba`; database uji tidak memuatnya.
+
 Data yang dipakai: merek Brand Uji dengan format Booth, SPBU Simulasi S1 (nomor 9900001) dan unit `FX-A` serta `FX-B`. `dealer01` memegang mandat atas SPBU Simulasi S1.
 
 ## 2. Alur dua belas langkah

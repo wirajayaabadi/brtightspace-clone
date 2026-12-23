@@ -2,6 +2,19 @@
 
 Perubahan dicatat per tanggal, yang terbaru di atas. Setiap entri menyebut milestone, ID requirement bila ada, dan bukti di EVIDENCE.md. Perubahan yang belum diuji ditandai demikian.
 
+## 2026-12-23 • Setelah M4 • Data uji coba untuk mentor (DEC-406)
+
+Bukti RUN-20261223-06.
+
+### Ditambahkan
+
+- `scripts/db/uji-coba.mjs` (`npm run db:uji-coba`): menghubungkan akun sintetis ke empat SPBU pilot dan ke brand Kopi Kenangan dan Tomoro Coffee berlabel "(simulasi uji coba)", dengan tiga brief terkonfirmasi. Idempoten; berjalan dalam satu transaksi dan dibatalkan seluruhnya bila satu langkah gagal. Diterapkan pada database development cloud.
+- Daftar akun dan data terkait untuk peserta, di luar repository: `out/akun_uji_coba/Akun Uji Coba BrightMatch.xlsx` (tanpa password).
+
+### Diketahui
+
+- Pada database development, organisasi tenant01 dan tenant02 kini bernama brand uji coba. Langkah `DEMO_GUIDE.md` tetap berlaku; nama organisasi di layar berbeda dari tabel akun di panduan itu.
+
 ## 2026-12-23 • Setelah M4 • Foto pada deployment
 
 Pada deployment Vercel pengguna, foto SPBU, foto lahan dan logo tidak tampil: rute `/foto/<sha>` membaca folder `../out/gambar` yang hanya ada di mesin pengembang (7,4 GB, di luar repository). Bukti RUN-20261223-05. TD-77.
