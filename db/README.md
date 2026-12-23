@@ -50,9 +50,9 @@ Tabel di atas memuat migrasi M1. Migrasi milestone berikutnya dijelaskan pada la
 Kolom, rujukan dan aturan integritasnya ada di `docs/brightmatch/ERD_M5.md`.
 
 Status per 23 Desember 2026: migrasi 0018 sampai 0021 terpasang pada database lokal (`brightspace_test`, dibangun ulang
-oleh penjalan uji) dan **belum dipasang pada database cloud**. Kode M5 memerlukan keempatnya. Karena database cloud juga
-dipakai deployment untuk uji coba, urutan yang aman adalah: pasang migrasi pada cloud lebih dulu, baru kemudian kode M5
-dipasang. Keduanya menunggu keputusan pengguna.
+oleh penjalan uji) dan, sejak hari yang sama atas instruksi pengguna, **pada database cloud** (21 migrasi; 17 tabel dan
+6 trigger M5 diperiksa ada; parameter `transaction` dan templat kontrak berlabel demo). Migrasi dipasang lebih dulu, baru
+kemudian kode M5 di-push. Urutan itu berlaku juga untuk migrasi berikutnya (0022 dan seterusnya).
 
 ## Data awal
 

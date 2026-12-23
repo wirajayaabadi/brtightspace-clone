@@ -539,3 +539,24 @@ Acceptance criteria M4:
 - Temuan keamanan selama pengerjaan: revisi bid dengan id bid milik peserta lain semula jatuh ke bid si pemanggil sendiri (201). Ditutup sebelum uji API ditulis; kini 404. Bid organisasi lain tidak pernah berubah.
 - Yang tidak dijalankan: uji pada database cloud dan pada deployment Vercel; UAT U07 dan U11 sampai U15; pengukuran formal NFR-04, NFR-05 dan NFR-09; pengunduran diri pemenang, seri, bid tunggal dan tanda tangan tanpa alokasi lewat layar (diuji pada integrasi dan API).
 - Reviewer dan tanggal penerimaan: belum ditinjau.
+
+### RUN-20261223-08 • Pemasangan M5 pada database cloud dan deployment
+
+- Run ID, waktu dan zona waktu: RUN-20261223-08, 23 Desember 2026, WIB (UTC+7).
+- Dasar: instruksi pengguna "commit, push dan migrasi" setelah laporan penutup M5.
+- Environment: database development Supabase cloud (skema `brightspace`), repository `origin/main`, deployment Vercel milik pengguna.
+
+| Langkah | Hasil aktual | Status |
+|---|---|---|
+| Pemeriksaan berkas yang di-commit | 110 berkas; tidak ada berkas `.env`, akun, sertifikat, dump atau isi `var/` | Lulus |
+| Commit lokal | `0d383a2` di atas `dfc6be7` | Selesai |
+| Status migrasi cloud sebelum | 17 migrasi diterapkan (terakhir `0017_plan_keeper`) | Sesuai |
+| `npm run db:migrate` pada cloud | `0018_negotiation`, `0019_bidding`, `0020_reservation`, `0021_contract` diterapkan, masing-masing dalam satu transaksi; konfigurasi demo menambah satu rubrik | Lulus |
+| Status migrasi cloud sesudah | 21 migrasi diterapkan (terakhir `0021_contract`) | Lulus |
+| Pemeriksaan baca saja pada cloud | Skema `brightspace`; 17 tabel M5 ada; 6 trigger M5 ada; parameter `transaction` 1 baris berlabel demo; templat kontrak 1 baris berlabel demo; tabel `offer`, `bid_round`, `reservation`, `contract` kosong | Lulus |
+| `git push origin main` | `d31afca..0d383a2` | Selesai |
+| Status commit di GitHub | Vercel: success, "Deployment has completed" | Lulus |
+
+- Yang tidak dijalankan: membuka halaman pada deployment (alamatnya tidak ada di repository) dan alur M5 pada deployment; uji yang menulis data tidak dijalankan terhadap database cloud.
+- Catatan: migrasi dipasang sebelum push, sehingga deployment tidak pernah menjalankan kode M5 tanpa tabelnya. TD-81 berlaku pada deployment.
+- Reviewer dan tanggal penerimaan: belum ditinjau.

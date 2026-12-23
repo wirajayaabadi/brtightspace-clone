@@ -103,7 +103,7 @@ Untuk menunjukkan bahwa masukan kosong tidak dianggap nol, kosongkan Sewa per ta
 
 ## 7. Lanjutan M5 • transaksi komersial (lingkungan lokal)
 
-M5 belum dipasang pada database cloud maupun deployment. Untuk melihatnya, jalankan aplikasi pada database uji lokal: `npm run uji-peramban` (membangun database uji dan menjalankan seluruh skenario), lalu `npm run start:lokal` dan buka `http://localhost:3223`. Akun sama dengan bagian 1; password ada di `var/akun-sintetis.txt`. Setelah rangkaian uji, database itu sudah berisi satu negosiasi yang disepakati, satu putaran bidding yang selesai, satu kontrak yang diakhiri dan satu renewal, sehingga setiap halaman dapat dibuka tanpa mengulang langkahnya.
+Sejak 23 Desember 2026 M5 juga terpasang pada database cloud dan deployment, tetapi di sana belum ada data transaksi M5 dan dokumen kontrak tidak bertahan (TD-81), sehingga demo M5 tetap dianjurkan pada lingkungan lokal. Untuk itu jalankan aplikasi pada database uji lokal: `npm run uji-peramban` (membangun database uji dan menjalankan seluruh skenario), lalu `npm run start:lokal` dan buka `http://localhost:3223`. Akun sama dengan bagian 1; password ada di `var/akun-sintetis.txt`. Setelah rangkaian uji, database itu sudah berisi satu negosiasi yang disepakati, satu putaran bidding yang selesai, satu kontrak yang diakhiri dan satu renewal, sehingga setiap halaman dapat dibuka tanpa mengulang langkahnya.
 
 Negosiasi sampai kontrak, melanjutkan langkah 12 (peluang berstatus Negotiating):
 
@@ -143,3 +143,4 @@ Yang perlu diketahui saat memeragakan:
 |---|---|
 | 2026-12-23 | Dibuat pada M4. |
 | 2026-12-23 | M5: bagian 7 ditambahkan (transaksi komersial pada lingkungan lokal). |
+| 2026-12-23 | Bagian 7: catatan bahwa M5 kini terpasang di cloud dan deployment; demo tetap dianjurkan lokal. |

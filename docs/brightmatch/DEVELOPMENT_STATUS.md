@@ -1,6 +1,6 @@
 # Development Status • Brightspace / BrightMatch
 
-Terakhir diperbarui: 23 Desember 2026 • Fase: M5 selesai dengan catatan pada lingkungan lokal (belum di-commit, belum di-push, migrasi cloud belum dipasang), M6 menunggu instruksi • Database development di Supabase cloud sejak 22 Desember 2026 (DEC-391)
+Terakhir diperbarui: 23 Desember 2026 • Fase: M5 selesai dengan catatan; di-commit, migrasi cloud dipasang dan di-push pada 23 Desember 2026 atas instruksi pengguna; M6 menunggu instruksi • Database development di Supabase cloud sejak 22 Desember 2026 (DEC-391)
 
 Hasil M5: **selesai dengan catatan**. 12 dari 12 baris RTM selesai dan lulus (AST-05, AST-06, CTR-01 sampai CTR-04, NEG-01 sampai NEG-05, OPT-03). Negosiasi langsung, bidding undangan dengan bid tertutup, penilaian tingkat penawaran, reservasi dan kontrak berjalan sampai renewal dan pengakhiran. G05, G06 dan G08 ditutup dengan asumsi kerja. Lima puluh pasangan reservasi serentak tidak menghasilkan alokasi ganda. Tidak ada critical issue yang terbuka pada kode yang diuji; risiko kehilangan dokumen pada deployment serverless dicatat sebagai TD-81. Sebelas rancangan (DEC-407 sampai DEC-417) menunggu review pemilik produk. Seluruhnya dikerjakan pada database lokal: database cloud dan deployment Vercel tidak disentuh. **Integrated MVP belum selesai**: M6 belum dimulai. Laporan lengkap di [milestones/M5.md](milestones/M5.md) bagian 8, operasi API di [API_M5.md](API_M5.md), model data di [ERD_M5.md](ERD_M5.md).
 
@@ -30,7 +30,7 @@ Setelah M5 (23 Desember 2026):
 - Bukti RUN-20261223-07: type check bersih, 149 dari 149 unit test, 149 dari 149 integration test (50 pasangan reservasi serentak, 0 alokasi ganda), 28 dari 28 uji kontrak API (80 operasi), peramban M1 158, M2 103, M3 153, M4 124 dan M5 106 pemeriksaan lulus tanpa kegagalan pada rangkaian penuh ketiga.
 - RTM: 88 baris dikerjakan (76 Selesai, 12 Selesai sebagian), 6 Draft (M6). Selesai berarti terimplementasi dan teruji, belum disahkan pemilik produk.
 - Gap: G05 dan G06 ditutup dengan asumsi kerja, G08 diperluas ke dokumen kontrak.
-- Lingkungan: semua pada database lokal. Kode M5 belum di-commit. Migrasi 0018 sampai 0021 belum ada di database cloud, sehingga deployment Vercel tetap menjalankan Release 1.
+- Lingkungan: M5 dikerjakan dan diuji pada database lokal. Pada 23 Desember 2026, atas instruksi pengguna, M5 di-commit (`0d383a2`), migrasi 0018 sampai 0021 dipasang pada database cloud, lalu di-push ke `origin/main` (bukti RUN-20261223-08). Deployment Vercel kini menjalankan kode M5 pada database cloud; alur M5 belum diuji pada deployment itu, dan TD-81 (dokumen kontrak tidak bertahan pada penyimpanan serverless) berlaku di sana.
 - Yang belum ada: realisasi pendapatan, laporan BI, email, penjadwal, tanda tangan elektronik, perpanjangan penahanan. Itu lingkup M6 atau menunggu keputusan.
 
 Setelah M4 (23 Desember 2026):
@@ -101,7 +101,7 @@ Jumlah baris berasal dari `Brightspace_Paket_4_RTM.csv`. K berarti arah produk s
 | M2 | Commercial master data dan data governance (katalog, alokasi, rekonsiliasi, brief) | 21 | 19 / 2 | 14 / 7 | 2–4 minggu | Selesai dengan catatan 22 Desember 2026. 13 lulus, 2 lulus dengan uji browser belum lengkap, 6 lulus sebagian. Release 0 ditinjau |
 | M3 | Commercial intelligence dan portfolio optimization (GIS, matching, partner assessment, expansion plan) | 26 | 22 / 4 | 16 / 10 | 3–5 minggu | Selesai dengan catatan 22 Desember 2026. 24 lulus, 1 lulus dengan rancangan menunggu pengesahan, 1 lulus sebagian. PostGIS terblokir |
 | M4 | Pipeline, simulasi, proposal, inbox | 17 | 14 / 3 | 8 / 9 | 2–3 minggu | Selesai dengan catatan 23 Desember 2026. 12 lulus, 3 lulus dengan uji peramban belum lengkap, 2 selesai sebagian. Release 1 ditinjau |
-| M5 | Negosiasi, bidding, hold, kontrak, renewal | 12 | 11 / 1 | 6 / 6 | 3–5 minggu | Selesai dengan catatan 23 Desember 2026 pada lingkungan lokal. 12 lulus. Belum di-commit dan belum dipasang pada database cloud |
+| M5 | Negosiasi, bidding, hold, kontrak, renewal | 12 | 11 / 1 | 6 / 6 | 3–5 minggu | Selesai dengan catatan 23 Desember 2026. 12 lulus pada lingkungan lokal. Di-commit, dipasang pada database cloud dan di-push pada hari yang sama |
 | M6 | Opening, BI, atribusi, hardening, UAT | 6 | 5 / 1 | 1 / 5 | 2–3 minggu | Belum dimulai |
 | Jumlah | | 94 | 83 / 11 | 55 / 39 | 15–24 minggu | |
 
@@ -123,7 +123,7 @@ Diperiksa 23 Desember 2026. Hanya aspek yang berubah terhadap 3.000.
 | Parameter | Kunci baru `transaction` pada parameter analisis berversi, berlabel demo |
 | Uji | `HANYA=m5` pada penjalan uji peramban. Rangkaian penuh (API dan lima uji peramban) memakan lebih dari satu jam |
 | Worker dan email | Belum ada. Pemeriksaan berkala dijalankan lewat `npm run db:expiries` atau tombol pada halaman kualitas data |
-| Git | Pekerjaan M5 belum di-commit. Commit terakhir `dfc6be7` (data uji coba) hanya ada di lokal |
+| Git | M5 di-commit sebagai `0d383a2` dan di-push ke `origin/main` bersama `dfc6be7` (data uji coba) pada 23 Desember 2026 |
 
 ### 3.000 Setelah M4
 
@@ -383,11 +383,11 @@ Sebelum M1 (riwayat). Nomor 1 dan 2 terjawab oleh otorisasi M1 (DEC-338, DEC-343
 
 ## 9. Langkah berikutnya
 
-M5 selesai dengan catatan pada lingkungan lokal. M6 tidak dimulai sebelum ada instruksi. Urutan yang direkomendasikan:
+M5 selesai dengan catatan dan sudah dipasang pada database cloud serta deployment. M6 tidak dimulai sebelum ada instruksi. Urutan yang direkomendasikan:
 
 1. Pengguna meninjau `milestones/M5.md` bagian 8, lalu memutuskan nomor 29 sampai 35 pada bagian 7.
-2. Pengguna memutuskan kapan M5 di-commit, kapan migrasi 0018 sampai 0021 dipasang pada database cloud, dan kapan di-push. Selama mentor menguji deployment, ketiganya ditahan.
-3. Sebelum M5 dipakai pada deployment: TD-81 (object storage privat) dan TD-79 (zona waktu bisnis).
+2. Selesai 23 Desember 2026: commit, migrasi cloud 0018 sampai 0021, lalu push, dalam urutan itu (RUN-20261223-08). Yang tersisa: mencoba alur M5 pada deployment dengan akun uji coba.
+3. Sebelum M5 dipakai untuk kontrak sungguhan pada deployment: TD-81 (object storage privat) dan TD-79 (zona waktu bisnis).
 4. UAT U07 dan U11 sampai U15 pada server lokal.
 5. Slice pertama M6 sesuai `milestones/M6.md`.
 
@@ -441,3 +441,4 @@ Rincian persiapan ada di IMPLEMENTATION_PLAN.md bagian 10.
 | 2026-12-23 | M4 selesai dengan catatan dan Release 1 ditinjau: ringkasan, status milestone, kondisi repository 3.000, keputusan nomor 21 sampai 27 dan langkah berikutnya ditambahkan. Isi sebelum M4 dipertahankan sebagai riwayat. |
 | 2026-12-23 | Setelah M4: deployment Vercel oleh pengguna dicatat (DEC-405, TD-77), keputusan nomor 28 ditambahkan. |
 | 2026-12-23 | M5 selesai dengan catatan pada lingkungan lokal: ringkasan, status milestone, kondisi repository 3.0000, keputusan nomor 29 sampai 35, risiko dan langkah berikutnya ditambahkan. Isi sebelum M5 dipertahankan sebagai riwayat. |
+| 2026-12-23 | Setelah M5: commit `0d383a2`, migrasi cloud 0018 sampai 0021 dan push dicatat (instruksi pengguna, RUN-20261223-08). Pernyataan "belum di-commit" dan "belum dipasang di cloud" pada ringkasan, tabel milestone, kondisi repository dan langkah berikutnya diganti. |

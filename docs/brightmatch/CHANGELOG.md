@@ -4,7 +4,7 @@ Perubahan dicatat per tanggal, yang terbaru di atas. Setiap entri menyebut miles
 
 ## 2026-12-23 • M5 • Commercial Transactions
 
-Bukti RUN-20261223-07. Laporan di `milestones/M5.md` bagian 8. Dikerjakan dan diuji pada database lokal. Belum di-commit, belum di-push, dan migrasi 0018 sampai 0021 belum dipasang pada database cloud.
+Bukti RUN-20261223-07. Laporan di `milestones/M5.md` bagian 8. Dikerjakan dan diuji pada database lokal. Pada hari yang sama, atas instruksi pengguna: di-commit (`0d383a2`), migrasi 0018 sampai 0021 dipasang pada database cloud, lalu di-push (RUN-20261223-08).
 
 ### Ditambahkan
 
