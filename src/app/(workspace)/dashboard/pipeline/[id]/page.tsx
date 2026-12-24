@@ -46,6 +46,7 @@ export default async function OpportunityPage({ params }: { params: Promise<{ id
         {!o.closedReasonCode && nfr && view.proposalBlockers.length > 0 && (
           <Alert tone="warning" title={t("pipeline.blockers_title")}><ul className="list-disc pl-4" data-blockers={view.proposalBlockers.join(",")}>{view.proposalBlockers.map((b) => <li key={b}>{t.dynamic(`pipeline.blocker.${b}`)}</li>)}</ul></Alert>
         )}
+        {view.tenantWithoutAccount && !o.closedReasonCode && <Alert tone="warning" title={t("pipeline.no_account_title")}><span data-tenant-no-account>{t("pipeline.no_account_text", { company: o.organization.name })}</span></Alert>}
         {!view.brief.current && !o.closedReasonCode && <Alert tone="warning">{t("pipeline.brief_changed")}</Alert>}
 
         <Card title={t("pipeline.summary_title")}>
@@ -158,6 +159,7 @@ export default async function OpportunityPage({ params }: { params: Promise<{ id
               <li key={e.id} className="border-l-2 border-garis pl-3 text-sm" data-event={e.kind} data-event-to={e.to ?? ""}>
                 <span className="font-semibold">{t.dynamic(`pipeline.event.${e.kind}`)}</span>{e.to && <> → <OpportunityStateBadge state={e.to} t={t} /></>}{e.unitCode && <span className="text-abu"> • {e.unitCode}</span>}
                 {e.internal && <> <Badge tone="neutral" icon="lock">{t("pipeline.internal")}</Badge></>}
+                {e.payload.recordedByNfr === true && <> <Badge tone="warning">{t("proposals.recorded_by_nfr")}</Badge></>}
                 {e.reasonCode && <span className="block text-xs">{t.dynamic(`pipeline.reason.${e.reasonCode}`, undefined, e.reasonCode)}</span>}
                 {e.reason && <span className="block text-sm" data-event-reason>{e.reason}</span>}
                 <span className="block text-xs text-abu">{e.actorName ?? (e.actorRole ? t.dynamic(`pipeline.side.${e.actorRole}`) : t("pipeline.side.system"))} • {formatDateTime(e.at, t.locale)}</span>

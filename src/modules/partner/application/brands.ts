@@ -13,7 +13,7 @@ import { note as noteText, parse, reason as reasonText, uuid, z } from "../../..
 import { recordChanges } from "../../governance/index.ts";
 import { authorize, BUSINESS_TYPES, type BusinessType, notify, notifyRole, organizationNameKey, type RequestContext, type SessionActor } from "../../platform/index.ts";
 
-export type FormatView = { id: string; name: string; description: string | null; status: "active" | "archived"; brief: { confirmedVersion: number | null; confirmedAt: Date | null; hasDraft: boolean; draftBy: string | null }; version: number };
+export type FormatView = { id: string; name: string; description: string | null; status: "active" | "archived"; brief: { confirmedVersion: number | null; confirmedAt: Date | null; /** Who put the version in force; `recorded_by_nfr` until the company's PIC confirms it (DEC-429). */ basis: "tenant" | "recorded_by_nfr" | null; hasDraft: boolean; draftBy: string | null }; version: number };
 export type BrandView = {
   id: string; organizationId: string; organizationName: string; name: string; category: BusinessType; description: string | null;
   strategic: "none" | "proposed" | "strategic"; status: "active" | "archived"; isSynthetic: boolean; formats: FormatView[]; version: number;
@@ -76,7 +76,7 @@ async function loadBrands(q: Db, where: string, params: unknown[], includeArchiv
      WHERE ${where} ${includeArchived ? "" : "AND b.status = 'active'"} ORDER BY (b.status = 'active') DESC, b.name, b.id`, params);
   if (brands.length === 0) return [];
   const formats = await q.query<Raw>(
-    `SELECT f.*, c.version_no AS confirmed_version, c.confirmed_at, d.id AS draft_id, d.authored_role AS draft_by
+    `SELECT f.*, c.version_no AS confirmed_version, c.confirmed_at, c.basis AS confirmed_basis, d.id AS draft_id, d.authored_role AS draft_by
      FROM business_format f
      LEFT JOIN brief c ON c.format_id = f.id AND c.status = 'confirmed'
      LEFT JOIN brief d ON d.format_id = f.id AND d.status = 'draft'
@@ -86,7 +86,7 @@ async function loadBrands(q: Db, where: string, params: unknown[], includeArchiv
     description: (b.description as string) ?? null, strategic: b.strategic as BrandView["strategic"], status: b.status as BrandView["status"], isSynthetic: b.is_synthetic as boolean, version: b.row_version as number,
     formats: formats.filter((f) => f.brand_id === b.id).map((f) => ({
       id: f.id as string, name: f.name as string, description: (f.description as string) ?? null, status: f.status as FormatView["status"], version: f.row_version as number,
-      brief: { confirmedVersion: (f.confirmed_version as number) ?? null, confirmedAt: (f.confirmed_at as Date) ?? null, hasDraft: !!f.draft_id, draftBy: (f.draft_by as string) ?? null },
+      brief: { confirmedVersion: (f.confirmed_version as number) ?? null, confirmedAt: (f.confirmed_at as Date) ?? null, basis: (f.confirmed_basis as "tenant" | "recorded_by_nfr") ?? null, hasDraft: !!f.draft_id, draftBy: (f.draft_by as string) ?? null },
     })),
   }));
 }

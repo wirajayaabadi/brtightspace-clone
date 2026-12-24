@@ -2,6 +2,40 @@
 
 Perubahan dicatat per tanggal, yang terbaru di atas. Setiap entri menyebut milestone, ID requirement bila ada, dan bukti di EVIDENCE.md. Perubahan yang belum diuji ditandai demikian.
 
+## 2026-12-24 • Setelah M6 • Tanda "dicatat NFR" pada daftar brand (PRT-04)
+
+Bukti RUN-20261224-01. Kelanjutan DEC-429, ditemukan saat memeriksa rekaman alur penuh. Diuji pada database lokal. Tanpa migrasi baru.
+
+### Diubah
+
+- Daftar brand (`src/components/workspace/BrandTree.tsx`) menulis "Versi n, dicatat NFR tanggal • belum dikonfirmasi perusahaan" untuk brief berlaku yang berdasar catatan NFR, dan kembali menulis "dikonfirmasi" setelah PIC perusahaan mengonfirmasinya. `FormatView.brief.basis` ditambahkan (`src/modules/partner/application/brands.ts`). Kunci kamus `briefs.recorded_tree_line` (id dan en).
+- `tests/peramban/uji-prospek.mjs`: 40 pemeriksaan (dua baru untuk baris di atas).
+- `TECHNICAL_DEBT.md`: TD-103 (batas hari memakai jam sesi database, layar memakai WIB).
+
+## 2026-12-23 • Setelah M6 • Proposal untuk perusahaan tanpa akun (PRT-04, PRP-01, PRP-03)
+
+Bukti RUN-20261223-12. Keputusan DEC-429. Dikerjakan atas instruksi pengguna. Diuji pada database lokal. **Migrasi 0025 belum dipasang pada database cloud**; kode ini tidak boleh di-push sebelum migrasi itu terpasang, karena halaman brief dan proposal membaca kolom barunya.
+
+### Ditambahkan
+
+- Migrasi `0025_on_behalf.sql`: `brief.basis` (`tenant` atau `recorded_by_nfr`), `recorded_by`, `recorded_at`, `evidence`; `proposal_item.response_basis` (`recipient` atau `recorded_by_nfr`), `response_conveyed_by`, `response_conveyed_on`, `response_channel`, `response_evidence`; dua constraint yang mewajibkan sumber pada catatan atas nama perusahaan. Baris lama mendapat nilai bawaan.
+- `recordBrief` (`src/modules/partner/application/briefs.ts`): Officer memberlakukan draf brief perusahaan tanpa akun sebagai catatan NFR, dengan penyampai, tanggal dan dasar pencatatan. PIC perusahaan kemudian dapat mengonfirmasi versi yang sama sebagai pernyataannya sendiri.
+- `recordProposalResponse` (`src/modules/pipeline/application/proposals.ts`): Officer mencatat jawaban perusahaan tanpa akun per lokasi, dengan penjawab, tanggal, saluran dan bukti. Akibatnya sama dengan jawaban perusahaan sendiri: membuka atau menutup pembahasan.
+- Tindakan kebijakan `brief.record` dan `proposal.record_response`: hanya Officer, hanya selama organisasi tidak punya anggota aktif. Penolakannya tercatat di jejak audit.
+- Layar: formulir pencatatan pada halaman brief dan halaman proposal; peringatan "belum memiliki akun" pada peluang dan proposal bagi NFR; tanda "Dicatat NFR" pada brief, jawaban proposal dan riwayat peluang; keterangan bagi penerima setelah berakun (tanpa catatan bukti NFR); tautan PDF berlabel "Unduh PDF" setelah versi dibekukan. 41 kunci kamus baru per bahasa.
+- Uji: `tests/unit/on-behalf-policy.test.mjs` (2), `tests/integration/24-on-behalf.test.mjs` (7), `tests/peramban/uji-prospek.mjs` (38 pemeriksaan, `HANYA=prospek`).
+
+### Diubah
+
+- `confirmBrief` menerima konfirmasi PIC atas versi berlaku yang bertanda dicatat NFR (nomor versi tetap, tanda berganti menjadi pernyataan tenant). `reviseProposal` membawa sumber jawaban yang dipertahankan. `OpportunityView` memberi tahu pembaca NFR bila tenant belum berakun.
+- `tests/peramban/jalankan.mjs` menjalankan `uji-prospek.mjs` sebagai berkas ketujuh.
+- `DECISIONS.md` (DEC-429), `TECHNICAL_DEBT.md` (TD-101, TD-102), `KNOWN_LIMITATIONS.md`, `USER_GUIDE.md`, `DEVELOPMENT_STATUS.md` (keputusan nomor 46), `db/README.md`.
+
+### Tidak berubah, dengan sengaja
+
+- Persetujuan penawaran sewa, reservasi dan kontrak tetap memerlukan akun perusahaan; NFR tetap ditolak pada `offer.decide`.
+- Tidak ada operasi API baru; pencatatan hanya lewat workspace. Aplikasi tidak mengirim email.
+
 ## 2026-12-23 • Setelah M6 • Berkas privat di bucket R2 privat (TD-66, TD-81)
 
 Bukti RUN-20261223-11. Keputusan DEC-428. Dikerjakan atas instruksi pengguna. Diuji pada database lokal dengan tiruan bucket di mesin yang sama. **Belum dijalankan pada bucket R2 sungguhan dan belum dinyalakan pada deployment**: menunggu bucket privat dari pengguna. Tidak ada perubahan skema database. Di-commit sebagai `c24615c` dan di-push pada hari yang sama atas instruksi pengguna; deployment tetap memakai disk sampai variabelnya diisi.

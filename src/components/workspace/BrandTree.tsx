@@ -48,13 +48,13 @@ export function BrandTree({ brands, organizationId, editable, t, extra }: { bran
           <ul className="mt-3 divide-y divide-garis/70 border-t border-garis/70">
             {b.formats.length === 0 && <li className="py-3 text-sm text-abu">{t("brands.no_format")}</li>}
             {b.formats.map((f) => (
-              <li key={f.id} className="py-3" data-format={f.name} data-format-status={f.status}>
+              <li key={f.id} className="py-3" data-format={f.name} data-format-status={f.status} data-format-brief-basis={f.brief.basis ?? undefined}>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="min-w-0">
                     <p className="font-semibold">{f.name}{f.status === "archived" && <> <Badge tone="neutral">{t("brands.archived_badge")}</Badge></>}</p>
                     {f.description && <p className="text-sm text-abu">{f.description}</p>}
                     <p className="mt-1 text-xs text-abu">
-                      {f.brief.confirmedVersion !== null ? t("briefs.confirmed_line", { version: f.brief.confirmedVersion, date: formatDate(f.brief.confirmedAt, t.locale) }) : t("briefs.none_confirmed")}
+                      {f.brief.confirmedVersion !== null ? t(f.brief.basis === "recorded_by_nfr" ? "briefs.recorded_tree_line" : "briefs.confirmed_line", { version: f.brief.confirmedVersion, date: formatDate(f.brief.confirmedAt, t.locale) }) : t("briefs.none_confirmed")}
                       {f.brief.hasDraft && <> · <span className="font-semibold text-peringatan">{t.dynamic(`briefs.draft_by.${f.brief.draftBy === "officer" ? "officer" : "tenant"}`)}</span></>}
                     </p>
                   </div>

@@ -37,7 +37,7 @@ export const ACTIONS = [
   "issue.read", "issue.resolve", "import.read", "import.run", "history.read", "expiry.process",
   // partners, brands, briefs (M2)
   "partner.read", "partner.manage", "brand.manage", "brand.review.propose", "brand.review.decide",
-  "brief.read", "brief.draft", "brief.confirm", "shortlist.manage",
+  "brief.read", "brief.draft", "brief.confirm", "brief.record", "shortlist.manage",
   // geospatial intelligence (M3)
   "geo.read", "geo.save_station", "enrichment.manage", "outlet.manage", "outlet.read",
   // analysis configuration, matching (M3)
@@ -46,7 +46,7 @@ export const ACTIONS = [
   "rubric.publish", "assessment.create", "assessment.read", "assessment.validate", "plan.manage", "plan.read",
   // commercial pipeline, private financial feasibility, proposals, messaging (M4)
   "file.upload", "opportunity.create", "opportunity.read", "opportunity.manage", "opportunity.close", "opportunity.advance", "opportunity.unit.decide",
-  "simulation.manage", "simulation.share", "simulation.read_shared", "proposal.manage", "proposal.read", "proposal.respond", "thread.participate",
+  "simulation.manage", "simulation.share", "simulation.read_shared", "proposal.manage", "proposal.read", "proposal.respond", "proposal.record_response", "thread.participate",
   // commercial transactions: negotiation, bidding, reservation, contract (M5)
   "offer.read", "offer.propose", "offer.decide", "round.manage", "round.read", "round.evaluate",
   "reservation.read", "reservation.create", "reservation.release",
@@ -64,12 +64,12 @@ export const BUSINESS_ACTIONS: readonly Action[] = [
   "station.create", "station.read_workspace", "unit.manage", "tariff.publish", "availability.set", "data.verify", "entitlement.manage",
   "issue.read", "issue.resolve", "import.read", "import.run", "history.read", "expiry.process",
   "partner.read", "partner.manage", "brand.manage", "brand.review.propose", "brand.review.decide",
-  "brief.read", "brief.draft", "brief.confirm", "shortlist.manage",
+  "brief.read", "brief.draft", "brief.confirm", "brief.record", "shortlist.manage",
   "geo.read", "geo.save_station", "enrichment.manage", "outlet.manage", "outlet.read",
   "parameter.read", "parameter.publish", "weight_set.publish", "matching.run", "matching.read", "matching.feedback", "matching.evaluate",
   "rubric.publish", "assessment.create", "assessment.read", "assessment.validate", "plan.manage", "plan.read",
   "file.upload", "opportunity.create", "opportunity.read", "opportunity.manage", "opportunity.close", "opportunity.advance", "opportunity.unit.decide",
-  "simulation.manage", "simulation.share", "simulation.read_shared", "proposal.manage", "proposal.read", "proposal.respond", "thread.participate",
+  "simulation.manage", "simulation.share", "simulation.read_shared", "proposal.manage", "proposal.read", "proposal.respond", "proposal.record_response", "thread.participate",
   "offer.read", "offer.propose", "offer.decide", "round.manage", "round.read", "round.evaluate",
   "reservation.read", "reservation.create", "reservation.release",
   "contract.read", "contract.draft", "contract.approve", "contract.record_signature", "contract.activate", "contract.end", "contract.renew", "template.read", "template.manage",
@@ -85,6 +85,8 @@ export type Target = {
   mandateActive?: boolean;
   /** For partner objects: the organisation is a prospect kept by NFR, nobody has signed in for it yet. */
   prospect?: boolean;
+  /** For a record made on a company's behalf: no account is a member of the organisation right now. */
+  noAccount?: boolean;
   /** For expansion plans: the plan is NFR's own working plan (true) or the tenant's (false). */
   keptByNfr?: boolean;
   /** For a bidding round: a mandate for the station is on record with somebody, right now. Without one nothing is published. */
@@ -242,6 +244,12 @@ export function decide(actor: Actor | null, action: Action, target: Target = {})
       // Only the tenant itself states its needs. Nobody confirms a brief on its behalf.
       return role === "tenant" && sameOrganization && actor.isPic ? allow("pic_of_organization") : deny("tenant_pic_only");
 
+    case "brief.record":
+      // What a company without any account conveyed to NFR, written down by an Officer with its source (DEC-429).
+      // Once somebody of the company has signed in, only that company states its needs.
+      if (role !== "officer") return deny("officer_only");
+      return target.noAccount === true ? allow("company_without_account") : deny("company_has_account");
+
     case "shortlist.manage":
       return role === "tenant" ? allow("own_shortlist") : deny("tenant_only");
 
@@ -350,6 +358,12 @@ export function decide(actor: Actor | null, action: Action, target: Target = {})
 
     case "proposal.respond":
       return role === "tenant" && sameOrganization && actor.isPic ? allow("pic_of_organization") : deny("tenant_pic_only");
+
+    case "proposal.record_response":
+      // An answer the recipient gave outside the application, recorded with its source (DEC-429). It opens or closes
+      // a discussion and commits nothing. A recipient that has an account answers for itself.
+      if (role !== "officer") return deny("officer_only");
+      return target.noAccount === true ? allow("company_without_account") : deny("company_has_account");
 
     // ---- Commercial transactions (M5). The rent is agreed between the tenant and the mandate holder.
     // NFR facilitates and keeps the record; its word alone never commits a space (business rules 5 and 24).

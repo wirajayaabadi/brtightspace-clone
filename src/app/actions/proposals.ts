@@ -2,7 +2,7 @@
 import { redirect } from "next/navigation";
 import { field, formVersion, runAction } from "@/lib/actions";
 import type { FormState } from "@/lib/form-state";
-import { addProposalOpportunity, assessOpportunity, createProposal, DEMO_OPPORTUNITY_CRITERIA, refreshProposal, removeProposalItem, respondProposal, reviseProposal, sendProposal, updateProposal, withdrawProposal } from "@/modules/pipeline/index";
+import { addProposalOpportunity, assessOpportunity, createProposal, DEMO_OPPORTUNITY_CRITERIA, recordProposalResponse, refreshProposal, removeProposalItem, respondProposal, reviseProposal, sendProposal, updateProposal, withdrawProposal } from "@/modules/pipeline/index";
 
 /** Server Actions of M4: proposals and the assessment of an opportunity. */
 
@@ -69,6 +69,14 @@ export async function answerProposal(_p: FormState, form: FormData): Promise<For
     const decision = field(form, "decision");
     await respondProposal(actor, field(form, "proposalId"), { opportunity: field(form, "opportunity"), unit: field(form, "unit"), decision, reason: v.reason }, ctx);
     return t.dynamic(`proposals.answered.${decision}`);
+  });
+}
+
+/** An Officer records the answer a recipient without an account gave outside the application (DEC-429). */
+export async function recordAnswer(_p: FormState, form: FormData): Promise<FormState> {
+  return runAction(form, ["decision", "reason", "conveyedBy", "conveyedOn", "channel", "evidence"], async (actor, v, ctx, t) => {
+    await recordProposalResponse(actor, field(form, "proposalId"), { opportunity: field(form, "opportunity"), unit: field(form, "unit"), ...v }, ctx);
+    return t("proposals.recorded_done");
   });
 }
 

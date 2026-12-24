@@ -642,3 +642,44 @@ Acceptance criteria M4:
 - Catatan: tiruan bucket tidak memeriksa tanda tangan permintaan; uji unit hanya memastikan permintaan membawa tanda tangan AWS4. Karena itu kelulusan di atas membuktikan perilaku aplikasi, bukan kesesuaian dengan R2. Tidak ada pemeriksaan lama yang diubah atau dilonggarkan. Belum di-commit dan belum di-push saat catatan ini ditulis.
 - Pemasangan (instruksi pengguna "commit dan push", 23 Desember 2026): berkas yang di-commit diperiksa, hanya nama variabel dan kunci uji tiruan di dalamnya; commit `c24615c` di atas `d5c8a68`; `git push origin main` `d5c8a68..c24615c`; status commit di GitHub: Vercel success, "Deployment has completed". Tidak ada migrasi. Deployment tetap memakai disk karena `FILE_STORAGE` dan `R2_PRIVATE_BUCKET` belum diisi di sana; halaman pada deployment tidak dibuka.
 - Reviewer dan tanggal penerimaan: belum ditinjau.
+
+### RUN-20261223-12 • Proposal untuk perusahaan tanpa akun (kode dan uji lokal)
+
+- Run ID, waktu dan zona waktu: RUN-20261223-12, 23 sampai 24 Desember 2026, WIB (UTC+7).
+- Dasar: instruksi pengguna "kerjakan proposal tanpa akun" (pilihan kedua dari tiga yang ditawarkan). Keputusan DEC-429.
+- Environment: mesin pengembang, database uji lokal `brightspace_test`, build produksi pada port 3223, penyimpanan berkas di disk. Tidak ada tulisan ke database cloud. Migrasi 0025 hanya dipasang pada database lokal.
+
+| Pemeriksaan | Hasil aktual | Status |
+|---|---|---|
+| `npx tsc --noEmit -p .` | Keluar 0 | Lulus |
+| `npm test` | 191 dari 191 (2 uji baru kebijakan: hanya Officer, hanya untuk perusahaan tanpa akun; Manager, dealer, tenant dan admin ditolak) | Lulus |
+| `npm run test:integration` | 199 dari 199 pada 24 berkas. Berkas baru `24-on-behalf` 7 dari 7: brief prospek diberlakukan sebagai catatan NFR dengan sumber wajib; pencocokan, promosi dan proposal berjalan di atasnya; jawaban dicatat per lokasi dengan penjawab, tanggal, saluran dan bukti; tanggal di masa depan dan sebelum pengiriman ditolak; Manager, dealer dan perusahaan lain ditolak dan penolakannya tercatat di jejak audit; setelah klaim keanggotaan diterima, pencatatan oleh Officer ditolak dan PIC mengonfirmasi versi yang sama; NFR tetap tidak dapat menyetujui penawaran sewa | Lulus |
+| Uji peramban baru `HANYA=prospek` pada database uji yang baru | 38 dari 38, tanpa galat konsol: formulir pencatatan brief; peringatan penerima tanpa akun pada peluang dan proposal; PDF versi terkirim terunduh; dua jawaban dicatat (terima lewat email, tolak lewat pertemuan) dan tampil bertanda dicatat NFR; ponsel 360 tidak melebar; bahasa Inggris tanpa kunci mentah; Manager, dealer dan tenant lain tidak mendapat tindakan; PIC membaca jawaban tanpa catatan bukti NFR, menjawab sendiri proposal lain dan mengonfirmasi kebutuhannya | Lulus |
+| Regresi penuh `npm run uji-peramban` (termasuk build) setelah perubahan terakhir | Uji API 29 dari 29; peramban 158, 103, 153, 124, 106, 107 dan 38 = 789 pemeriksaan, 0 gagal, tanpa galat konsol pada ketujuh berkas; keluar 0 | Lulus |
+| Alur penuh lewat layar pada database rekaman lokal (`brightspace_video`, migrasi 0018 sampai 0025 dipasang di atas salinan Release 1) | Calon mitra, brand, format dan brief dicatat Officer; pencocokan 5.916 unit diperiksa, 33 memenuhi; promosi; konfirmasi dealer; proposal terkirim; jawaban dicatat; perusahaan mendaftar dan klaimnya diterima; PIC mengonfirmasi brief; penawaran versi 1 dan 2, disepakati; reservasi; kontrak BM-2026-000001 disusun, disetujui tiga pihak dan ditandatangani; peluang menjadi Won | Lulus (latihan rekaman, bukan uji otomatis) |
+
+- Yang tidak dijalankan: apa pun pada database cloud atau deployment; pemasangan migrasi 0025 pada database cloud; uji beban; UAT dengan pengguna. Pendaftaran dan aktivasi akun pada alur rekaman memakai tautan dari outbox lokal, karena kotak surat sandbox tidak tersedia pada mode produksi dan email tidak dikirim (TD-36).
+- Temuan saat mengerjakan: (1) penolakan otorisasi yang dijalankan di dalam transaksi ikut dibatalkan sehingga tidak tercatat di jejak audit; kedua use case baru memeriksa hak di luar transaksi dan memeriksa ulang keadaan akun di dalamnya di bawah kunci. (2) Pesan validasi tanggal pada draf brief memakai kunci yang keliru (TD-102, perilaku lama, tidak diubah). (3) Formulir promosi pada layar tidak menawarkan pilihan sumber lead; promosi oleh Officer tercatat sebagai `matching` walau pendekatannya dari NFR (dicatat pada TD-101 untuk diputuskan).
+- Catatan: tidak ada pemeriksaan lama yang diubah atau dilonggarkan; angka regresi enam berkas lama sama dengan RUN-20261223-11. Belum di-commit, belum dipasang pada database cloud dan belum di-push saat catatan ini ditulis.
+- Reviewer dan tanggal penerimaan: belum ditinjau.
+
+### RUN-20261224-01 • Tanda "dicatat NFR" pada daftar brand, dan rekaman alur penuh dari calon mitra sampai kontrak
+
+- Run ID, waktu dan zona waktu: RUN-20261224-01, 24 Desember 2026 dini hari, WIB (UTC+7).
+- Dasar: kelanjutan DEC-429. Temuan sendiri saat memeriksa rekaman video peragaan yang diminta pengguna ("mulai dari awal startup, sampai kesepakatan kontrak").
+- Environment: mesin pengembang, database uji lokal `brightspace_test`, build produksi pada port 3223. Rekaman pada database lokal `brightspace_video` (port 3230). Tidak ada tulisan ke database cloud.
+
+| Pemeriksaan | Hasil aktual | Status |
+|---|---|---|
+| `npx tsc --noEmit -p .` | Keluar 0 | Lulus |
+| `npm test` | 191 dari 191 | Lulus |
+| `npm run test:integration` | 199 dari 199 pada 24 berkas | Lulus |
+| `HANYA=prospek npm run uji-peramban` (termasuk build) | 40 dari 40, tanpa galat konsol. Dua pemeriksaan baru: daftar brand menyebut brief itu dicatat NFR selama belum dikonfirmasi, dan berganti menjadi dikonfirmasi setelah PIC mengonfirmasinya | Lulus |
+| Regresi penuh `LEWATI_BUILD=1 npm run uji-peramban` pada build yang sama | Uji API 29 dari 29; peramban 158, 103, 153, 124, 106, 107 dan 40 = 791 pemeriksaan, 0 gagal, tanpa galat konsol pada ketujuh berkas; keluar 0 | Lulus |
+| Alur penuh lewat layar pada database rekaman lokal, direkam dua kali (sebelum dan sesudah perbaikan), 16 adegan berurutan | Calon mitra, brand dan format dicatat Officer; brief diberlakukan sebagai catatan NFR; pencocokan 5.916 unit diperiksa, 33 memenuhi; promosi; konfirmasi dealer; proposal versi 1 dikirim dan PDF-nya tersedia; jawaban dicatat dengan bukti (peluang Negotiating); pendaftaran, aktivasi dan klaim keanggotaan; klaim diterima; PIC mengonfirmasi versi brief yang sama; penawaran versi 1 dan penawaran balik versi 2 disepakati (Selected); ruang ditahan 72 jam (Reserved); kontrak BM-2026-000001 disusun, disetujui tiga pihak dan ditandatangani (Won). Setiap adegan hanya lanjut bila keadaan yang ditunggu muncul di layar | Lulus |
+
+- Yang berubah: `BrandTree` (daftar brand pada halaman mitra dan halaman Brand & Kebutuhan) menulis "Versi n, dicatat NFR tanggal • belum dikonfirmasi perusahaan" untuk versi berlaku yang berdasar catatan NFR. Sebelumnya baris itu menulis "dikonfirmasi", yang tidak benar selama PIC belum mengonfirmasi. `FormatView.brief` membawa `basis`.
+- Yang tidak dijalankan: apa pun pada database cloud atau deployment; pemasangan migrasi 0025 pada database cloud; uji beban; UAT dengan pengguna.
+- Temuan: (1) batas hari memakai jam sesi database (UTC pada database lokal) sedangkan layar memakai WIB; antara pukul 00.00 dan 07.00 WIB tanggal jawaban hari itu ditolak sebagai tanggal di masa depan. Dicatat sebagai TD-103, kode tidak diubah; pada database rekaman diatasi dengan setelan zona waktu database. (2) Potret database per adegan sempat memenuhi disk mesin pengembang (15 potret, sekitar 11 GB) sehingga satu potret gagal dibuat; potret buatan sesi ini dihapus dan alat rekam kini menyimpan satu potret saja. Tidak ada data uji atau data cloud yang terdampak.
+- Catatan: tidak ada pemeriksaan lama yang diubah atau dilonggarkan; angka enam berkas lama sama dengan RUN-20261223-12. Belum di-commit, belum dipasang pada database cloud dan belum di-push saat catatan ini ditulis. Hasil rekaman ada di luar repository (`out/akun_uji_coba`).
+- Reviewer dan tanggal penerimaan: belum ditinjau.

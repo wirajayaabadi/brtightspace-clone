@@ -1,9 +1,10 @@
 import Link from "next/link";
-import { confirmBriefDraft, saveBrief, withdrawBrief } from "@/app/actions/commercial";
+import { confirmBriefDraft, recordBriefOnBehalf, saveBrief, withdrawBrief } from "@/app/actions/commercial";
 import { Alert, Badge, Card, EmptyState, PageHeader, tableCell, tableHead } from "@/components/ui/basics";
 import { BriefForm, type CriterionField } from "@/components/workspace/BriefForm";
 import { NoAccess } from "@/components/workspace/commercial";
 import { InlineAction, ReasonAction } from "@/components/workspace/forms";
+import { SpecForm } from "@/components/workspace/SpecForm";
 import { readable } from "@/lib/access";
 import { requestContext, requireRole } from "@/lib/auth";
 import { getT } from "@/lib/i18n";
@@ -99,8 +100,22 @@ export default async function FormatBriefPage({ params }: { params: Promise<{ id
         <Card title={t("briefs.confirmed_title")} description={t("briefs.confirmed_text")}>
           {!confirmed ? <EmptyState icon="file-earmark-text" title={t("briefs.none_confirmed")}>{t("briefs.none_confirmed_text")}</EmptyState> : (
             <div data-confirmed-brief>
-              <p className="mb-3 text-sm text-abu">{confirmed.title} · {t("briefs.confirmed_line", { version: confirmed.versionNo, date: formatDate(confirmed.confirmedAt, t.locale) })} · {confirmed.confirmedBy ?? "–"}</p>
+              {confirmed.basis === "recorded_by_nfr" && confirmed.recorded ? (
+                <div className="mb-3" data-brief-basis="recorded_by_nfr">
+                  <p className="text-sm text-abu">{confirmed.title} · {t("briefs.recorded_line", { version: confirmed.versionNo, date: formatDate(confirmed.recorded.at, t.locale), officer: confirmed.recorded.by ?? "–", name: confirmed.conveyedBy ?? "–", conveyed: confirmed.conveyedOn ? formatDate(confirmed.conveyedOn, t.locale) : "–" })}</p>
+                  <div className="mt-2"><Alert tone="warning" title={<Badge tone="warning">{t("briefs.recorded_badge")}</Badge>}>{t("briefs.recorded_text")}<span className="mt-1 block"><span className="font-semibold">{t("briefs.record_evidence")}:</span> {confirmed.recorded.evidence}</span></Alert></div>
+                </div>
+              ) : (
+                <p className="mb-3 text-sm text-abu" data-brief-basis="tenant">{confirmed.title} · {t("briefs.confirmed_line", { version: confirmed.versionNo, date: formatDate(confirmed.confirmedAt, t.locale) })} · {confirmed.confirmedBy ?? "–"}
+                  {confirmed.recorded && <span className="block">{t("briefs.recorded_earlier", { date: formatDate(confirmed.recorded.at, t.locale) })}</span>}</p>
+              )}
               <BriefTable brief={confirmed} t={t} />
+              {view.can.confirmRecorded && (
+                <div className="mt-4 flex flex-wrap items-center gap-3" data-confirm-recorded>
+                  <InlineAction action={confirmBriefDraft} fields={{ briefId: confirmed.id, version: confirmed.version }} variant="utama" pendingLabel={t("common.saving")}>{t("briefs.confirm_recorded")}</InlineAction>
+                  <span className="text-sm text-abu">{t("briefs.confirm_recorded_text")}</span>
+                </div>
+              )}
               {view.can.confirm && (
                 <div className="mt-4 max-w-md"><ReasonAction action={withdrawBrief} fields={{ briefId: confirmed.id }} idPrefix="brief-revoke" summary={t("briefs.revoke")} submitLabel={t("briefs.revoke")}>{t("briefs.revoke_text")}</ReasonAction></div>
               )}
@@ -118,6 +133,16 @@ export default async function FormatBriefPage({ params }: { params: Promise<{ id
                 <div className="mt-4 flex flex-wrap items-center gap-3">
                   <InlineAction action={confirmBriefDraft} fields={{ briefId: draft.id, version: draft.version }} variant="utama" pendingLabel={t("common.saving")}>{t("briefs.confirm")}</InlineAction>
                   <span className="text-sm text-abu">{t("briefs.confirm_text")}</span>
+                </div>
+              ) : view.can.record ? (
+                <div className="mt-4 max-w-2xl" data-record-brief>
+                  <Alert tone="info" title={t("briefs.record_title")}>{t("briefs.record_text")}</Alert>
+                  <SpecForm action={recordBriefOnBehalf} hidden={{ briefId: draft.id, version: draft.version }} idPrefix="brief-record" summary={t("briefs.record_submit")} submitLabel={t("briefs.record_submit")} variant="garis"
+                    fields={[
+                      { name: "conveyedBy", label: t("briefs.conveyed_by"), required: true, minLength: 2, maxLength: 120, value: draft.conveyedBy ?? "", hint: t("briefs.record_conveyed_hint") },
+                      { name: "conveyedOn", label: t("briefs.conveyed_on"), kind: "date", required: true, value: draft.conveyedOn ?? "" },
+                      { name: "evidence", label: t("briefs.record_evidence"), kind: "textarea", required: true, minLength: 10, maxLength: 1000, hint: t("briefs.record_evidence_hint") },
+                    ]} />
                 </div>
               ) : <div className="mt-4"><Alert tone="info">{t("briefs.waiting_tenant")}</Alert></div>}
             </div>

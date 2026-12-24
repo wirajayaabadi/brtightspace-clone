@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { addProposalOpp, answerProposal, refreshProposalAction, removeProposalLocation, reviseProposalAction, saveProposal, sendProposalAction, withdrawProposalAction } from "@/app/actions/proposals";
+import { addProposalOpp, answerProposal, recordAnswer, refreshProposalAction, removeProposalLocation, reviseProposalAction, saveProposal, sendProposalAction, withdrawProposalAction } from "@/app/actions/proposals";
 import { Alert, Badge, Card, PageHeader, tableCell, tableHead } from "@/components/ui/basics";
 import { NoAccess } from "@/components/workspace/commercial";
 import { InlineAction, ReasonAction } from "@/components/workspace/forms";
@@ -9,9 +9,9 @@ import { SpecForm } from "@/components/workspace/SpecForm";
 import { readable } from "@/lib/access";
 import { requestContext, requireRole } from "@/lib/auth";
 import { getT } from "@/lib/i18n";
-import { getProposal, isOpen, listOpportunities, RECIPIENT_LAYERS } from "@/modules/pipeline/index";
+import { getProposal, isOpen, listOpportunities, RECIPIENT_LAYERS, RESPONSE_CHANNELS } from "@/modules/pipeline/index";
 import { PAGE_ROLES } from "@/modules/platform/index";
-import { formatDateTime } from "@/shared/i18n/index";
+import { formatDate, formatDateTime } from "@/shared/i18n/index";
 
 /**
  * One version of a proposal. NFR edits a draft next to the recipient's preview, sends it, and
@@ -37,17 +37,20 @@ export default async function ProposalPage({ params }: { params: Promise<{ id: s
         {p.status === "superseded" && <Alert tone="neutral">{t("proposals.superseded_text")}</Alert>}
         {p.status === "withdrawn" && <Alert tone="danger">{t("proposals.withdrawn_text")}</Alert>}
         {p.blockers.length > 0 && <Alert tone="warning" title={t("proposals.blockers_title")}><ul className="list-disc pl-4" data-blockers={p.blockers.join(",")}>{p.blockers.map((b) => <li key={b}>{t.dynamic(`proposals.blocker.${b}`)}</li>)}</ul></Alert>}
+        {nfr && !p.recipient.hasAccount && (p.status === "draft" || p.status === "sent") && <Alert tone="warning" title={t("proposals.no_account_title")}><span data-recipient-no-account>{t("proposals.no_account_text", { company: p.recipient.name })}</span></Alert>}
         {nfr && p.status === "sent" && p.needsReview && <Alert tone="warning" title={t("proposals.review_needed_title")}><span data-needs-review>{t("proposals.review_needed_text")}</span></Alert>}
 
         <Card title={t.dynamic(nfr ? "proposals.preview_title" : "proposals.document_title")} description={t.dynamic(nfr ? (p.frozen ? "proposals.preview_frozen" : "proposals.preview_text") : "proposals.document_text")}
           actions={<span className="flex flex-wrap items-center gap-3 text-sm">
             {p.sentAt && <span className="text-abu">{t("proposals.sent_at", { date: formatDateTime(p.sentAt, t.locale) })}</span>}
-            {nfr ? <a href={`/api/v1/proposals/${p.id}/pdf`} className="font-semibold text-tautan hover:underline" data-pdf="preview">{t("proposals.pdf_preview")}</a>
+            {nfr ? <a href={`/api/v1/proposals/${p.id}/pdf`} className="font-semibold text-tautan hover:underline" data-pdf="preview">{t.dynamic(p.frozen ? "proposals.pdf_download" : "proposals.pdf_preview")}</a>
               : p.pdfFile && <a href={`/api/v1/files/${p.pdfFile}/content`} className="font-semibold text-tautan hover:underline" data-pdf="sent">{t("proposals.pdf_download")}</a>}
           </span>}>
           <ProposalDocument view={p.view} t={t}>
             {(itemId) => {
               const i = item.get(itemId);
+              // An answer NFR recorded before the company had an account is said to be so, to the company too.
+              if (i?.recorded && !nfr) return <p className="mt-3 border-t border-garis pt-3 text-xs text-abu" data-recorded-note={i.unitCode}>{t("proposals.recorded_note_recipient", { name: i.recorded.conveyedBy, date: formatDate(i.recorded.conveyedOn, t.locale), channel: t.dynamic(`proposals.channel.${i.recorded.channel}`) })}</p>;
               if (!i || !i.mayRespond) return null;
               const fields = { proposalId: p.id, opportunity: i.opportunityId, unit: i.unitId };
               return (
@@ -74,7 +77,8 @@ export default async function ProposalPage({ params }: { params: Promise<{ id: s
                       <td className={tableCell}><span className="font-semibold">{i.unitCode}</span><span className="block text-xs text-abu">SPBU {i.stationNumber} {i.stationName}</span>
                         {i.internalNote && <span className="mt-1 block text-xs" data-internal-note><Badge tone="neutral" icon="lock">{t("pipeline.internal")}</Badge> {i.internalNote}</span>}</td>
                       <td className={tableCell}><DealerStateBadge state={i.dealerState} t={t} /></td>
-                      <td className={tableCell}><ResponseBadge response={i.response} t={t} />{i.carried && <span className="block text-xs text-abu">{t("proposals.carried")}</span>}{i.responseReason && i.response !== "accepted" && <span className="block text-xs">{i.responseReason}</span>}</td>
+                      <td className={tableCell}><ResponseBadge response={i.response} t={t} />{i.carried && <span className="block text-xs text-abu">{t("proposals.carried")}</span>}{i.responseReason && i.response !== "accepted" && <span className="block text-xs">{i.responseReason}</span>}
+                        {i.recorded && <span className="mt-1 block text-xs" data-recorded={i.unitCode}><Badge tone="warning">{t("proposals.recorded_by_nfr")}</Badge> {i.recorded.conveyedBy} • {formatDate(i.recorded.conveyedOn, t.locale)} • {t.dynamic(`proposals.channel.${i.recorded.channel}`)}{i.recorded.evidence && <span className="block text-abu">{i.recorded.evidence}</span>}</span>}</td>
                       <td className={tableCell}>{i.flags.length === 0 ? <span className="text-abu">{t("proposals.no_change")}</span> : i.flags.map((f) => <span key={f} className="block text-xs text-bahaya">{t.dynamic(`proposals.flag.${f}`)}</span>)}</td>
                       <td className={tableCell}>{p.can.edit && !i.carried && p.items.length > 1 && <InlineAction action={removeProposalLocation} fields={{ itemId: i.id }}>{t("proposals.remove_location")}</InlineAction>}</td>
                     </tr>
@@ -86,6 +90,26 @@ export default async function ProposalPage({ params }: { params: Promise<{ id: s
               <div className="mt-4 max-w-xl"><SpecForm action={addProposalOpp} hidden={{ proposalId: p.id }} idPrefix="add-opp" summary={t("proposals.add_opportunity")} submitLabel={t("proposals.add_opportunity")} variant="garis"
                 fields={[{ name: "opportunity", label: t("proposals.opportunity"), kind: "select", required: true, options: others.map((o) => ({ value: o.id, label: `${o.brand.name} • ${o.format.name} • ${o.units.map((u) => u.code).join(", ")}` })) }]} /></div>
             )}
+          </Card>
+        )}
+
+        {p.can.record && p.items.some((i) => i.mayRecord) && (
+          <Card title={t("proposals.record_title")} description={t("proposals.record_text")}>
+            <div className="grid max-w-2xl gap-3" data-record-answers>
+              {p.items.filter((i) => i.mayRecord).map((i) => (
+                <div key={i.id} data-record-answer={i.unitCode}>
+                  <SpecForm action={recordAnswer} hidden={{ proposalId: p.id, opportunity: i.opportunityId, unit: i.unitId }} idPrefix={`record-${i.id}`} summary={t("proposals.record_for", { unit: i.unitCode })} submitLabel={t("proposals.record_submit")} variant="garis" columns={2}
+                    fields={[
+                      { name: "decision", label: t("proposals.record_decision"), kind: "select", required: true, placeholder: t("common.choose"), options: [{ value: "accept", label: t("proposals.accept") }, { value: "revise", label: t("proposals.revise") }, { value: "reject", label: t("proposals.reject") }] },
+                      { name: "channel", label: t("proposals.record_channel"), kind: "select", required: true, placeholder: t("common.choose"), options: RESPONSE_CHANNELS.map((c) => ({ value: c, label: t.dynamic(`proposals.channel.${c}`) })) },
+                      { name: "conveyedBy", label: t("proposals.record_conveyed_by"), required: true, minLength: 2, maxLength: 120, hint: t("proposals.record_conveyed_hint") },
+                      { name: "conveyedOn", label: t("proposals.record_conveyed_on"), kind: "date", required: true },
+                      { name: "evidence", label: t("proposals.record_evidence"), kind: "textarea", required: true, minLength: 10, maxLength: 1000, hint: t("proposals.record_evidence_hint"), wide: true },
+                      { name: "reason", label: t("field.reason"), kind: "textarea", maxLength: 1000, hint: t("proposals.record_reason_hint"), wide: true },
+                    ]} />
+                </div>
+              ))}
+            </div>
           </Card>
         )}
 
@@ -127,7 +151,7 @@ export default async function ProposalPage({ params }: { params: Promise<{ id: s
               {p.can.edit && !p.can.send && <p className="text-sm text-abu" data-cannot-send>{t("proposals.cannot_send")}</p>}
               {p.can.revise && <InlineAction action={reviseProposalAction} fields={{ proposalId: p.id }}>{t("proposals.revise_open")}</InlineAction>}
               {p.can.withdraw && <ReasonAction action={withdrawProposalAction} fields={{ proposalId: p.id }} idPrefix="withdraw" summary={t("proposals.withdraw")} submitLabel={t("proposals.withdraw")} reasonHint={t("proposals.withdraw_hint")} />}
-              <p className="text-xs text-abu">{t("proposals.delivery_note")}</p>
+              <p className="text-xs text-abu">{t.dynamic(p.recipient.hasAccount ? "proposals.delivery_note" : "proposals.delivery_note_no_account")}</p>
             </div>
           </Card>
         )}

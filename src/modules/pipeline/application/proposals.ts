@@ -10,6 +10,11 @@
  * The tenant reads sent versions only, and only the frozen view. It answers per location: accept
  * to discuss, reject, or ask for a revision. Rejecting one location leaves the others alone.
  * An answer here opens or closes a discussion. It is not a contract and reserves nothing.
+ *
+ * A recipient nobody has signed in for cannot read or answer here (DEC-429). NFR hands the PDF of
+ * the sent version over outside the application, and an Officer records the answer the company
+ * gave, with who gave it, when, by which channel and what backs it. Such an answer is marked as
+ * recorded by NFR for good. As soon as the company has an account, only its PIC answers.
  */
 import crypto from "node:crypto";
 import { recordAudit } from "../../../shared/audit.ts";
@@ -32,6 +37,12 @@ type Raw = Record<string, unknown>;
 const who = (a: SessionActor) => ({ accountId: a.accountId, role: a.role });
 const isNfr = (a: SessionActor): boolean => a.role === "officer" || a.role === "manager";
 export const PROPOSAL_OPPORTUNITY_LIMIT = 10;
+/** How an answer given outside the application reached NFR. */
+export const RESPONSE_CHANNELS = ["email", "letter", "meeting", "phone", "message"] as const;
+export type ResponseChannel = (typeof RESPONSE_CHANNELS)[number];
+/** Is any account a member of the receiving organisation right now? Without one the company cannot answer in the application. */
+const hasAccount = async (q: Db, organizationId: string): Promise<boolean> =>
+  (await q.query<{ yes: boolean }>("SELECT EXISTS (SELECT 1 FROM membership WHERE organization_id = $1 AND ends_at IS NULL) AS yes", [organizationId]))[0].yes;
 /** Starting text of the recommended next action. Content of the document, editable by the Officer before sending. */
 export const DEFAULT_NEXT_ACTION = "Tinjau lokasi yang ditawarkan, lalu berikan tanggapan per lokasi: terima untuk dibahas, tolak, atau minta revisi.";
 const DOC_KEYS = ["document", "version", "to", "from", "sender", "date", "valid_until", "draft", "brand", "formats", "partner_overview", "business_opportunity", "locations", "location", "station", "unit", "size", "period", "period_note", "rent", "rent_final", "rent_indicative",
@@ -58,6 +69,8 @@ async function head(q: Db, id: string, lock = false): Promise<Head> {
 
 type ItemRow = {
   id: string; opportunityId: string; unitId: string; stationId: string; position: number; note: string | null; internalNote: string | null; response: ItemResponse; responseReason: string | null; respondedAt: Date | null; carried: boolean;
+  /** Set when the answer was recorded by NFR from what the company said outside the application. */
+  recorded: { conveyedBy: string; conveyedOn: string; channel: ResponseChannel; evidence: string } | null;
   unitVersion: number; tariffId: string | null; tariffMode: string | null; listedRent: number | null; briefVersion: number; reviewedAt: Date;
   unit: { code: string; label: string | null; sizeM2: number | null; synthetic: boolean }; station: { number: string; name: string; city: string | null; lat: number | null; lng: number | null };
   period: { from: string; to: string }; brand: { name: string; category: string }; formatName: string;
@@ -66,7 +79,7 @@ type ItemRow = {
 
 async function items(q: Db, proposalId: string): Promise<ItemRow[]> {
   const rows = await q.query<Raw>(
-    `SELECT i.*, u.space_code, u.label, u.size_m2::float8 AS size_m2, u.is_synthetic, u.row_version AS unit_now, u.lifecycle, u.reconciliation_hold, s.number, s.name AS station_name, s.city, s.latitude, s.longitude,
+    `SELECT i.*, to_char(i.response_conveyed_on, 'YYYY-MM-DD') AS conveyed_day, u.space_code, u.label, u.size_m2::float8 AS size_m2, u.is_synthetic, u.row_version AS unit_now, u.lifecycle, u.reconciliation_hold, s.number, s.name AS station_name, s.city, s.latitude, s.longitude,
             to_char(o.period_from, 'YYYY-MM-DD') AS d_from, to_char(o.period_to, 'YYYY-MM-DD') AS d_to, o.status AS opportunity_status, br.name AS brand_name, br.category, f.name AS format_name,
             ou.state AS unit_state, ou.dealer_state, b.status AS brief_status, b.version_no AS brief_now, t.id AS tariff_now,
             EXISTS (SELECT 1 FROM allocation al WHERE al.unit_id = i.unit_id AND al.active AND al.kind = 'contract' AND al.span && daterange(o.period_from, o.period_to)) AS committed,
@@ -77,6 +90,7 @@ async function items(q: Db, proposalId: string): Promise<ItemRow[]> {
   return rows.map((r) => ({
     id: r.id as string, opportunityId: r.opportunity_id as string, unitId: r.unit_id as string, stationId: r.station_id as string, position: r.position as number, note: (r.note as string) ?? null, internalNote: (r.internal_note as string) ?? null,
     response: r.response as ItemResponse, responseReason: (r.response_reason as string) ?? null, respondedAt: (r.responded_at as Date) ?? null, carried: r.carried as boolean,
+    recorded: r.response_basis === "recorded_by_nfr" ? { conveyedBy: r.response_conveyed_by as string, conveyedOn: r.conveyed_day as string, channel: r.response_channel as ResponseChannel, evidence: r.response_evidence as string } : null,
     unitVersion: r.unit_version as number, tariffId: (r.tariff_id as string) ?? null, tariffMode: (r.tariff_mode as string) ?? null, listedRent: r.listed_rent === null ? null : Number(r.listed_rent), briefVersion: r.brief_version as number, reviewedAt: r.reviewed_at as Date,
     unit: { code: r.space_code as string, label: (r.label as string) ?? null, sizeM2: r.size_m2 as number | null, synthetic: r.is_synthetic as boolean },
     station: { number: r.number as string, name: r.station_name as string, city: (r.city as string) ?? null, lat: r.latitude === null ? null : Number(r.latitude), lng: r.longitude === null ? null : Number(r.longitude) },
@@ -264,12 +278,18 @@ export type ProposalItemView = {
   /** NFR only. Null for the recipient. */
   internalNote: string | null;
   rent: { annual: number | null; kind: string }; response: ItemResponse; responseReason: string | null; respondedAt: Date | null; carried: boolean;
+  /** The answer was recorded by NFR on the company's behalf: who gave it, when and how. `evidence` is NFR's note of what backs it; null for other readers. */
+  recorded: { conveyedBy: string; conveyedOn: string; channel: ResponseChannel; evidence: string | null } | null;
+  /** An Officer may record the company's answer for this location. */
+  mayRecord: boolean;
   /** Why the offer of this location needs another look. Empty: nothing changed since it was reviewed. */
   flags: string[]; dealerState: string; opportunityStatus: string; mayRespond: boolean;
 };
 export type ProposalVersion = { id: string; version: number; status: ProposalState; sentAt: Date | null };
 export type ProposalView = {
-  id: string; seriesId: string; version: number; status: ProposalState; title: string; recipient: { id: string; name: string }; sentAt: Date | null; rowVersion: number; synthetic: boolean;
+  id: string; seriesId: string; version: number; status: ProposalState; title: string;
+  /** `hasAccount`: somebody of the receiving company is a member right now, so the company reads and answers for itself. */
+  recipient: { id: string; name: string; hasAccount: boolean }; sentAt: Date | null; rowVersion: number; synthetic: boolean;
   /** For NFR: the editable content and its own notes. Null for the recipient. */
   content: ContentInput | null; internal: Record<string, string> | null;
   /** What the recipient reads: frozen for a sent version, built from the draft for NFR's preview. */
@@ -277,7 +297,8 @@ export type ProposalView = {
   items: ProposalItemView[]; versions: ProposalVersion[]; pdfFile: string | null;
   /** Why the draft cannot be sent yet. */
   blockers: string[]; needsReview: boolean;
-  can: { edit: boolean; send: boolean; revise: boolean; withdraw: boolean; respond: boolean };
+  /** `record`: an Officer may record the answer of a recipient without an account. */
+  can: { edit: boolean; send: boolean; revise: boolean; withdraw: boolean; respond: boolean; record: boolean };
 };
 
 function sendBlockers(p: Head, list: ItemRow[]): string[] {
@@ -317,16 +338,19 @@ export async function getProposal(actor: SessionActor, proposalId: unknown, ctx:
   const blockers = p.status === "draft" ? sendBlockers(p, list) : [];
   const newerDraft = versions.some((x) => x.version > p.version);
   const mayRespond = actor.role === "tenant" && actor.isPic && p.status === "sent";
+  const represented = await hasAccount(db, p.recipientOrg);
+  const mayRecord = actor.role === "officer" && p.status === "sent" && !represented;
   return {
-    id: p.id, seriesId: p.seriesId, version: p.version, status: p.status, title: p.title, recipient: { id: p.recipientOrg, name: p.recipientName }, sentAt: p.sentAt, rowVersion: p.rowVersion, synthetic: p.synthetic,
+    id: p.id, seriesId: p.seriesId, version: p.version, status: p.status, title: p.title, recipient: { id: p.recipientOrg, name: p.recipientName, hasAccount: represented }, sentAt: p.sentAt, rowVersion: p.rowVersion, synthetic: p.synthetic,
     content: nfr ? p.content : null, internal: nfr ? p.internal : null, view, frozen,
     items: list.map((i) => ({
       id: i.id, opportunityId: i.opportunityId, unitId: i.unitId, unitCode: i.unit.code, stationName: i.station.name, stationNumber: i.station.number, note: i.note, internalNote: nfr ? i.internalNote : null,
       rent: { annual: i.listedRent, kind: rentKind(i.listedRent, i.tariffMode ? isFinalTariff(i.tariffMode as never) : null) }, response: i.response, responseReason: i.responseReason, respondedAt: i.respondedAt, carried: i.carried,
+      recorded: i.recorded ? { ...i.recorded, evidence: nfr ? i.recorded.evidence : null } : null, mayRecord: mayRecord && i.response === "pending" && isOpen(i.opportunityStatus),
       flags: nfr && i.response !== "rejected" ? i.flags : [], dealerState: i.dealerState, opportunityStatus: i.opportunityStatus, mayRespond: mayRespond && i.response === "pending" && isOpen(i.opportunityStatus),
     })),
     versions, pdfFile: p.pdfFile, blockers, needsReview: nfr && list.some((i) => i.response !== "rejected" && i.flags.length > 0),
-    can: { edit: nfr && p.status === "draft", send: nfr && p.status === "draft" && blockers.length === 0, revise: nfr && p.status === "sent" && !newerDraft, withdraw: nfr && (p.status === "draft" || p.status === "sent"), respond: mayRespond },
+    can: { edit: nfr && p.status === "draft", send: nfr && p.status === "draft" && blockers.length === 0, revise: nfr && p.status === "sent" && !newerDraft, withdraw: nfr && (p.status === "draft" || p.status === "sent"), respond: mayRespond, record: mayRecord },
   };
 }
 
@@ -425,34 +449,82 @@ export async function respondProposal(actor: SessionActor, proposalId: unknown, 
   }
   const reason = (v.reason ?? "").trim();
   if (v.decision !== "accept" && reason.length < 5) throw new AppError("invalid_input", { fieldErrors: { reason: "validation.reason" } });
+  return transaction(async (tx) => applyAnswer(tx, id, { ...v, reason }, actor, null, ctx));
+}
+
+type Answer = { opportunity: string; unit?: string; decision: (typeof DECISIONS)[number]; reason: string };
+type AnswerSource = { conveyedBy: string; conveyedOn: string; channel: ResponseChannel; evidence: string };
+
+/** Writes an answer and what follows from it. `source` is set when an Officer records what the company said outside the application. */
+async function applyAnswer(tx: Tx, id: string, v: Answer, actor: SessionActor, source: AnswerSource | null, ctx: RequestContext): Promise<{ state: string; answered: number }> {
+  const p = await head(tx, id, true);
+  // Only the version in force can be answered: not a draft, not one that was replaced or withdrawn.
+  if (p.status !== "sent") throw new AppError("proposal_state", { detail: p.status });
+  const rows = await tx.query<Raw>("SELECT id, unit_id, response FROM proposal_item WHERE proposal_id = $1 AND opportunity_id = $2 AND ($3::uuid IS NULL OR unit_id = $3) ORDER BY position FOR UPDATE", [id, v.opportunity, v.unit || null]);
+  if (rows.length === 0) throw new AppError("not_found");
+  const open = rows.filter((r) => r.response === "pending");
+  if (open.length === 0) throw new AppError("proposal_state", { detail: "already_answered" });
+  const response: ItemResponse = v.decision === "accept" ? "accepted" : v.decision === "reject" ? "rejected" : "revision_requested";
+  const onBehalf = source !== null;
+  let state = "";
+  for (const r of open) {
+    await tx.query(
+      `UPDATE proposal_item SET response = $2, response_reason = $3, responded_by = $4, responded_at = now(), response_basis = $5, response_conveyed_by = $6, response_conveyed_on = $7::date, response_channel = $8, response_evidence = $9 WHERE id = $1`,
+      [r.id, response, v.reason || "accepted", actor.accountId, onBehalf ? "recorded_by_nfr" : "recipient", source?.conveyedBy ?? null, source?.conveyedOn ?? null, source?.channel ?? null, source?.evidence ?? null]);
+    if (v.decision === "reject") state = await rejectUnit(tx, v.opportunity, r.unit_id as string, actor, v.reason);
+  }
+  // On the history of the case the event says whether the company answered itself or NFR recorded its answer.
+  const payload = { proposal: id, decision: v.decision, ...(onBehalf ? { recordedByNfr: true, channel: source.channel, conveyedOn: source.conveyedOn } : {}) };
+  if (v.decision === "accept") {
+    const [o] = await tx.query<{ status: string }>("SELECT status FROM opportunity WHERE id = $1 FOR UPDATE", [v.opportunity]);
+    // The tenant accepts to discuss the offer: the case moves to Negotiating. Selection, reservation and contract are later, separate acts.
+    if (o.status === "proposed") await systemTransition(tx, v.opportunity, actor, "negotiating", "proposal_response", payload);
+    else await addEvent(tx, { opportunityId: v.opportunity, kind: "proposal_response", actor, payload });
+  } else if (v.decision === "revise" || onBehalf) {
+    await addEvent(tx, { opportunityId: v.opportunity, kind: "proposal_response", actor, reason: v.reason, payload });
+  }
+  if (!state) state = (await tx.query<{ status: string }>("SELECT status FROM opportunity WHERE id = $1", [v.opportunity]))[0].status;
+  await tx.query("UPDATE proposal SET updated_at = now() WHERE id = $1", [id]);
+  await recordAudit(tx, { action: onBehalf ? "proposal.record_response" : "proposal.respond", objectType: "proposal", objectId: id, actor: who(actor), organizationId: p.recipientOrg, outcome: "success", requestId: ctx.requestId,
+    metadata: { opportunity: v.opportunity, decision: v.decision, locations: open.length, ...(onBehalf ? { basis: "recorded_by_nfr", channel: source.channel, conveyedOn: source.conveyedOn } : {}) } });
+  const [owner] = await tx.query<{ owner_account: string }>("SELECT owner_account FROM opportunity WHERE id = $1", [v.opportunity]);
+  // The owner of the case is told, unless the owner is the one who just recorded the answer.
+  if (owner.owner_account !== actor.accountId) await notify(tx, owner.owner_account, "notification.proposal_response", {}, `/dashboard/proposals/${id}`);
+  return { state, answered: open.length };
+}
+
+const recordSchema = respondSchema.extend({
+  conveyedBy: z.string({ error: "validation.required" }).trim().min(2, "validation.required").max(120, "validation.too_long"),
+  conveyedOn: z.string({ error: "validation.date" }).regex(/^\d{4}-\d{2}-\d{2}$/, "validation.date"),
+  channel: z.enum(RESPONSE_CHANNELS, { error: "validation.required" }),
+  evidence: z.string({ error: "validation.evidence" }).trim().min(10, "validation.evidence").max(1000, "validation.too_long"),
+});
+
+/**
+ * An Officer records the answer a recipient without an account gave outside the application
+ * (DEC-429): the decision per location, who gave it, when, by which channel and what backs it.
+ * The effect on the case is the same as the company's own answer, which is to open or close a
+ * discussion. It approves no rent, holds no space and signs nothing: those need the company's own
+ * account. Refused when the company has an account, and for an answer dated before the proposal was sent.
+ */
+export async function recordProposalResponse(actor: SessionActor, proposalId: unknown, input: unknown, ctx: RequestContext = {}): Promise<{ state: string; answered: number }> {
+  const id = parse(uuid, proposalId);
+  const v = parse(recordSchema, input);
+  const reason = (v.reason ?? "").trim();
+  if (v.decision !== "accept" && reason.length < 5) throw new AppError("invalid_input", { fieldErrors: { reason: "validation.reason" } });
+  // Decided outside the transaction, so that a denial stays in the audit trail.
+  const peek = await head(db, id);
+  await authorize(db, actor, "proposal.record_response", { organizationId: peek.recipientOrg, noAccount: !(await hasAccount(db, peek.recipientOrg)) }, ctx, { type: "proposal", id });
   return transaction(async (tx) => {
-    const p = await head(tx, id, true);
-    // Only the version in force can be answered: not a draft, not one that was replaced or withdrawn.
-    if (p.status !== "sent") throw new AppError("proposal_state", { detail: p.status });
-    const rows = await tx.query<Raw>("SELECT id, unit_id, response FROM proposal_item WHERE proposal_id = $1 AND opportunity_id = $2 AND ($3::uuid IS NULL OR unit_id = $3) ORDER BY position FOR UPDATE", [id, v.opportunity, v.unit || null]);
-    if (rows.length === 0) throw new AppError("not_found");
-    const open = rows.filter((r) => r.response === "pending");
-    if (open.length === 0) throw new AppError("proposal_state", { detail: "already_answered" });
-    const response: ItemResponse = v.decision === "accept" ? "accepted" : v.decision === "reject" ? "rejected" : "revision_requested";
-    let state = "";
-    for (const r of open) {
-      await tx.query("UPDATE proposal_item SET response = $2, response_reason = $3, responded_by = $4, responded_at = now() WHERE id = $1", [r.id, response, reason || "accepted", actor.accountId]);
-      if (v.decision === "reject") state = await rejectUnit(tx, v.opportunity, r.unit_id as string, actor, reason);
-    }
-    if (v.decision === "accept") {
-      const [o] = await tx.query<{ status: string }>("SELECT status FROM opportunity WHERE id = $1 FOR UPDATE", [v.opportunity]);
-      // The tenant accepts to discuss the offer: the case moves to Negotiating. Selection, reservation and contract are later, separate acts.
-      if (o.status === "proposed") await systemTransition(tx, v.opportunity, actor, "negotiating", "proposal_response", { proposal: id, decision: "accept" });
-      else await addEvent(tx, { opportunityId: v.opportunity, kind: "proposal_response", actor, payload: { proposal: id, decision: v.decision } });
-    } else if (v.decision === "revise") {
-      await addEvent(tx, { opportunityId: v.opportunity, kind: "proposal_response", actor, reason, payload: { proposal: id, decision: v.decision } });
-    }
-    if (!state) state = (await tx.query<{ status: string }>("SELECT status FROM opportunity WHERE id = $1", [v.opportunity]))[0].status;
-    await tx.query("UPDATE proposal SET updated_at = now() WHERE id = $1", [id]);
-    await recordAudit(tx, { action: "proposal.respond", objectType: "proposal", objectId: id, actor: who(actor), organizationId: p.recipientOrg, outcome: "success", requestId: ctx.requestId, metadata: { opportunity: v.opportunity, decision: v.decision, locations: open.length } });
-    const [owner] = await tx.query<{ owner_account: string }>("SELECT owner_account FROM opportunity WHERE id = $1", [v.opportunity]);
-    await notify(tx, owner.owner_account, "notification.proposal_response", {}, `/dashboard/proposals/${id}`);
-    return { state, answered: open.length };
+    const scope = await head(tx, id, true);
+    // The organisation row is locked and looked at again: an account accepted for the company in the meantime is seen.
+    await tx.query("SELECT id FROM organization WHERE id = $1 FOR UPDATE", [scope.recipientOrg]);
+    if (await hasAccount(tx, scope.recipientOrg)) throw new AppError("forbidden", { detail: "company_has_account" });
+    const [day] = await tx.query<{ today: string; sent: string | null }>("SELECT to_char(current_date, 'YYYY-MM-DD') AS today, to_char($1::timestamptz::date, 'YYYY-MM-DD') AS sent", [scope.sentAt]);
+    if (v.conveyedOn > day.today) throw new AppError("invalid_input", { fieldErrors: { conveyedOn: "validation.date_not_future" } });
+    // An answer cannot be older than the offer it answers.
+    if (day.sent && v.conveyedOn < day.sent) throw new AppError("invalid_input", { fieldErrors: { conveyedOn: "validation.answer_before_sending" } });
+    return applyAnswer(tx, id, { opportunity: v.opportunity, unit: v.unit || undefined, decision: v.decision, reason }, actor, { conveyedBy: v.conveyedBy, conveyedOn: v.conveyedOn, channel: v.channel, evidence: v.evidence }, ctx);
   });
 }
 
@@ -475,11 +547,13 @@ export async function reviseProposal(actor: SessionActor, proposalId: unknown, c
       `INSERT INTO proposal (series_id, version_no, previous_id, recipient_org, title, content, internal, is_synthetic, created_by)
        SELECT series_id, (SELECT max(version_no) + 1 FROM proposal WHERE series_id = $2), id, recipient_org, title, content, internal, is_synthetic, $3 FROM proposal WHERE id = $1 RETURNING id, version_no`, [id, p.seriesId, actor.accountId]);
     await tx.query(
-      `INSERT INTO proposal_item (proposal_id, opportunity_id, unit_id, station_id, position, unit_version, tariff_id, tariff_mode, listed_rent, brief_version, reviewed_at, note, internal_note, response, response_reason, responded_by, responded_at, carried)
+      `INSERT INTO proposal_item (proposal_id, opportunity_id, unit_id, station_id, position, unit_version, tariff_id, tariff_mode, listed_rent, brief_version, reviewed_at, note, internal_note, response, response_reason, responded_by, responded_at, carried,
+                                  response_basis, response_conveyed_by, response_conveyed_on, response_channel, response_evidence)
        SELECT $2, i.opportunity_id, i.unit_id, i.station_id, i.position,
               CASE WHEN keep THEN i.unit_version ELSE u.row_version END, CASE WHEN keep THEN i.tariff_id ELSE t.id END, CASE WHEN keep THEN i.tariff_mode ELSE t.mode END, CASE WHEN keep THEN i.listed_rent ELSE t.annual_amount END,
               CASE WHEN keep THEN i.brief_version ELSE o.brief_version END, CASE WHEN keep THEN i.reviewed_at ELSE now() END, i.note, i.internal_note,
-              CASE WHEN keep THEN i.response ELSE 'pending' END, CASE WHEN keep THEN i.response_reason END, CASE WHEN keep THEN i.responded_by END, CASE WHEN keep THEN i.responded_at END, keep
+              CASE WHEN keep THEN i.response ELSE 'pending' END, CASE WHEN keep THEN i.response_reason END, CASE WHEN keep THEN i.responded_by END, CASE WHEN keep THEN i.responded_at END, keep,
+              CASE WHEN keep THEN i.response_basis ELSE 'recipient' END, CASE WHEN keep THEN i.response_conveyed_by END, CASE WHEN keep THEN i.response_conveyed_on END, CASE WHEN keep THEN i.response_channel END, CASE WHEN keep THEN i.response_evidence END
        FROM proposal_item i JOIN unit u ON u.id = i.unit_id JOIN opportunity o ON o.id = i.opportunity_id LEFT JOIN tariff t ON t.unit_id = u.id AND t.effective_to IS NULL, LATERAL (SELECT i.response IN ('accepted', 'rejected') AS keep) k
        WHERE i.proposal_id = $1`, [id, row.id]);
     await recordAudit(tx, { action: "proposal.revise", objectType: "proposal", objectId: row.id, actor: who(actor), organizationId: p.recipientOrg, outcome: "success", requestId: ctx.requestId, metadata: { from: id, version: row.version_no } });

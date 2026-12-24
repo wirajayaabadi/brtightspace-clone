@@ -56,6 +56,7 @@ Migrasi M6:
 | `0022_monitoring.sql` | parameter `monitoring`, `outlet`, `outlet_step`, `opening`, `outlet_observation`, `contract_reminder`, `renewal_intent`, `commercial_issue` |
 | `0023_economics.sql` | `contract_entitlement`, `economic_event`, `payment_ref`, kolom `commercial_issue.event_id` |
 | `0024_attribution.sql` | `attribution` |
+| `0025_on_behalf.sql` | Setelah M6 (DEC-429): kolom `brief.basis`, `recorded_by`, `recorded_at`, `evidence`; kolom `proposal_item.response_basis`, `response_conveyed_by`, `response_conveyed_on`, `response_channel`, `response_evidence`; dua constraint yang mewajibkan sumber pada catatan atas nama perusahaan. Tanpa tabel baru; baris lama mendapat nilai bawaan `tenant` dan `recipient` |
 
 Kolom, rujukan dan aturan integritasnya ada di `docs/brightmatch/ERD_M6.md`. Tidak ada tabel agregat: laporan dan
 dashboard dihitung saat dibaca.
@@ -69,6 +70,9 @@ Status M6 per 23 Desember 2026: migrasi 0022 sampai 0024 diuji **pada database l
 salinan kinerja `brightspace_perf`). Pada salinan data pengembangan, 13 migrasi (0012 sampai 0024) berjalan bersih
 dalam satu kali jalan. Pada hari yang sama, atas instruksi pengguna, ketiga migrasi dipasang pada database cloud
 (24 migrasi, tabel M6 kosong, parameter `monitoring` berlabel demo), lalu kode M6 di-push (RUN-20261223-10).
+
+Migrasi 0025 (setelah M6, 23 Desember 2026) diuji **pada database lokal** saja saat ditulis. Kode yang memakainya tidak boleh
+di-push sebelum migrasi ini dipasang pada database cloud: halaman proposal dan brief membaca kolom barunya.
 
 ## Latihan backup dan pemulihan (M6)
 

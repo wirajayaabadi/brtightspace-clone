@@ -10,7 +10,7 @@ import {
   runExpiryCheck, setAvailability, updateStation, updateUnit, verifyUnit,
 } from "@/modules/inventory/index";
 import {
-  archiveBrand, confirmBrief, createBrand, createFormat, createProspect, CRITERION_KEYS, decideStrategic, importPartners, mergePartners, proposeStrategic,
+  archiveBrand, confirmBrief, recordBrief, createBrand, createFormat, createProspect, CRITERION_KEYS, decideStrategic, importPartners, mergePartners, proposeStrategic,
   requirementFromForm, revertMerge, revokeBrief, saveBriefDraft, setPartnerLifecycle, updateBrand, updateFormat,
 } from "@/modules/partner/index";
 
@@ -251,6 +251,14 @@ export async function confirmBriefDraft(_p: FormState, form: FormData): Promise<
   return runAction(form, [], async (actor, _v, ctx, t) => {
     const r = await confirmBrief(actor, field(form, "briefId"), ctx, formVersion(form));
     return t("briefs.confirmed", { version: r.versionNo });
+  });
+}
+
+/** An Officer puts a draft in force for a company without an account, with the source of what was conveyed (DEC-429). */
+export async function recordBriefOnBehalf(_p: FormState, form: FormData): Promise<FormState> {
+  return runAction(form, ["conveyedBy", "conveyedOn", "evidence"], async (actor, v, ctx, t) => {
+    const r = await recordBrief(actor, field(form, "briefId"), v, ctx, formVersion(form));
+    return t("briefs.recorded_done", { version: r.versionNo });
   });
 }
 

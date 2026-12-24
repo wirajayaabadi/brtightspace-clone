@@ -339,6 +339,8 @@ export type OpportunityView = {
   can: { manage: boolean; close: boolean; advance: boolean; cancel: boolean };
   /** Reasons the case cannot be offered yet. Empty when a proposal may be sent. */
   proposalBlockers: string[];
+  /** For NFR: no account is a member of the tenant's organisation, so nobody can approve, hold or sign for it yet (DEC-429). */
+  tenantWithoutAccount: boolean;
 };
 
 export async function getOpportunity(actor: SessionActor, opportunityId: unknown, ctx: RequestContext = {}): Promise<OpportunityView> {
@@ -406,6 +408,7 @@ export async function getOpportunity(actor: SessionActor, opportunityId: unknown
     units, timeline, activities, party: access.party,
     can: { manage: nfr && open, close: open && (nfr || access.party === "tenant_pic"), advance: s.status === "proposed" && (nfr || access.party === "tenant_pic"), cancel: nfr && open },
     proposalBlockers: open ? blockers : ["closed"],
+    tenantWithoutAccount: nfr && !(await db.query<{ yes: boolean }>("SELECT EXISTS (SELECT 1 FROM membership WHERE organization_id = $1 AND ends_at IS NULL) AS yes", [s.organizationId]))[0].yes,
   };
 }
 

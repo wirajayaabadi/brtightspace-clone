@@ -67,6 +67,8 @@ Kontrak ditandatangani, kontrak aktif dan outlet dibuka adalah tiga fakta yang b
 5. Ajukan **isu komersial** bila ada masalah pembayaran, operasional, kondisi ruang atau kepatuhan. NFR menindaklanjuti dan mencatat penyelesaiannya.
 6. Bila kontrak mendekati akhir, nyatakan **niat renewal**: lanjut, atau tidak lanjut dengan alasan. Niat tidak menahan ruang. Renewal terjadi ketika kontrak renewal ditandatangani.
 
+**Bila NFR sudah bekerja untuk perusahaan Anda sebelum Anda mendaftar.** Kebutuhan yang dicatat NFR tampil pada **Brand & Kebutuhan** dengan tanda "dicatat NFR": periksa isinya, lalu pilih **Konfirmasi sebagai kebutuhan kami** atau cabut dan tulis yang baru. Proposal yang dikirim sebelum Anda berakun tampil pada **Proposal**; jawaban yang dicatat NFR atas nama perusahaan Anda diberi keterangan siapa yang menjawab, kapan dan lewat saluran apa. Persetujuan penawaran, reservasi dan kontrak hanya dapat Anda lakukan sendiri.
+
 ## 4. Dealer Owner
 
 **Ringkasan.** Menampilkan SPBU yang dikelola, inventaris komersial, ketersediaan ruang, minat tenant, negosiasi, kinerja sewa dan status kontrak, untuk SPBU yang mandatnya Anda pegang saat ini.
@@ -95,6 +97,15 @@ Kontrak ditandatangani, kontrak aktif dan outlet dibuka adalah tiga fakta yang b
 - **Pencocokan**, lalu **Pipeline komersial**: jalankan pencocokan resmi, promosikan kandidat menjadi peluang, isi sumber lead dengan benar karena atribusi dibaca dari sana.
 - **Proposal**: susun, pratinjau dan kirim. Catatan internal tidak pernah ikut terkirim.
 - **Kontrak**: susun dari templat, ajukan untuk ditinjau, catat tanda tangan dengan salinan bertanda tangan, aktifkan setelah tanggal efektif.
+
+**Perusahaan yang belum memiliki akun.** NFR dapat mendekati sebuah brand sebelum ada orang perusahaan itu yang masuk ke aplikasi.
+
+1. Pada **Mitra**, catat perusahaannya sebagai prospek, lalu brand dan format usahanya.
+2. Pada halaman brief format itu, tulis draf kebutuhan dari yang disampaikan perusahaan. Karena tidak ada yang dapat mengonfirmasinya, pilih **Berlakukan sebagai catatan NFR** dan isi siapa yang menyampaikan, kapan, dan dasar pencatatannya (misalnya email atau notula). Versi itu bertanda "dicatat NFR".
+3. Jalankan pencocokan, promosikan kandidat menjadi peluang dengan sumber lead yang benar, minta konfirmasi dealer, lalu susun dan kirim proposal seperti biasa.
+4. Halaman proposal memberi tahu bahwa penerima belum memiliki akun. Unduh PDF versi terkirim dan sampaikan di luar aplikasi.
+5. Setelah perusahaan menjawab, pilih **Catat jawaban perusahaan** per lokasi: jawabannya, siapa yang menjawab, tanggal, saluran dan buktinya. Jawaban itu bertanda "dicatat NFR" dan hanya membuka atau menutup pembahasan.
+6. Untuk melangkah ke penawaran sewa, reservasi dan kontrak, perusahaan harus mendaftar dan mengajukan keanggotaan organisasinya; terima klaimnya pada **Tinjauan**. Sejak itu hanya PIC perusahaan yang mengonfirmasi kebutuhan dan menjawab proposal, dan Anda tidak lagi dapat mencatat atas namanya.
 
 **Outlet & pemantauan.** Daftar outlet, kontrak yang akan berakhir beserta pengingat yang sudah terkirim (180, 90 dan 30 hari sebelum akhir, sekali per ambang), retensi tenant, riwayat ekspansi dan isu komersial. Ambil isu terbuka, lalu catat penyelesaiannya.
 
@@ -170,3 +181,4 @@ Laporkan masalah lain kepada tim pengembang dengan menyebut halaman, role dan wa
 |---|---|
 | 2026-12-23 | Dibuat pada M6 untuk Release 2. |
 | 2026-12-23 | Ditambahkan: status gerai tidak berubah sendiri ketika kontrak berakhir (TD-98). |
+| 2026-12-23 | Ditambahkan: cara melayani perusahaan yang belum memiliki akun (Officer) dan yang dilihat perusahaan setelah mendaftar (DEC-429). |

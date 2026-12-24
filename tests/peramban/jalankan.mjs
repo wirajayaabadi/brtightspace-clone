@@ -1,7 +1,7 @@
 // Menjalankan uji peramban pada instans tersendiri, terpisah dari server dev:
 // database uji (brightspace_test) dikosongkan dan diisi ulang, aplikasi dibangun, lalu
 // `next start` berjalan di port 3223 dengan database uji. Server dev di port 3220 tidak disentuh.
-// Pakai: npm run uji-peramban   (lewati build: LEWATI_BUILD=1; hanya API: npm run test:api; satu berkas saja: HANYA=peramban|m2|m3|m4|m5|m6)
+// Pakai: npm run uji-peramban   (lewati build: LEWATI_BUILD=1; hanya API: npm run test:api; satu berkas saja: HANYA=peramban|m2|m3|m4|m5|m6|prospek)
 // PAKAI_DB=1 memakai database uji apa adanya, tanpa mengosongkan: untuk menjalankan satu berkas di atas keadaan
 // yang ditinggalkan berkas sebelumnya (uji M2, M3, M4 dan M5 mengandaikan berkas sebelumnya sudah berjalan; uji M6 dan uji API tidak).
 import { spawn, spawnSync } from "node:child_process";
@@ -94,6 +94,12 @@ if (jalan("m5")) {
 if (jalan("m6")) {
   const m6 = spawnSync(process.execPath, [path.join(ROOT, "tests/peramban/uji-m6.mjs")], { cwd: ROOT, stdio: "inherit", env: envUji });
   status ||= m6.status ?? 1;
+}
+// Uji peramban proposal tanpa akun (DEC-429) berjalan terakhir. Menyiapkan prospek, unit dan proposalnya sendiri lewat
+// use case, jadi dapat juga dijalankan sendiri di atas database uji yang baru (HANYA=prospek).
+if (jalan("prospek")) {
+  const prospek = spawnSync(process.execPath, [path.join(ROOT, "tests/peramban/uji-prospek.mjs")], { cwd: ROOT, stdio: "inherit", env: envUji });
+  status ||= prospek.status ?? 1;
 }
 if (tiruan) {
   // Dengan BERKAS_R2 semua isi berkas harus berada di tiruan bucket dan tidak satu pun di folder.
