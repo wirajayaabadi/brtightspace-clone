@@ -73,6 +73,8 @@ dalam satu kali jalan. Pada hari yang sama, atas instruksi pengguna, ketiga migr
 
 Migrasi 0025 (setelah M6, 23 Desember 2026) diuji **pada database lokal** saja saat ditulis. Kode yang memakainya tidak boleh
 di-push sebelum migrasi ini dipasang pada database cloud: halaman proposal dan brief membaca kolom barunya.
+Pada 24 Desember 2026, atas instruksi pengguna, migrasi 0025 dipasang pada database cloud (25 migrasi; sembilan
+kolom baru ada, baris lama berdasar `tenant` dan `recipient`), lalu kodenya di-push (RUN-20261224-02).
 
 ## Latihan backup dan pemulihan (M6)
 

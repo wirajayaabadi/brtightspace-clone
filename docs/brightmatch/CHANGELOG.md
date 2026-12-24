@@ -4,7 +4,7 @@ Perubahan dicatat per tanggal, yang terbaru di atas. Setiap entri menyebut miles
 
 ## 2026-12-24 • Setelah M6 • Tanda "dicatat NFR" pada daftar brand (PRT-04)
 
-Bukti RUN-20261224-01. Kelanjutan DEC-429, ditemukan saat memeriksa rekaman alur penuh. Diuji pada database lokal. Tanpa migrasi baru.
+Bukti RUN-20261224-01. Kelanjutan DEC-429, ditemukan saat memeriksa rekaman alur penuh. Diuji pada database lokal. Tanpa migrasi baru. Di-commit dan di-push bersama DEC-429 dalam `a197b4b` (RUN-20261224-02).
 
 ### Diubah
 
@@ -14,7 +14,7 @@ Bukti RUN-20261224-01. Kelanjutan DEC-429, ditemukan saat memeriksa rekaman alur
 
 ## 2026-12-23 • Setelah M6 • Proposal untuk perusahaan tanpa akun (PRT-04, PRP-01, PRP-03)
 
-Bukti RUN-20261223-12. Keputusan DEC-429. Dikerjakan atas instruksi pengguna. Diuji pada database lokal. **Migrasi 0025 belum dipasang pada database cloud**; kode ini tidak boleh di-push sebelum migrasi itu terpasang, karena halaman brief dan proposal membaca kolom barunya.
+Bukti RUN-20261223-12. Keputusan DEC-429. Dikerjakan atas instruksi pengguna. Diuji pada database lokal. **Migrasi 0025 belum dipasang pada database cloud**; kode ini tidak boleh di-push sebelum migrasi itu terpasang, karena halaman brief dan proposal membaca kolom barunya. Pada 24 Desember 2026, atas instruksi pengguna: di-commit (`a197b4b`), migrasi 0025 dipasang pada database cloud, lalu di-push, dalam urutan itu (RUN-20261224-02).
 
 ### Ditambahkan
 

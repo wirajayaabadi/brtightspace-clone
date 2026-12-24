@@ -683,3 +683,25 @@ Acceptance criteria M4:
 - Temuan: (1) batas hari memakai jam sesi database (UTC pada database lokal) sedangkan layar memakai WIB; antara pukul 00.00 dan 07.00 WIB tanggal jawaban hari itu ditolak sebagai tanggal di masa depan. Dicatat sebagai TD-103, kode tidak diubah; pada database rekaman diatasi dengan setelan zona waktu database. (2) Potret database per adegan sempat memenuhi disk mesin pengembang (15 potret, sekitar 11 GB) sehingga satu potret gagal dibuat; potret buatan sesi ini dihapus dan alat rekam kini menyimpan satu potret saja. Tidak ada data uji atau data cloud yang terdampak.
 - Catatan: tidak ada pemeriksaan lama yang diubah atau dilonggarkan; angka enam berkas lama sama dengan RUN-20261223-12. Belum di-commit, belum dipasang pada database cloud dan belum di-push saat catatan ini ditulis. Hasil rekaman ada di luar repository (`out/akun_uji_coba`).
 - Reviewer dan tanggal penerimaan: belum ditinjau.
+
+### RUN-20261224-02 • Pemasangan proposal tanpa akun (DEC-429) pada database cloud dan deployment
+
+- Run ID, waktu dan zona waktu: RUN-20261224-02, 24 Desember 2026, WIB (UTC+7).
+- Dasar: instruksi pengguna "commit, push dan migrasi" setelah pertanyaan yang menyebut tiga tindakan itu dan urutannya.
+- Environment: database development Supabase cloud (skema `brightspace`), repository `origin/main`, deployment Vercel milik pengguna.
+
+| Langkah | Hasil aktual | Status |
+|---|---|---|
+| Pemeriksaan sebelum commit | `npm run typecheck`: 0 galat; `npm test`: 191 dari 191 lulus. Uji integrasi dan uji peramban tidak diulang: angka terakhirnya ada pada RUN-20261224-01 dan tidak ada kode yang berubah sejak itu | Lulus |
+| Pemeriksaan berkas yang di-commit | 26 berkas (22 diubah, 4 baru); tidak ada berkas `.env`, akun, sertifikat, dump atau isi `var/`; tidak ada alamat koneksi atau kunci di dalamnya | Lulus |
+| Commit lokal | `a197b4b` di atas `0220ccb` | Selesai |
+| Status migrasi cloud sebelum | 24 migrasi diterapkan (terakhir `0024_attribution`) | Sesuai |
+| `npm run db:migrate` pada cloud | `0025_on_behalf` diterapkan; konfigurasi demo tidak menambah apa pun | Lulus |
+| Status migrasi cloud sesudah | 25 migrasi diterapkan (terakhir `0025_on_behalf`) | Lulus |
+| Pemeriksaan baca saja pada cloud | 9 dari 9 kolom baru ada (`brief`: 4, `proposal_item`: 5); 5 brief lama berdasar `tenant`, 1 baris proposal lama berdasar `recipient`; data lama utuh (6.630 SPBU) | Lulus |
+| `git push origin main` | `0220ccb..a197b4b` | Selesai |
+| Status commit di GitHub | Vercel: success, "Deployment has completed" | Lulus |
+
+- Yang tidak dijalankan: membuka halaman pada deployment dan alur proposal tanpa akun pada deployment; uji yang menulis data tidak dijalankan terhadap database cloud.
+- Catatan: migrasi dipasang sebelum push, sehingga deployment tidak pernah menjalankan kode yang membaca kolom baru tanpa kolomnya. Keputusan nomor 46 (rincian DEC-429), TD-101 dan TD-103 tidak berubah oleh pemasangan ini.
+- Reviewer dan tanggal penerimaan: belum ditinjau.
